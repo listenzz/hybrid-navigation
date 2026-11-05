@@ -12,6 +12,9 @@
 
 @property(nonatomic, assign) BOOL firstRenderCompleted;
 @property(nonatomic, assign) BOOL viewAppeared;
+@property(nonatomic, assign) BOOL appearanceEventSent;
+@property(nonatomic, assign) BOOL appearanceEventScheduled;
+@property(nonatomic, assign) NSUInteger appearanceEventGeneration;
 @property(nonatomic, strong, readwrite) HBDRootView *rootView;
 
 @end
@@ -44,6 +47,9 @@
 
 - (void)handleReload {
     self.firstRenderCompleted = NO;
+    self.appearanceEventGeneration += 1;
+    self.appearanceEventScheduled = NO;
+    self.appearanceEventSent = NO;
 }
 
 - (void)loadView {
@@ -69,6 +75,7 @@
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
     [self updateReactViewFrame];
+    [self scheduleAppearEventAfterLayout];
 }
 
 - (void)updateReactViewFrame {
@@ -98,57 +105,88 @@
     }
 }
 
+// Appearance can start before UIKit has attached and laid out the new scene.
+// Flush that layout first, then notify JS on the next main-queue turn so child
+// safe-area measurements are enqueued before visibility-dependent content.
+- (void)scheduleAppearEventAfterLayout {
+    if (!self.firstRenderCompleted || !self.viewAppeared || self.appearanceEventSent ||
+        self.appearanceEventScheduled || !self.isViewLoaded || !self.view.window ||
+        self.view.bounds.size.width <= 0 || self.view.bounds.size.height <= 0) {
+        return;
+    }
+    self.appearanceEventScheduled = YES;
+    NSUInteger generation = self.appearanceEventGeneration;
+    __weak HBDReactViewController *weakSelf = self;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        HBDReactViewController *controller = weakSelf;
+        if (!controller || controller.appearanceEventGeneration != generation) {
+            return;
+        }
+        [controller.view.window layoutIfNeeded];
+        [controller.view layoutIfNeeded];
+        [controller.rootView layoutIfNeeded];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            HBDReactViewController *current = weakSelf;
+            if (!current || current.appearanceEventGeneration != generation) {
+                return;
+            }
+            current.appearanceEventScheduled = NO;
+            if (!current.firstRenderCompleted || !current.viewAppeared ||
+                current.appearanceEventSent || !current.view.window ||
+                current.view.bounds.size.width <= 0 || current.view.bounds.size.height <= 0) {
+                return;
+            }
+            current.appearanceEventSent = YES;
+            [current emitAppearEvent];
+        });
+    });
+}
+
+- (void)emitAppearEvent {
+    [[HBDNativeEvent getInstance] emitOnComponentAppear:@{@"sceneId": self.sceneId}];
+}
+
+- (void)emitDisappearEvent {
+    [[HBDNativeEvent getInstance] emitOnComponentDisappear:@{@"sceneId": self.sceneId}];
+}
+
+- (void)finishAppearance {
+    self.viewAppeared = NO;
+    self.appearanceEventGeneration += 1;
+    self.appearanceEventScheduled = NO;
+    if (self.appearanceEventSent) {
+        self.appearanceEventSent = NO;
+        [self emitDisappearEvent];
+    }
+}
+
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
     id <UIViewControllerTransitionCoordinator> coordinator = self.transitionCoordinator;
     if (coordinator && !coordinator.interactive) {
-        if (!self.viewAppeared) {
-            self.viewAppeared = YES;
-            if (self.firstRenderCompleted) {
-				[[HBDNativeEvent getInstance] emitOnComponentAppear:@{
-					@"sceneId": self.sceneId,
-				}];
-            }
-        }
+        self.viewAppeared = YES;
+        [self scheduleAppearEventAfterLayout];
     }
 }
 
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
-    if (!self.viewAppeared) {
-        self.viewAppeared = YES;
-        if (self.firstRenderCompleted) {
-			[[HBDNativeEvent getInstance] emitOnComponentAppear:@{
-				@"sceneId": self.sceneId,
-			}];
-        }
-    }
+    self.viewAppeared = YES;
+    [self scheduleAppearEventAfterLayout];
 }
 
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
     id <UIViewControllerTransitionCoordinator> coordinator = self.transitionCoordinator;
-    if (coordinator && !coordinator.interactive) {
-        if (self.viewAppeared) {
-            self.viewAppeared = NO;
-            if (self.firstRenderCompleted) {
-				[[HBDNativeEvent getInstance] emitOnComponentDisappear:@{
-					@"sceneId": self.sceneId,
-				}];
-            }
-        }
+    if (coordinator && !coordinator.interactive && self.viewAppeared) {
+        [self finishAppearance];
     }
 }
 
 - (void)viewDidDisappear:(BOOL)animated {
     [super viewDidDisappear:animated];
     if (self.viewAppeared) {
-        self.viewAppeared = NO;
-        if (self.firstRenderCompleted) {
-			[[HBDNativeEvent getInstance] emitOnComponentDisappear:@{
-				@"sceneId": self.sceneId,
-			}];
-        }
+        [self finishAppearance];
     }
 }
 
@@ -157,13 +195,7 @@
         return;
     }
     self.firstRenderCompleted = YES;
-    if (self.viewAppeared) {
-		if (self.firstRenderCompleted) {
-			[[HBDNativeEvent getInstance] emitOnComponentAppear:@{
-				@"sceneId": self.sceneId,
-			}];
-		}
-    }
+    [self scheduleAppearEventAfterLayout];
 }
 
 - (void)didReceiveResultCode:(NSInteger)resultCode resultData:(NSDictionary *)data requestCode:(NSInteger)requestCode {
