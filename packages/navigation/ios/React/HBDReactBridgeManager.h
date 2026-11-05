@@ -1,6 +1,6 @@
 #import <React/RCTBridge.h>
 #import "HBDNavigator.h"
-#import <React-RuntimeApple/ReactCommon/RCTHost.h>
+#import <ReactCommon/RCTHost.h>
 
 extern NSString *const ReactModuleRegistryDidCompletedNotification;
 extern const NSInteger ResultOK;

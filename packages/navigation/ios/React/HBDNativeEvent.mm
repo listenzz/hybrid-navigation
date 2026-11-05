@@ -1,6 +1,6 @@
 #import "HBDNativeEvent.h"
 #import "HBDReactBridgeManager.h"
-#import <React-RuntimeApple/ReactCommon/RCTHost.h>
+#import <ReactCommon/RCTHost.h>
 #import <React/RCTLog.h>
 
 @implementation HBDNativeEvent
