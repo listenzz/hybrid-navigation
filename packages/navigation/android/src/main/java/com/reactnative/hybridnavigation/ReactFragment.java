@@ -58,6 +58,9 @@ public class ReactFragment extends HybridFragment implements ReactManager.ReactB
 	@Override
 	public void onResume() {
 		super.onResume();
+		if (isResumingForRedirect()) {
+			return;
+		}
 		if (isViewReady()) {
 			sendViewAppearEvent(true);
 		}
@@ -163,7 +166,7 @@ public class ReactFragment extends HybridFragment implements ReactManager.ReactB
 		}
 		firstRenderCompleted = true;
 
-		if (isViewReady() && isResumed()) {
+		if (isViewReady() && isResumed() && !isResumingForRedirect()) {
 			sendViewAppearEvent(true);
 		}
 	}

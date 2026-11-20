@@ -213,6 +213,13 @@ public class StackFragment extends AwesomeFragment {
         popToFragmentSync(rootFragment, completion, animation);
     }
 
+    @Nullable
+    private AwesomeFragment mRedirectPrecursor;
+
+    boolean isRedirectPrecursor(@NonNull AwesomeFragment fragment) {
+        return mRedirectPrecursor == fragment;
+    }
+
     public void redirectToFragment(@NonNull AwesomeFragment fragment) {
         scheduleTaskAtStarted(() -> redirectToFragmentSync(fragment, () -> {
         }, TransitionAnimation.Redirect, null));
@@ -241,34 +248,33 @@ public class StackFragment extends AwesomeFragment {
             SystemUI.hideIme(getWindow());
         }
 
+        AwesomeFragment target = from != null ? from : topFragment;
+        if (target.getParentFragment() != this || FragmentHelper.getIndexAtBackStack(target) < 0) {
+            // Without an entry to pop (e.g. an embedded screen), the visual operation is a push.
+            TransitionAnimation pushAnimation = animation == TransitionAnimation.Redirect ? TransitionAnimation.Push : animation;
+            pushFragmentSync(fragment, completion, pushAnimation);
+            return;
+        }
+
         topFragment.setAnimation(animation);
-
-        AwesomeFragment target = from;
-        if (target == null) {
-            target = topFragment;
-        }
-
         AwesomeFragment precursor = FragmentHelper.getFragmentBefore(target);
-        if (precursor != null && precursor.isAdded()) {
-            precursor.setAnimation(animation);
-        }
-
         FragmentManager fragmentManager = getChildFragmentManager();
-        fragmentManager.beginTransaction().setMaxLifecycle(topFragment, Lifecycle.State.STARTED).commit();
-        fragmentManager.popBackStack(target.getSceneId(), FragmentManager.POP_BACK_STACK_INCLUSIVE);
-
-        FragmentTransaction transaction = fragmentManager.beginTransaction();
-        transaction.setReorderingAllowed(true);
-        transaction.setTransition(FragmentTransaction.TRANSIT_FRAGMENT_OPEN);
-        if (precursor != null && precursor.isAdded()) {
-            transaction.hide(precursor);
-            transaction.setMaxLifecycle(precursor, Lifecycle.State.STARTED);
+        FragmentTransaction lifecycle = fragmentManager.beginTransaction()
+                .setMaxLifecycle(topFragment, Lifecycle.State.STARTED);
+        if (precursor != null) {
+            lifecycle.setMaxLifecycle(precursor, Lifecycle.State.RESUMED);
         }
-        fragment.setAnimation(animation);
-        transaction.add(R.id.navigation_content, fragment, fragment.getSceneId());
-        transaction.addToBackStack(fragment.getSceneId());
-        transaction.commit();
-        fragmentManager.executePendingTransactions();
+        mRedirectPrecursor = precursor;
+        try {
+            // The replacement must record RESUMED as the state to restore when popped.
+            lifecycle.commitNow();
+            // Batch the visual operations so the outgoing view can slide under the incoming one.
+            fragmentManager.popBackStack(target.getSceneId(), FragmentManager.POP_BACK_STACK_INCLUSIVE);
+            FragmentHelper.addFragmentToBackStack(fragmentManager, R.id.navigation_content, fragment, animation, precursor);
+            fragmentManager.executePendingTransactions();
+        } finally {
+            mRedirectPrecursor = null;
+        }
 
         completion.run();
     }

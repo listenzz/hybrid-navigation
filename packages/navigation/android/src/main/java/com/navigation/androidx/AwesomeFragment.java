@@ -582,6 +582,15 @@ public abstract class AwesomeFragment extends InternalFragment {
 
     // ------ StackFragment -----
 
+    /** The covered stack entry can resume while a redirect prepares its return state. */
+    protected final boolean isResumingForRedirect() {
+        AwesomeFragment parent = getParentAwesomeFragment();
+        if (parent instanceof StackFragment stack && stack.isRedirectPrecursor(this)) {
+            return true;
+        }
+        return parent != null && parent.isResumingForRedirect();
+    }
+
     @NonNull
     public StackFragment requireStackFragment() {
         StackFragment stackFragment = getStackFragment();

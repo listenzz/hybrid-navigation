@@ -30,15 +30,20 @@ public class FragmentHelper {
         if (fragmentManager.isDestroyed()) {
             return;
         }
+        AwesomeFragment topFragment = (AwesomeFragment) fragmentManager.findFragmentById(containerId);
+        addFragmentToBackStack(fragmentManager, containerId, fragment, animation, topFragment);
+    }
 
+    static void addFragmentToBackStack(@NonNull FragmentManager fragmentManager, int containerId,
+                                       @NonNull AwesomeFragment fragment, @NonNull TransitionAnimation animation,
+                                       @Nullable AwesomeFragment predecessor) {
         FragmentTransaction transaction = fragmentManager.beginTransaction();
         transaction.setReorderingAllowed(true);
         transaction.setTransition(FragmentTransaction.TRANSIT_FRAGMENT_OPEN);
-        AwesomeFragment topFragment = (AwesomeFragment) fragmentManager.findFragmentById(containerId);
-        if (topFragment != null && topFragment.isAdded()) {
-            topFragment.setAnimation(animation);
-            transaction.setMaxLifecycle(topFragment, Lifecycle.State.STARTED);
-            transaction.hide(topFragment);
+        if (predecessor != null && predecessor.isAdded()) {
+            predecessor.setAnimation(animation);
+            transaction.setMaxLifecycle(predecessor, Lifecycle.State.STARTED);
+            transaction.hide(predecessor);
         }
         fragment.setAnimation(animation);
 
