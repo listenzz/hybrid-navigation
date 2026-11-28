@@ -162,8 +162,6 @@ cd ios && pod install
 
 @interface AppDelegate : UIResponder <UIApplicationDelegate>
 
-@property (strong, nonatomic) UIWindow *window;
-
 @end
 ```
 
@@ -228,22 +226,94 @@ cd ios && pod install
     // register native modules
     [[HBDReactBridgeManager get] registerNativeModule:@"NativeModule" forViewController:[ExampleHybridViewController class]];
 
-    UIStoryboard *storyboard = [UIStoryboard storyboardWithName:@"LaunchScreen" bundle:nil];
-    UIViewController *rootViewController = [storyboard instantiateInitialViewController];
-    self.window.windowLevel = UIWindowLevelStatusBar + 1;
-    self.window.rootViewController = rootViewController;
-    [self.window makeKeyAndVisible];
     return YES;
+}
+
+- (UISceneConfiguration *)application:(UIApplication *)application configurationForConnectingSceneSession:(UISceneSession *)connectingSceneSession options:(UISceneConnectionOptions *)options {
+    return [[UISceneConfiguration alloc] initWithName:@"Default Configuration" sessionRole:connectingSceneSession.role];
 }
 
 - (void)reactModuleRegisterDidCompleted:(HBDReactBridgeManager *)manager {
 
 }
 
+- (UIInterfaceOrientationMask)application:(UIApplication *)application supportedInterfaceOrientationsForWindow:(UIWindow *)window {
+    return [GlobalStyle globalStyle].interfaceOrientation;
+}
+
 @end
 ```
 
-修改 Info.plist 文件
+新建并加入 Xcode Target：`SceneDelegate.h`
+
+```objc
+#import <UIKit/UIKit.h>
+
+@interface SceneDelegate : UIResponder <UIWindowSceneDelegate>
+
+@property (strong, nonatomic) UIWindow *window;
+
+@end
+```
+
+新建并加入 Xcode Target：`SceneDelegate.mm`
+
+```objc
+#import "SceneDelegate.h"
+
+#import <React/RCTLinkingManager.h>
+
+@implementation SceneDelegate
+
+- (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)connectionOptions {
+    if (![scene isKindOfClass:[UIWindowScene class]]) {
+        return;
+    }
+
+    UIWindowScene *windowScene = (UIWindowScene *)scene;
+    UIWindow *window = [[UIWindow alloc] initWithWindowScene:windowScene];
+    UIStoryboard *storyboard = [UIStoryboard storyboardWithName:@"LaunchScreen" bundle:nil];
+    UIViewController *rootViewController = [storyboard instantiateInitialViewController];
+    window.windowLevel = UIWindowLevelStatusBar + 1;
+    window.rootViewController = rootViewController;
+    self.window = window;
+    [window makeKeyAndVisible];
+
+    for (UIOpenURLContext *urlContext in connectionOptions.URLContexts) {
+        [RCTLinkingManager application:UIApplication.sharedApplication openURL:urlContext.URL options:@{}];
+    }
+}
+
+- (void)scene:(UIScene *)scene openURLContexts:(NSSet<UIOpenURLContext *> *)URLContexts {
+    for (UIOpenURLContext *urlContext in URLContexts) {
+        [RCTLinkingManager application:UIApplication.sharedApplication openURL:urlContext.URL options:@{}];
+    }
+}
+
+@end
+```
+
+修改 `Info.plist` 文件，添加 `UIApplicationSceneManifest`（如存在 `UIMainStoryboardFile` 项请一并移除，由 `SceneDelegate` 创建窗口）：
+
+```xml
+<key>UIApplicationSceneManifest</key>
+<dict>
+    <key>UIApplicationSupportsMultipleScenes</key>
+    <false/>
+    <key>UISceneConfigurations</key>
+    <dict>
+        <key>UIWindowSceneSessionRoleApplication</key>
+        <array>
+            <dict>
+                <key>UISceneConfigurationName</key>
+                <string>Default Configuration</string>
+                <key>UISceneDelegateClassName</key>
+                <string>SceneDelegate</string>
+            </dict>
+        </array>
+    </dict>
+</dict>
+```
 
 ![integration-react-2021-10-19-15-38-49](https://todoit.oss-cn-shanghai.aliyuncs.com/todoit/integration-react-2021-10-19-15-38-49.jpg)
 

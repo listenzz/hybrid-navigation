@@ -77,13 +77,40 @@ type RouteInterceptor = (path: string) => boolean | Promise<boolean>;
 
 ## iOS 配置
 
-在 iOS 工程（例如 `ios/<AppName>/AppDelegate.mm`）中，先引入：
+如果工程已采用 `UIScene` 生命周期（推荐），在 `ios/<AppName>/SceneDelegate.mm` 中引入：
 
 ```objc
 #import <React/RCTLinkingManager.h>
 ```
 
-并实现 URL Scheme 回调：
+在冷启动连接场景及热启动收到 URL 时转发给 `RCTLinkingManager`：
+
+```objc
+- (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)connectionOptions {
+  // ... 创建并展示 window 后处理冷启动传入的 URL
+  for (UIOpenURLContext *urlContext in connectionOptions.URLContexts) {
+    [RCTLinkingManager application:UIApplication.sharedApplication openURL:urlContext.URL options:@{}];
+  }
+}
+
+- (void)scene:(UIScene *)scene openURLContexts:(NSSet<UIOpenURLContext *> *)URLContexts {
+  for (UIOpenURLContext *urlContext in URLContexts) {
+    [RCTLinkingManager application:UIApplication.sharedApplication openURL:urlContext.URL options:@{}];
+  }
+}
+```
+
+如果需要支持 Universal Links，再在 `SceneDelegate.mm` 中补充 `scene:continueUserActivity:`（冷启动可通过 `connectionOptions.userActivities` 处理）：
+
+```objc
+- (void)scene:(UIScene *)scene continueUserActivity:(NSUserActivity *)userActivity {
+  [RCTLinkingManager application:UIApplication.sharedApplication
+            continueUserActivity:userActivity
+              restorationHandler:^(NSArray<id<UIUserActivityRestoring>> * _Nullable restorableObjects) {}];
+}
+```
+
+如果工程仍使用旧版 `AppDelegate` 生命周期，则在 `ios/<AppName>/AppDelegate.mm` 中引入 `<React/RCTLinkingManager.h>` 并实现如下回调：
 
 ```objc
 - (BOOL)application:(UIApplication *)application
@@ -91,11 +118,7 @@ type RouteInterceptor = (path: string) => boolean | Promise<boolean>;
             options:(NSDictionary<UIApplicationOpenURLOptionsKey,id> *)options {
   return [RCTLinkingManager application:application openURL:url options:options];
 }
-```
 
-如果需要支持 Universal Links，再补充如下方法：
-
-```objc
 - (BOOL)application:(UIApplication *)application
 continueUserActivity:(NSUserActivity *)userActivity
   restorationHandler:(void (^)(NSArray<id<UIUserActivityRestoring>> * _Nullable))restorationHandler {

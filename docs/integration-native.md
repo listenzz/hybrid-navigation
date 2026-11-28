@@ -431,9 +431,26 @@ end
 </dict>
 <key>RCTNewArchEnabled</key>
 <true/>
+<key>UIApplicationSceneManifest</key>
+<dict>
+  <key>UIApplicationSupportsMultipleScenes</key>
+  <false/>
+  <key>UISceneConfigurations</key>
+  <dict>
+    <key>UIWindowSceneSessionRoleApplication</key>
+    <array>
+      <dict>
+        <key>UISceneConfigurationName</key>
+        <string>Default Configuration</string>
+        <key>UISceneDelegateClassName</key>
+        <string>SceneDelegate</string>
+      </dict>
+    </array>
+  </dict>
+</dict>
 ```
 
-> 注意：`NSAllowsArbitraryLoads` 设置为 `true` 仅用于开发环境，生产环境应该移除或设置为 `false`。`RCTNewArchEnabled` 用于启用新的 React Native 架构（Fabric 和 TurboModules）。
+> 注意：`NSAllowsArbitraryLoads` 设置为 `true` 仅用于开发环境，生产环境应该移除或设置为 `false`。`RCTNewArchEnabled` 用于启用新的 React Native 架构（Fabric 和 TurboModules）。如原工程 `Info.plist` 中包含 `UIMainStoryboardFile`，请一并移除，由 `SceneDelegate` 负责创建窗口。
 
 像下面那样更改 AppDelegate.h 文件
 
@@ -441,8 +458,6 @@ end
 #import <UIKit/UIKit.h>
 
 @interface AppDelegate : UIResponder <UIApplicationDelegate>
-
-@property (strong, nonatomic) UIWindow *window;
 
 @end
 ```
@@ -506,12 +521,11 @@ end
     // register native modules
     [[HBDReactBridgeManager get] registerNativeModule:@"NativeModule" forViewController:[ExampleHybridViewController class]];
 
-    UIStoryboard *storyboard = [UIStoryboard storyboardWithName:@"LaunchScreen" bundle:nil];
-    UIViewController *rootViewController = [storyboard instantiateInitialViewController];
-    self.window.windowLevel = UIWindowLevelStatusBar + 1;
-    self.window.rootViewController = rootViewController;
-    [self.window makeKeyAndVisible];
     return YES;
+}
+
+- (UISceneConfiguration *)application:(UIApplication *)application configurationForConnectingSceneSession:(UISceneSession *)connectingSceneSession options:(UISceneConnectionOptions *)options {
+    return [[UISceneConfiguration alloc] initWithName:@"Default Configuration" sessionRole:connectingSceneSession.role];
 }
 
 - (void)reactModuleRegisterDidCompleted:(HBDReactBridgeManager *)manager {
@@ -540,3 +554,54 @@ end
 
 @end
 ```
+
+新建并加入 Xcode Target：`SceneDelegate.h`
+
+```objc
+#import <UIKit/UIKit.h>
+
+@interface SceneDelegate : UIResponder <UIWindowSceneDelegate>
+
+@property (strong, nonatomic) UIWindow *window;
+
+@end
+```
+
+新建并加入 Xcode Target：`SceneDelegate.mm`
+
+```objc
+#import "SceneDelegate.h"
+
+#import <React/RCTLinkingManager.h>
+
+@implementation SceneDelegate
+
+- (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)connectionOptions {
+    if (![scene isKindOfClass:[UIWindowScene class]]) {
+        return;
+    }
+
+    UIWindowScene *windowScene = (UIWindowScene *)scene;
+    UIWindow *window = [[UIWindow alloc] initWithWindowScene:windowScene];
+    UIStoryboard *storyboard = [UIStoryboard storyboardWithName:@"LaunchScreen" bundle:nil];
+    UIViewController *rootViewController = [storyboard instantiateInitialViewController];
+    window.windowLevel = UIWindowLevelStatusBar + 1;
+    window.rootViewController = rootViewController;
+    self.window = window;
+    [window makeKeyAndVisible];
+
+    for (UIOpenURLContext *urlContext in connectionOptions.URLContexts) {
+        [RCTLinkingManager application:UIApplication.sharedApplication openURL:urlContext.URL options:@{}];
+    }
+}
+
+- (void)scene:(UIScene *)scene openURLContexts:(NSSet<UIOpenURLContext *> *)URLContexts {
+    for (UIOpenURLContext *urlContext in URLContexts) {
+        [RCTLinkingManager application:UIApplication.sharedApplication openURL:urlContext.URL options:@{}];
+    }
+}
+
+@end
+```
+
+> 说明：`SceneDelegate` 负责在 `UIWindowScene` 连接时创建主窗口并展示启动屏；`HBDReactBridgeManager` 会自动从当前活跃的 `UIWindowScene` 获取主窗口并挂载根控制器（同时兼容尚未迁移 `UIScene` 的旧版 `AppDelegate.window`）。
