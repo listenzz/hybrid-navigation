@@ -112,9 +112,15 @@
     [GlobalStyle globalStyle].interfaceOrientation = mask;
     if (@available(iOS 16.0, *)) {
         // Ensure orientation capability is updated before geometry request.
-        [self setNeedsUpdateOfSupportedInterfaceOrientations];
-        [self.navigationController setNeedsUpdateOfSupportedInterfaceOrientations];
-        [self.tabBarController setNeedsUpdateOfSupportedInterfaceOrientations];
+        UIViewController *controller = self;
+        while (controller != nil) {
+            [controller setNeedsUpdateOfSupportedInterfaceOrientations];
+            controller = controller.parentViewController;
+        }
+        UIViewController *rootViewController = self.view.window.rootViewController ?: windowScene.keyWindow.rootViewController;
+        if (rootViewController != nil) {
+            [rootViewController setNeedsUpdateOfSupportedInterfaceOrientations];
+        }
 
         if (windowScene != nil) {
             UIWindowSceneGeometryPreferencesIOS *geometryPreferences = [[UIWindowSceneGeometryPreferencesIOS alloc] initWithInterfaceOrientations:mask];

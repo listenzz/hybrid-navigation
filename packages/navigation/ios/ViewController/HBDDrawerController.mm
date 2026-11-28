@@ -557,7 +557,7 @@ static const CGFloat HBDDrawerMenuOverlayMaxAlpha = 0.34;
 
     CGPoint translation = [recognizer translationInView:self.view];
     CGFloat width = [self menuWidth];
-    CGFloat progress = MIN(1, MAX(0, self.drawerPanStartProgress + translation.x / width));
+    CGFloat progress = width > 0 ? MIN(1, MAX(0, self.drawerPanStartProgress + translation.x / width)) : self.drawerPanStartProgress;
     if (recognizer.state == UIGestureRecognizerStateBegan) {
         if ([recognizer isKindOfClass:[UIScreenEdgePanGestureRecognizer class]] ||
             [self isDrawerVisible] ||

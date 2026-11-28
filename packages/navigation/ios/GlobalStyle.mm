@@ -19,7 +19,9 @@
 static GlobalStyle *globalStyle;
 
 + (void)createWithOptions:(NSDictionary *)options {
+    UIInterfaceOrientationMask interfaceOrientation = globalStyle ? globalStyle.interfaceOrientation : UIInterfaceOrientationMaskPortrait;
     globalStyle = [[GlobalStyle alloc] initWithOptions:options];
+    globalStyle.interfaceOrientation = interfaceOrientation;
     [globalStyle inflateTabBar:[UITabBar appearance]];
 }
 
