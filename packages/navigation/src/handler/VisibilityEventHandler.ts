@@ -12,20 +12,20 @@ export default class VisibilityEventHandler {
 
 	handleComponentVisibility() {
 		NativeEvent.onComponentAppear(({ sceneId }) => {
+			this.globalListeners.forEach(listener => listener(sceneId, 'visible'));
+
 			const listeners = this.listeners[sceneId];
 			if (listeners) {
 				listeners.forEach(listener => listener('visible'));
 			}
-
-			this.globalListeners.forEach(listener => listener(sceneId, 'visible'));
 		});
 		NativeEvent.onComponentDisappear(({ sceneId }) => {
+			this.globalListeners.forEach(listener => listener(sceneId, 'invisible'));
+
 			const listeners = this.listeners[sceneId];
 			if (listeners) {
 				listeners.forEach(listener => listener('invisible'));
 			}
-
-			this.globalListeners.forEach(listener => listener(sceneId, 'invisible'));
 		});
 	}
 
