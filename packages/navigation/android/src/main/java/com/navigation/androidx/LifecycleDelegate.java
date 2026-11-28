@@ -55,14 +55,19 @@ public class LifecycleDelegate implements LifecycleObserver {
             return;
         }
 
-        Runnable runnable = mTasks.poll();
-        while (runnable != null) {
-            mExecuting = true;
-            runnable.run();
-            runnable = mTasks.poll();
+        mExecuting = true;
+        try {
+            Runnable runnable = mTasks.poll();
+            while (runnable != null) {
+                runnable.run();
+                if (!isAtLeastStarted()) {
+                    break;
+                }
+                runnable = mTasks.poll();
+            }
+        } finally {
+            mExecuting = false;
         }
-
-        mExecuting = false;
     }
 
     boolean isAtLeastStarted() {

@@ -143,6 +143,8 @@ public class ReactFragment extends HybridFragment implements ReactManager.ReactB
 
 	private void unmountReactView() {
 		getReactManager().removeReactBridgeReloadListener(this);
+		firstRenderCompleted = false;
+		reactViewAppeared = false;
 
 		if (reactSurface != null) {
 			FLog.w(TAG, "销毁页面-：" + getModuleName());

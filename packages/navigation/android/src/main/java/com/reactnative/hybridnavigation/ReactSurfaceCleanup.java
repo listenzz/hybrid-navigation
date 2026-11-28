@@ -11,9 +11,11 @@ import com.facebook.react.interfaces.fabric.ReactSurface;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 final class ReactSurfaceCleanup {
 
+	private static final long CLEANUP_TIMEOUT_MS = 5000L;
 	private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
 	private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor(runnable -> {
 		Thread thread = new Thread(runnable, "ReactSurfaceCleanup");
@@ -46,7 +48,7 @@ final class ReactSurfaceCleanup {
 		}
 
 		try {
-			task.waitForCompletion();
+			task.waitForCompletion(CLEANUP_TIMEOUT_MS, TimeUnit.MILLISECONDS);
 		} catch (InterruptedException ignored) {
 			Thread.currentThread().interrupt();
 		}

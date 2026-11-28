@@ -169,7 +169,7 @@ public abstract class AwesomeFragment extends InternalFragment {
     @CallSuper
     public void onResume() {
         super.onResume();
-        if (isLeafAwesomeFragment()) {
+        if (isLeafAwesomeFragment() && !isResumingForRedirect()) {
             // Log.i(TAG, getDebugTag() + "#onResume");
             setNeedsLayoutInDisplayCutoutModeUpdate();
             setNeedsStatusBarAppearanceUpdate();

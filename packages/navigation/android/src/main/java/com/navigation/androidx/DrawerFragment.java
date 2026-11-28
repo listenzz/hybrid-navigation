@@ -75,10 +75,11 @@ public class DrawerFragment extends AwesomeFragment implements DrawerLayout.Draw
         } else if (margin1 < 0) {
             margin1 = 0;
         }
-        if (mMaxDrawerWidth <= 0 || mMaxDrawerWidth > screenWidth) {
-            mMaxDrawerWidth = screenWidth;
+        int maxDrawerWidth = AppUtils.dp2px(requireContext(), mMaxDrawerWidth);
+        if (maxDrawerWidth <= 0 || maxDrawerWidth > screenWidth) {
+            maxDrawerWidth = screenWidth;
         }
-        int margin2 = screenWidth - AppUtils.dp2px(requireContext(), mMaxDrawerWidth);
+        int margin2 = screenWidth - maxDrawerWidth;
         int margin = Math.max(margin1, margin2);
         layoutParams.rightMargin = margin - AppUtils.dp2px(requireContext(), 64);
         mMenuLayout.setLayoutParams(layoutParams);
@@ -130,6 +131,9 @@ public class DrawerFragment extends AwesomeFragment implements DrawerLayout.Draw
     @Override
     public void onResume() {
         super.onResume();
+        if (isResumingForRedirect()) {
+            return;
+        }
         opened = opening = isMenuOpened();
         closed = !isMenuOpened();
         requestMenuGestureStateUpdate();
