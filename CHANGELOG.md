@@ -1,5 +1,24 @@
 # Changelog
 
+## 4.1.0
+
+### 新增
+
+- **iOS**：适配 `UIScene` 生命周期，`HBDReactBridgeManager` 新增 `mainWindow` 方法，优先从活跃的 `UIWindowScene` 及其 `SceneDelegate` 获取或创建主窗口，同时保持对传统 `AppDelegate.window` 的兼容；`HBDNativeNavigation` 与 `HBDViewController` 同步完善场景与窗口查找兜底逻辑。
+
+### 修复
+
+- **Android**：新增 `proguard-rules.pro` 并通过 `consumerProguardFiles` 导出混淆规则，避免开启 R8/ProGuard 后 `DrawerLayout`、`ViewDragHelper`、`ReactSurface` 与 `TabBarProvider` 相关反射或构造失败。
+- **Android**：修复 `DrawerFragment` 计算最大宽度时 `dp` 与 `px` 单位混用的问题；重定向临时恢复期间跳过 `AwesomeFragment` 的系统栏/方向更新与 `DrawerFragment` 的手势状态同步。
+- **Android**：修复 `LifecycleDelegate` 队列执行异常时状态未复位以及生命周期退出 `STARTED` 后仍继续执行剩余任务的问题。
+- **Android**：`ReactFragment` 卸载 React 视图时重置首帧渲染与可见状态标记；`ReactSurfaceCleanup` 等待清理任务增加 5 秒超时保护，避免异常情况下无限阻塞。
+- **iOS**：重建 `GlobalStyle` 时保留当前 `interfaceOrientation` 配置；iOS 16+ 切换方向时沿父控制器链及根控制器同步触发 `setNeedsUpdateOfSupportedInterfaceOrientations`；抽屉拖动手势增加菜单宽度大于 0 的除零保护。
+- **JS**：调整 `VisibilityEventHandler` 的可见性通知顺序，确保全局监听器先于单页面回调执行，避免页面回调内读取到旧的全局可见状态。
+
+### 文档与示例
+
+- 更新 iOS 示例工程接入 `SceneDelegate` 与 `UIApplicationSceneManifest`，并同步更新 React / Native 集成文档与 DeepLink 配置文档。
+
 ## 4.0.8
 
 ### 修复
