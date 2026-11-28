@@ -52,6 +52,8 @@ extern const NSInteger ResultBlock;
 
 - (UIViewController *)viewControllerBySceneId:(NSString *)sceneId;
 
+- (UIWindow *)mainWindow;
+
 - (void)setRootViewController:(UIViewController *)rootViewController;
 
 - (NSArray *)routeGraph;

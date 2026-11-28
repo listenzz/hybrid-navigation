@@ -43,12 +43,64 @@ const NSInteger ResultBlock = -2;
     return self;
 }
 
+- (UIWindowScene *)activeWindowScene {
+    UIWindowScene *fallbackScene = nil;
+    for (UIScene *scene in RCTSharedApplication().connectedScenes) {
+        if (![scene isKindOfClass:[UIWindowScene class]]) {
+            continue;
+        }
+        UIWindowScene *windowScene = (UIWindowScene *)scene;
+        if (windowScene.activationState == UISceneActivationStateForegroundActive) {
+            return windowScene;
+        }
+        if (windowScene.activationState == UISceneActivationStateForegroundInactive) {
+            fallbackScene = windowScene;
+        } else if (!fallbackScene) {
+            fallbackScene = windowScene;
+        }
+    }
+    return fallbackScene;
+}
+
 - (UIWindow *)mainWindow {
-    UIWindow *mainWindow = RCTSharedApplication().delegate.window;
+    UIWindowScene *windowScene = [self activeWindowScene];
+    if (windowScene) {
+        id<UISceneDelegate> sceneDelegate = windowScene.delegate;
+        if ([sceneDelegate respondsToSelector:@selector(window)]) {
+            UIWindow *sceneWindow = [(id<UIWindowSceneDelegate>)sceneDelegate window];
+            if (sceneWindow) {
+                return sceneWindow;
+            }
+        }
+        if (@available(iOS 15.0, *)) {
+            if (windowScene.keyWindow) {
+                return windowScene.keyWindow;
+            }
+        }
+        for (UIWindow *window in windowScene.windows) {
+            if (window.isKeyWindow) {
+                return window;
+            }
+        }
+        if (windowScene.windows.firstObject) {
+            return windowScene.windows.firstObject;
+        }
+        UIWindow *mainWindow = [[UIWindow alloc] initWithWindowScene:windowScene];
+        mainWindow.backgroundColor = UIColor.whiteColor;
+        if ([sceneDelegate respondsToSelector:@selector(setWindow:)]) {
+            [(id<UIWindowSceneDelegate>)sceneDelegate setWindow:mainWindow];
+        }
+        return mainWindow;
+    }
+
+    id<UIApplicationDelegate> appDelegate = RCTSharedApplication().delegate;
+    UIWindow *mainWindow = [appDelegate respondsToSelector:@selector(window)] ? appDelegate.window : nil;
     if (!mainWindow) {
         mainWindow = [[UIWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
         mainWindow.backgroundColor = UIColor.whiteColor;
-        RCTSharedApplication().delegate.window = mainWindow;
+        if ([appDelegate respondsToSelector:@selector(setWindow:)]) {
+            appDelegate.window = mainWindow;
+        }
     }
     return mainWindow;
 }

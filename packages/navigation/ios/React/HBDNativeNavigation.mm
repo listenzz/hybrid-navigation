@@ -202,7 +202,7 @@
 }
 
 - (NSString *)findSceneIdByModuleName:(NSString *)moduleName {
-	UIWindow *keyWindow = RCTKeyWindow();
+	UIWindow *keyWindow = RCTKeyWindow() ?: [self.bridgeManager mainWindow];
 	if (keyWindow) {
 		NSString *sceneId = [self findSceneIdByModuleName:moduleName withViewController:keyWindow.rootViewController];
 		if (sceneId != nil) {

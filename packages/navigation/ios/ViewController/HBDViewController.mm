@@ -147,15 +147,21 @@
     }
 
     NSArray *array = [[[UIApplication sharedApplication] connectedScenes] allObjects];
+    UIWindowScene *fallbackScene = nil;
     for (id connectedScene in array) {
         if ([connectedScene isKindOfClass:[UIWindowScene class]]) {
             UIWindowScene *scene = (UIWindowScene *)connectedScene;
             if (scene.activationState == UISceneActivationStateForegroundActive) {
                 return scene;
             }
+            if (scene.activationState == UISceneActivationStateForegroundInactive) {
+                fallbackScene = scene;
+            } else if (!fallbackScene) {
+                fallbackScene = scene;
+            }
         }
     }
-    return nil;
+    return fallbackScene;
 }
 
 - (void)viewDidLoad {

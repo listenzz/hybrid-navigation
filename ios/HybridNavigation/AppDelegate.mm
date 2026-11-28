@@ -54,12 +54,11 @@
 	
 	[[HBDReactBridgeManager get] installWithReactHost:self.rootViewFactory.reactHost];
    
-    UIStoryboard *storyboard = [UIStoryboard storyboardWithName:@"LaunchScreen" bundle:nil];
-    UIViewController *rootViewController = [storyboard instantiateInitialViewController];
-    self.window.windowLevel = UIWindowLevelStatusBar + 1;
-    self.window.rootViewController = rootViewController;
-    [self.window makeKeyAndVisible];
     return YES;
+}
+
+- (UISceneConfiguration *)application:(UIApplication *)application configurationForConnectingSceneSession:(UISceneSession *)connectingSceneSession options:(UISceneConnectionOptions *)options {
+    return [[UISceneConfiguration alloc] initWithName:@"Default Configuration" sessionRole:connectingSceneSession.role];
 }
 
 - (void)reactModuleRegisterDidCompleted:(HBDReactBridgeManager *)manager {
