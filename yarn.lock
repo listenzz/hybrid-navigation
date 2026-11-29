@@ -2081,10 +2081,17 @@
     invariant "^2.2.4"
     nullthrows "^1.1.1"
 
-"@sdcx/keyboard-insets@^1.0.5":
-  version "1.0.5"
-  resolved "https://registry.npmmirror.com/@sdcx/keyboard-insets/-/keyboard-insets-1.0.5.tgz#0db46be15572f21bfae6e924f067dc8791cf3ccd"
-  integrity sha512-4z1fWAB6M97k1rNB4tQevNQ1wIoEZC4f4721Eqdl/7WpomyIxlplgAHtHfIp4/aSe8BCij5SbMhh9/LxZ2yPYw==
+"@sdcx/coordination@^1.0.0":
+  version "1.0.0"
+  resolved "https://registry.npmjs.org/@sdcx/coordination/-/coordination-1.0.0.tgz#8085033e1c0356f25189d471d8e716a3daf165ec"
+  integrity sha512-ScA8+ZpzuDX362rSRstYCzlitOlsbgqagcC3F7S0BvJTaZhm0Tr6YlhQWdU49YgBCxIGXC9wxQX7uk7Qzr3Pjw==
+
+"@sdcx/keyboard-insets@^1.1.0":
+  version "1.1.0"
+  resolved "https://registry.npmmirror.com/@sdcx/keyboard-insets/-/keyboard-insets-1.1.0.tgz#e1fc55599ceaa770717615e0908215db29fda75a"
+  integrity sha512-6tTVfU+YFQKdoM93DzLJOzbEcOMqC3MOp58Xj9kjZlSwiej0oWApaMpm/x0FCvqGxDuGM+4CGuUpy8JEQ/h/5Q==
+  dependencies:
+    "@sdcx/coordination" "^1.0.0"
 
 "@sideway/address@^4.1.5":
   version "4.1.5"
