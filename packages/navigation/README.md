@@ -11,7 +11,15 @@ React Native Navigation that supports seamless navigation between Native and Rea
 
 ## Support
 
-| version | RN version | RN 架构 |
-| ------- | ---------- | ------- |
-| 2.x     | < 0.82     | 旧      |
-| 3.x     | >= 0.83    | 新      |
+| 版本 | RN 版本 | RN 架构 |
+| ---- | ------- | ------- |
+| 2.x  | < 0.82  | 旧架构  |
+| 3.x  | >= 0.83 | 新架构  |
+| 4.x  | >= 0.83 | 新架构  |
+| 5.x  | >= 0.83 | 新架构  |
+
+## 文档与迁移
+
+- [文档首页](https://github.com/listenzz/hybrid-navigation/blob/master/docs/README.md)
+- [v4 -> v5 迁移指南](https://github.com/listenzz/hybrid-navigation/blob/master/docs/migration-v5.md)
+- [CHANGELOG](https://github.com/listenzz/hybrid-navigation/blob/master/CHANGELOG.md)

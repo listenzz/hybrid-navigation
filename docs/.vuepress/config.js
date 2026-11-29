@@ -2,7 +2,7 @@ import { defaultTheme } from 'vuepress'
 
 module.exports = {
   title: 'Hybrid Navigation',
-  description: 'hybrid-navitation 文档',
+  description: 'hybrid-navigation 文档',
   base: '/rn/hybrid-navigation/',
   theme: defaultTheme({
     home: '/',

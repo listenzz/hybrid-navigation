@@ -51,7 +51,7 @@ Navigation.setRoot({
 });
 ```
 
-screen 布局对象有三个属性，分别是 moduleName, props, options，其中 moduleName 是必须的，它就是我们上面注册的那些模块名，props 是我们要传递给该页面的初始属性，options 的类型是 `NavigationItem`，通常不会设置这个参数，而是通过[静态配置页面](./style.md#静态配置页面)来定制页面样式。
+screen 布局对象有三个属性，分别是 moduleName, props, options，其中 moduleName 是必须的，它就是我们上面注册的那些模块名，props 是我们要传递给该页面的初始属性，options 的类型是 `NavigationItem`，通常不会设置这个参数，而是通过[页面样式](./style.md#页面样式)来定制页面样式。
 
 如果需要使用 push 或 pop 等导航功能在不同页面之间进行切换，那么我们需要 stack。
 

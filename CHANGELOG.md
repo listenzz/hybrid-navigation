@@ -13,7 +13,7 @@
 
 ### 新增
 
-- **Scene Lifecycle FSM**：双端原生基类（`HBDViewController` / `HybridFragment`）统一驱动六态生命周期（`created` / `mounted` / `first_rendered` / `visible` / `invisible` / `destroyed`），覆盖 React 与原生页面，新增 `useSceneState()`、`Navigation.getSceneState()`、`addLifecycleListener()` 与 `addGlobalLifecycleListener()`。
+- **Scene Lifecycle FSM**：双端原生基类（`HBDViewController` / `HybridFragment`）统一驱动原生内部六态门控，对外通过 `onSceneStateChange` 广播四态生命周期（`created` / `visible` / `invisible` / `destroyed`），覆盖 React 与原生页面，新增 `useSceneState()`、`Navigation.getSceneState()`、`addLifecycleListener()` 与 `addGlobalLifecycleListener()`。
 - **Navigator 样式便捷方法**：新增 `navigator.updateOptions`、`navigator.updateTabBar`、`navigator.setTabItem` 与 `navigator.setMenuInteractive`。
 - **按需懒加载注册**：`Navigation.registerComponent` 支持 `{ options, lazy }` 跳过启动期组件求值。
 

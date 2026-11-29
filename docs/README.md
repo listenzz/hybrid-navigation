@@ -124,7 +124,7 @@ yarn ios
 
 - [**RN 页面与原生页面相互跳转和传值**](./pass-and-return-value.md)
 
-- [**可见性监听**](./lifecycle.md)
+- [**生命周期与可见性**](./lifecycle.md)
 
 - [**设置样式**](./style.md)
 

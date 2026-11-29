@@ -31,6 +31,7 @@ function Result({ navigator, sceneId }: NavigationProps) {
 	const [isRoot, setIsRoot] = useState(false);
 	const [inputFocused, setInputFocused] = useState(false);
 	const insets = useSafeAreaInsets();
+	const bottomPadding = insets.bottom > 0 ? insets.bottom : 16;
 
 	useEffect(() => {
 		navigator.isStackRoot().then(root => {
@@ -101,7 +102,7 @@ function Result({ navigator, sceneId }: NavigationProps) {
 				contentInset={{ top: 0, left: 0, bottom: 0, right: 0 }}
 				contentContainerStyle={[
 					styles.container,
-					{ paddingBottom: insets.bottom > 0 ? insets.bottom : 16 },
+					{ paddingBottom: bottomPadding },
 				]}
 			>
 				<DemoSection title="Return value">
