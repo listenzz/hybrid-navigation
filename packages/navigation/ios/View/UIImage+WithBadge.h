@@ -2,11 +2,11 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-@interface UIImage (WithBadge)
+@interface UIImage (HBDWithBadge)
 
-- (UIImage *)withIconColor:(UIColor *)iconColor;
+- (UIImage *)hbd_withIconColor:(nullable UIColor *)iconColor;
 
-- (UIImage *)withIconColor:(UIColor *)iconColor badgeColor:(UIColor *)badgeColor;
+- (UIImage *)hbd_withIconColor:(nullable UIColor *)iconColor badgeColor:(nullable UIColor *)badgeColor;
 
 @end
 

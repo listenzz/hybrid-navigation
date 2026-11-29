@@ -1,5 +1,5 @@
 import { isTargetLocateIn } from './screen';
-import { LayoutMode, RouteGraph, RouteHandler, RouteInfo } from '../Route';
+import { LayoutMode, RouteGraph, RouteHandler, RouteHandleResult, RouteInfo } from '../Route';
 import Navigation from '../Navigation';
 
 export interface TabsGraph extends RouteGraph {
@@ -13,8 +13,9 @@ export interface TabsGraph extends RouteGraph {
 export function isTabsGraph(graph: RouteGraph): graph is TabsGraph {
 	return graph.layout === 'tabs';
 }
+
 export class TabsRouteHandler implements RouteHandler {
-	async process(graph: RouteGraph, target: RouteInfo): Promise<[boolean, RouteGraph]> {
+	async process(graph: RouteGraph, target: RouteInfo): Promise<RouteHandleResult> {
 		if (!isTabsGraph(graph)) {
 			throw new Error(`${graph} is NOT a TabsGraph`);
 		}
@@ -24,11 +25,18 @@ export class TabsRouteHandler implements RouteHandler {
 		for (let i = 0; i < children.length; i++) {
 			if (isTargetLocateIn(children[i], target)) {
 				if (selectedIndex !== i) {
-					await Navigation.dispatch(children[selectedIndex].sceneId, 'switchTab', {
-						from: selectedIndex,
-						to: i,
-						popToRoot: true,
-					});
+					const result = await Navigation.dispatch(
+						children[selectedIndex].sceneId,
+						'switchTab',
+						{
+							from: selectedIndex,
+							to: i,
+							popToRoot: true,
+						},
+					);
+					if (!result.ok) {
+						return [true, null, result];
+					}
 				}
 				return [true, children[i]];
 			}

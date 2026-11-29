@@ -9,7 +9,6 @@ import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 
 import com.facebook.react.bridge.Arguments;
-import com.facebook.react.bridge.Callback;
 import com.facebook.react.bridge.ReadableArray;
 import com.facebook.react.bridge.ReadableMap;
 import com.navigation.androidx.AwesomeFragment;
@@ -17,6 +16,7 @@ import com.navigation.androidx.DrawerFragment;
 import com.navigation.androidx.StackFragment;
 import com.navigation.androidx.TabBarFragment;
 import com.navigation.androidx.TransitionAnimation;
+import com.reactnative.hybridnavigation.DispatchResult;
 import com.reactnative.hybridnavigation.HybridFragment;
 import com.reactnative.hybridnavigation.Navigator;
 import com.reactnative.hybridnavigation.ReactManager;
@@ -112,7 +112,7 @@ public class StackNavigator implements Navigator {
     public void handleNavigation(@NonNull AwesomeFragment target, @NonNull String action, @NonNull ReadableMap extras, @NonNull Callback callback) {
         StackFragment stackFragment = getStackFragment(target);
         if (stackFragment == null) {
-            callback.invoke(null, false);
+            callback.invoke(DispatchResult.fail(DispatchResult.CODE_INVALID_ACTION, "Target scene is not inside a navigation stack."));
             return;
         }
 
@@ -121,19 +121,22 @@ public class StackNavigator implements Navigator {
                 handlePush(stackFragment, extras, callback);
                 break;
             case "pop":
-                stackFragment.popFragment(() -> callback.invoke(null, true));
+                stackFragment.popFragment(() -> callback.invoke(DispatchResult.ok()));
                 break;
             case "popTo":
                 handlePopTo(stackFragment, extras, callback);
                 break;
             case "popToRoot":
-                stackFragment.popToRootFragment(() -> callback.invoke(null,true));
+                stackFragment.popToRootFragment(() -> callback.invoke(DispatchResult.ok()));
                 break;
             case "redirectTo":
                 handleRedirectTo(stackFragment, extras, target, callback);
                 break;
             case "pushLayout":
                 handlePushLayout(stackFragment, extras, callback);
+                break;
+            default:
+                callback.invoke(DispatchResult.fail(DispatchResult.CODE_INVALID_ACTION, "Unsupported stack action: " + action));
                 break;
         }
     }
@@ -142,36 +145,40 @@ public class StackNavigator implements Navigator {
         ReadableMap layout = extras.getMap("layout");
         AwesomeFragment fragment = getReactManager().createFragment(layout);
         if (fragment == null) {
-            callback.invoke(null, false);
+            callback.invoke(DispatchResult.fail(DispatchResult.CODE_INVALID_ACTION, "Unable to create layout for pushLayout."));
             return;
         }
-        stackFragment.pushFragment(fragment, () -> callback.invoke(null, true));
+        int requestCode = getRequestCode(extras);
+        if (requestCode != 0) {
+            fragment.setRequestCode(requestCode);
+        }
+        stackFragment.pushFragment(fragment, () -> callback.invoke(DispatchResult.ok()));
     }
 
     private void handleRedirectTo(@NonNull StackFragment stackFragment, @NonNull ReadableMap extras, @NonNull AwesomeFragment target, @NonNull Callback callback) {
         AwesomeFragment fragment = createFragmentWithExtras(extras);
         if (fragment == null) {
-            callback.invoke(null, false);
+            callback.invoke(DispatchResult.fail(DispatchResult.CODE_INVALID_ACTION, "Unable to create target screen for redirectTo."));
             return;
         }
-        stackFragment.redirectToFragment(fragment, () -> callback.invoke(null, true), TransitionAnimation.Redirect, target);
+        stackFragment.redirectToFragment(fragment, () -> callback.invoke(DispatchResult.ok()), TransitionAnimation.Redirect, target);
     }
 
     private void handlePopTo(@NonNull StackFragment stackFragment, @NonNull ReadableMap extras, @NonNull Callback callback) {
         String moduleName = extras.getString("moduleName");
         if (moduleName == null) {
-            callback.invoke(null, false);
+            callback.invoke(DispatchResult.fail(DispatchResult.CODE_INVALID_ACTION, "moduleName is required for popTo."));
             return;
         }
 
         FragmentManager fragmentManager = stackFragment.getChildFragmentManager();
         AwesomeFragment fragment = findFragmentForPopTo(moduleName, inclusive(extras), fragmentManager);
         if (fragment == null) {
-            callback.invoke(null, false);
+            callback.invoke(DispatchResult.fail(DispatchResult.CODE_SCENE_NOT_FOUND, "Can't find target scene to popTo: " + moduleName));
             return;
         }
 
-        stackFragment.popToFragment(fragment, () -> callback.invoke(null, true));
+        stackFragment.popToFragment(fragment, () -> callback.invoke(DispatchResult.ok()));
     }
 
     private boolean inclusive(@NonNull ReadableMap extras) {
@@ -191,11 +198,12 @@ public class StackNavigator implements Navigator {
             }
 
             Fragment fragment = fragmentManager.findFragmentByTag(entry.getName());
-            if (!(fragment instanceof HybridFragment hybridFragment)) {
+            if (!(fragment instanceof AwesomeFragment awesomeFragment)) {
                 continue;
             }
 
-			boolean match = moduleName.equals(hybridFragment.getModuleName()) || moduleName.equals(hybridFragment.getSceneId());
+            boolean match = moduleName.equals(awesomeFragment.getSceneId())
+                    || (awesomeFragment instanceof HybridFragment hybridFragment && moduleName.equals(hybridFragment.getModuleName()));
             if (!match) {
                 continue;
             }
@@ -204,7 +212,7 @@ public class StackNavigator implements Navigator {
                 FragmentManager.BackStackEntry e = fragmentManager.getBackStackEntryAt(i - 1);
                 return (AwesomeFragment) fragmentManager.findFragmentByTag(e.getName());
             }
-            return hybridFragment;
+            return awesomeFragment;
         }
 
         return null;
@@ -213,10 +221,21 @@ public class StackNavigator implements Navigator {
     private void handlePush(@NonNull StackFragment stackFragment, @NonNull ReadableMap extras, @NonNull Callback callback) {
         AwesomeFragment fragment = createFragmentWithExtras(extras);
         if (fragment == null) {
-            callback.invoke(null, false);
+            callback.invoke(DispatchResult.fail(DispatchResult.CODE_INVALID_ACTION, "Unable to create target screen for push."));
             return;
         }
-        stackFragment.pushFragment(fragment, () -> callback.invoke(null, true));
+        int requestCode = getRequestCode(extras);
+        if (requestCode != 0) {
+            fragment.setRequestCode(requestCode);
+        }
+        stackFragment.pushFragment(fragment, () -> callback.invoke(DispatchResult.ok()));
+    }
+
+    private int getRequestCode(@NonNull ReadableMap extras) {
+        if (extras.hasKey("requestCode")) {
+            return extras.getInt("requestCode");
+        }
+        return 0;
     }
 
     private AwesomeFragment createFragmentWithExtras(@NonNull ReadableMap extras) {

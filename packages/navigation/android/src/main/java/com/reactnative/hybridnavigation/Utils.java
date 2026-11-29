@@ -33,6 +33,23 @@ public class Utils {
         return new ColorDrawable();
     }
 
+    public static void loadTabBarShadow(@NonNull Context context, @NonNull Bundle shadowImage, @NonNull DrawableUtils.Callback callback) {
+        Bundle image = shadowImage.getBundle("image");
+        if (image == null) {
+            return;
+        }
+        String uri = image.getString("uri");
+        if (uri == null || !DrawableUtils.isRemoteUri(uri)) {
+            return;
+        }
+        DrawableUtils.loadFromUri(context, uri, drawable -> {
+            if (drawable instanceof BitmapDrawable bitmapDrawable) {
+                bitmapDrawable.setTileModeX(Shader.TileMode.REPEAT);
+            }
+            callback.onLoaded(drawable);
+        });
+    }
+
     @Nullable
     private static Drawable createImageShadow(Context context, Bundle image) {
         String uri = image.getString("uri");

@@ -1,226 +1,264 @@
 import { createContext } from 'react';
 
 import store from './store';
-import type { Visibility, Layout, BuildInLayout } from './Route';
-import type { NavigationItem } from './Options';
-import Navigation, { ResultType, RESULT_BLOCK } from './Navigation';
+import NativeNavigation from './NativeNavigation';
+import { dispatchHandler } from './handler/DispatchCommandHandler';
+import { lifecycleHandler } from './handler/LifecycleEventHandler';
+import { RESULT_BLOCK, resultHandler } from './handler/ResultEventHandler';
+import type { NavigationOption, TabBarStyle, TabItemInfo } from './Options';
+import type {
+	BuildInLayout,
+	DispatchResult,
+	Layout,
+	NavigationResult,
+	RouteName,
+	RouteResultOf,
+	SceneLifecycleState,
+	ScreenPropsArgs,
+	SetResultData,
+	Visibility,
+} from './Route';
 
-export const NavigationContext = createContext<any>(null);
-
-interface NavigationState {
-	params: { readonly [index: string]: any };
-}
-
-interface PropsType {
-	[index: string]: any;
-}
+export const NavigationContext = createContext<Navigator<any> | null>(null);
 
 let tagGenerator = 0;
 
-Navigation.addGlobalVisibilityEventListener((sceneId: string, visibility: Visibility) => {
-	const navigator = store.getNavigator(sceneId);
-	if (navigator) {
-		navigator.visibility = visibility;
-	}
-});
-
-export interface Navigator {}
-
-export class Navigator implements Navigator {
-	static of(sceneId: string) {
+export class Navigator<CurrentRoute extends RouteName = RouteName> {
+	static of<Name extends RouteName = RouteName>(sceneId: string): Navigator<Name> {
 		let navigator = store.getNavigator(sceneId);
 		if (!navigator) {
 			navigator = new Navigator(sceneId);
-			store.addNavigator(sceneId, navigator);
+			if (lifecycleHandler.getSceneState(sceneId) !== 'destroyed') {
+				store.addNavigator(sceneId, navigator);
+			}
 		}
-		return navigator;
+		return navigator as unknown as Navigator<Name>;
 	}
 
-	static unmount = (sceneId: string) => {
-		store.removeNavigator(sceneId);
-		Navigation.unmount(sceneId);
-	};
-
-	static async find(moduleName: string) {
-		const sceneId = await Navigation.findSceneIdByModuleName(moduleName);
+	static async find<Name extends RouteName = RouteName>(
+		moduleName: Name,
+	): Promise<Navigator<Name> | undefined> {
+		const sceneId = await NativeNavigation.findSceneIdByModuleName(moduleName);
 		if (sceneId) {
-			return Navigator.of(sceneId);
+			return Navigator.of<Name>(sceneId);
 		}
 	}
 
-	static async current(): Promise<Navigator> {
-		const route = await Navigation.currentRoute();
+	static async current(): Promise<Navigator | undefined> {
+		const route = await NativeNavigation.currentRoute();
+		if (!route) {
+			return undefined;
+		}
 		return Navigator.of(route.sceneId);
 	}
 
 	constructor(public sceneId: string, public moduleName?: string) {}
 
-	visibility: Visibility = 'pending';
+	get visibility(): Visibility {
+		const state = lifecycleHandler.getSceneState(this.sceneId);
+		if (state === 'visible') {
+			return 'visible';
+		}
+		if (state === 'invisible' || state === 'destroyed') {
+			return 'invisible';
+		}
+		return 'pending';
+	}
 
-	readonly state: NavigationState = {
-		params: {},
+	get lifecycleState(): SceneLifecycleState {
+		return lifecycleHandler.getSceneState(this.sceneId);
+	}
+
+	private dispatchForResult = async <T = unknown>(
+		action: string,
+		params: Record<string, any>,
+		warnOnFailure?: (code: DispatchResult['code']) => string,
+	): Promise<NavigationResult<T>> => {
+		const requestCode = --tagGenerator;
+		const { promise, cancel } = resultHandler.prepareResult<T>(this.sceneId, requestCode);
+		let result: DispatchResult;
+		try {
+			result = await dispatchHandler.dispatch(this.sceneId, action, {
+				...params,
+				requestCode,
+			});
+		} catch (error) {
+			cancel();
+			throw error;
+		}
+		if (!result.ok) {
+			cancel();
+			if (warnOnFailure) {
+				console.warn(warnOnFailure(result.code));
+			}
+			return { status: 'blocked', code: RESULT_BLOCK, reason: result.code };
+		}
+		return promise;
 	};
 
-	setParams = (params: { [index: string]: any }) => {
-		this.state.params = { ...this.state.params, ...params };
-	};
-
-	push = async <T extends ResultType, P extends PropsType = {}>(
-		moduleName: string,
-		props: P = {} as P,
-		options: NavigationItem = {},
-	) => {
-		const success = await Navigation.dispatch(this.sceneId, 'push', {
+	push = async <Name extends RouteName = RouteName, T = RouteResultOf<Name>>(
+		moduleName: Name,
+		...args: ScreenPropsArgs<Name>
+	): Promise<NavigationResult<T>> => {
+		const [props = {}, options = {}] = args;
+		return this.dispatchForResult<T>('push', {
 			moduleName,
 			from: this.moduleName,
 			to: moduleName,
-			props,
+			props: props as object,
 			options,
 		});
-		if (!success) {
-			return [RESULT_BLOCK, null] as [number, T];
-		}
-		return Navigation.result<T>(this.sceneId, 0);
 	};
 
-	pushLayout = async <T extends ResultType>(layout: BuildInLayout | Layout) => {
-		const success = await Navigation.dispatch(this.sceneId, 'pushLayout', {
+	pushLayout = async <T = unknown>(
+		layout: BuildInLayout | Layout,
+	): Promise<NavigationResult<T>> => {
+		return this.dispatchForResult<T>('pushLayout', {
 			from: this.moduleName,
 			layout,
 		});
-		if (!success) {
-			return [RESULT_BLOCK, null] as [number, T];
-		}
-		return Navigation.result<T>(this.sceneId, 0);
 	};
 
-	pop = () => Navigation.dispatch(this.sceneId, 'pop', { from: this.moduleName });
+	pop = (): Promise<DispatchResult> =>
+		dispatchHandler.dispatch(this.sceneId, 'pop', { from: this.moduleName });
 
-	popTo = (moduleName: string, inclusive: boolean = false) =>
-		Navigation.dispatch(this.sceneId, 'popTo', {
+	popTo = (
+		moduleName: RouteName | (string & {}),
+		inclusive: boolean = false,
+	): Promise<DispatchResult> =>
+		dispatchHandler.dispatch(this.sceneId, 'popTo', {
 			moduleName,
 			inclusive,
 			from: this.moduleName,
 			to: moduleName,
 		});
 
-	popToRoot = () => Navigation.dispatch(this.sceneId, 'popToRoot', { from: this.moduleName });
+	popToRoot = (): Promise<DispatchResult> =>
+		dispatchHandler.dispatch(this.sceneId, 'popToRoot', { from: this.moduleName });
 
-	redirectTo = <P extends PropsType>(
-		moduleName: string,
-		props: P = {} as P,
-		options: NavigationItem = {},
-	) =>
-		Navigation.dispatch(this.sceneId, 'redirectTo', {
+	redirectTo = <Name extends RouteName = RouteName>(
+		moduleName: Name,
+		...args: ScreenPropsArgs<Name>
+	): Promise<DispatchResult> => {
+		const [props = {}, options = {}] = args;
+		return dispatchHandler.dispatch(this.sceneId, 'redirectTo', {
 			moduleName,
 			from: this.moduleName,
 			to: moduleName,
-			props,
+			props: props as object,
 			options,
 		});
-
-	present = async <T extends ResultType, P extends PropsType = {}>(
-		moduleName: string,
-		props: P = {} as P,
-		options: NavigationItem = {},
-	) => {
-		const requestCode = --tagGenerator;
-		const success = await Navigation.dispatch(this.sceneId, 'present', {
-			moduleName,
-			from: this.moduleName,
-			to: moduleName,
-			props,
-			options,
-			requestCode,
-		});
-		if (!success) {
-			console.warn(
-				`present from:${this.moduleName} to:${moduleName} failed. Maybe the screen (${this.moduleName}) already shows or present another screen.`,
-			);
-			return [RESULT_BLOCK, null] as [number, T];
-		}
-		return Navigation.result<T>(this.sceneId, requestCode);
 	};
 
-	presentLayout = async <T extends ResultType>(layout: BuildInLayout | Layout) => {
-		const requestCode = --tagGenerator;
-		const success = await Navigation.dispatch(this.sceneId, 'presentLayout', {
-			layout,
-			from: this.moduleName,
-			requestCode,
-		});
-		if (!success) {
-			console.warn(
-				`presentLayout from:${this.moduleName} failed. Maybe the screen (${this.moduleName}) already shows or present another screen.`,
-			);
-			return [RESULT_BLOCK, null] as [number, T];
-		}
-		return Navigation.result<T>(this.sceneId, requestCode);
+	present = async <Name extends RouteName = RouteName, T = RouteResultOf<Name>>(
+		moduleName: Name,
+		...args: ScreenPropsArgs<Name>
+	): Promise<NavigationResult<T>> => {
+		const [props = {}, options = {}] = args;
+		return this.dispatchForResult<T>(
+			'present',
+			{
+				moduleName,
+				from: this.moduleName,
+				to: moduleName,
+				props: props as object,
+				options,
+			},
+			code => `present from:${this.moduleName} to:${moduleName} failed (${code}).`,
+		);
 	};
 
-	dismiss = () => Navigation.dispatch(this.sceneId, 'dismiss', { from: this.moduleName });
-
-	showModal = async <T extends ResultType, P extends PropsType = {}>(
-		moduleName: string,
-		props: P = {} as P,
-		options: NavigationItem = {},
-	) => {
-		const requestCode = --tagGenerator;
-		const success = await Navigation.dispatch(this.sceneId, 'showModal', {
-			moduleName,
-			from: this.moduleName,
-			to: moduleName,
-			props,
-			options,
-			requestCode,
-		});
-		if (!success) {
-			console.warn(
-				`showModal from:${this.moduleName} to:${moduleName} failed. Maybe the screen (${this.moduleName}) already shows or present another screen.`,
-			);
-			return [RESULT_BLOCK, null] as [number, T];
-		}
-		return Navigation.result<T>(this.sceneId, requestCode);
+	presentLayout = async <T = unknown>(
+		layout: BuildInLayout | Layout,
+	): Promise<NavigationResult<T>> => {
+		return this.dispatchForResult<T>(
+			'presentLayout',
+			{
+				layout,
+				from: this.moduleName,
+			},
+			code => `presentLayout from:${this.moduleName} failed (${code}).`,
+		);
 	};
 
-	showModalLayout = async <T extends ResultType>(layout: BuildInLayout | Layout) => {
-		const requestCode = --tagGenerator;
-		const success = await Navigation.dispatch(this.sceneId, 'showModalLayout', {
-			from: this.moduleName,
-			layout,
-			requestCode,
-		});
-		if (!success) {
-			console.warn(
-				`showModal from:${this.moduleName} failed. Maybe the screen (${this.moduleName}) already shows or present another screen.`,
-			);
-			return [RESULT_BLOCK, null] as [number, T];
-		}
-		return Navigation.result<T>(this.sceneId, requestCode);
+	dismiss = (): Promise<DispatchResult> =>
+		dispatchHandler.dispatch(this.sceneId, 'dismiss', { from: this.moduleName });
+
+	showModal = async <Name extends RouteName = RouteName, T = RouteResultOf<Name>>(
+		moduleName: Name,
+		...args: ScreenPropsArgs<Name>
+	): Promise<NavigationResult<T>> => {
+		const [props = {}, options = {}] = args;
+		return this.dispatchForResult<T>(
+			'showModal',
+			{
+				moduleName,
+				from: this.moduleName,
+				to: moduleName,
+				props: props as object,
+				options,
+			},
+			code => `showModal from:${this.moduleName} to:${moduleName} failed (${code}).`,
+		);
 	};
 
-	hideModal = () => Navigation.dispatch(this.sceneId, 'hideModal', { from: this.moduleName });
+	showModalLayout = async <T = unknown>(
+		layout: BuildInLayout | Layout,
+	): Promise<NavigationResult<T>> => {
+		return this.dispatchForResult<T>(
+			'showModalLayout',
+			{
+				from: this.moduleName,
+				layout,
+			},
+			code => `showModalLayout from:${this.moduleName} failed (${code}).`,
+		);
+	};
 
-	setResult = <T extends ResultType>(resultCode: number, data: T = null as any): void =>
-		Navigation.setResult(this.sceneId, resultCode, data);
+	hideModal = (): Promise<DispatchResult> =>
+		dispatchHandler.dispatch(this.sceneId, 'hideModal', { from: this.moduleName });
 
-	switchTab = async (index: number, popToRoot: boolean = false) => {
-		const from = await Navigation.currentTab(this.sceneId);
-		return Navigation.dispatch(this.sceneId, 'switchTab', {
+	setResult = (
+		resultCode: number,
+		data: SetResultData<CurrentRoute> | null = null,
+	): void => resultHandler.setResult(this.sceneId, resultCode, data);
+
+	switchTab = async (index: number, popToRoot: boolean = false): Promise<DispatchResult> => {
+		const from = await NativeNavigation.currentTab(this.sceneId);
+		return dispatchHandler.dispatch(this.sceneId, 'switchTab', {
 			from,
 			to: index,
 			popToRoot,
 		});
 	};
 
-	toggleMenu = () =>
-		Navigation.dispatch(this.sceneId, 'toggleMenu', {
+	toggleMenu = (): Promise<DispatchResult> =>
+		dispatchHandler.dispatch(this.sceneId, 'toggleMenu', {
 			from: this.moduleName,
 		});
 
-	openMenu = () => Navigation.dispatch(this.sceneId, 'openMenu', { from: this.moduleName });
+	openMenu = (): Promise<DispatchResult> =>
+		dispatchHandler.dispatch(this.sceneId, 'openMenu', { from: this.moduleName });
 
-	closeMenu = () => Navigation.dispatch(this.sceneId, 'closeMenu', { from: this.moduleName });
+	closeMenu = (): Promise<DispatchResult> =>
+		dispatchHandler.dispatch(this.sceneId, 'closeMenu', { from: this.moduleName });
 
-	isStackRoot = () => Navigation.isStackRoot(this.sceneId);
+	setMenuInteractive = (enabled: boolean): Promise<DispatchResult> =>
+		dispatchHandler.dispatch(this.sceneId, 'setMenuInteractive', {
+			enabled,
+			from: this.moduleName,
+		});
+
+	updateOptions = (options: NavigationOption): void =>
+		NativeNavigation.updateOptions(this.sceneId, options);
+
+	updateTabBar = (options: TabBarStyle): void =>
+		NativeNavigation.updateTabBar(this.sceneId, options);
+
+	setTabItem = (item: TabItemInfo | TabItemInfo[]): void => {
+		const items = Array.isArray(item) ? item : [item];
+		NativeNavigation.setTabItem(this.sceneId, items);
+	};
+
+	isStackRoot = () => NativeNavigation.isStackRoot(this.sceneId);
 }

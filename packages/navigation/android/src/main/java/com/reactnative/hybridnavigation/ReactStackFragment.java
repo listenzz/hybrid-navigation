@@ -31,8 +31,8 @@ public class ReactStackFragment extends StackFragment {
 
     @Override
     protected void pushFragmentSync(AwesomeFragment fragment, @NonNull Runnable completion, @NonNull TransitionAnimation animation) {
-        if (fragment instanceof ReactFragment reactFragment) {
-			if (!reactFragment.shouldAnimatedTransition()) {
+        if (fragment instanceof HybridFragment hybridFragment) {
+            if (!hybridFragment.shouldAnimatedTransition()) {
                 super.pushFragmentSync(fragment, completion, TransitionAnimation.None);
                 return;
             }
@@ -43,8 +43,8 @@ public class ReactStackFragment extends StackFragment {
     @Override
     protected void popToFragmentSync(AwesomeFragment fragment, @NonNull Runnable completion, @NonNull TransitionAnimation animation) {
         AwesomeFragment topFragment = getTopFragment();
-        if (topFragment instanceof ReactFragment reactFragment) {
-			if (!reactFragment.shouldAnimatedTransition()) {
+        if (topFragment instanceof HybridFragment hybridFragment) {
+            if (!hybridFragment.shouldAnimatedTransition()) {
                 super.popToFragmentSync(fragment, completion, TransitionAnimation.None);
                 return;
             }
@@ -54,8 +54,8 @@ public class ReactStackFragment extends StackFragment {
 
     @Override
     protected void redirectToFragmentSync(@NonNull AwesomeFragment fragment, @NonNull Runnable completion, @NonNull TransitionAnimation animation, @Nullable AwesomeFragment from) {
-        if (fragment instanceof ReactFragment reactFragment) {
-			if (!reactFragment.shouldAnimatedTransition()) {
+        if (fragment instanceof HybridFragment hybridFragment) {
+            if (!hybridFragment.shouldAnimatedTransition()) {
                 super.redirectToFragmentSync(fragment, completion, TransitionAnimation.None, from);
                 return;
             }

@@ -14,7 +14,15 @@ Pod::Spec.new do |s|
   s.source       = { :git => "https://github.com/listenzz/hybrid-navigation.git", :tag => "#{s.version}" }
 
   s.source_files = "ios/**/*.{h,m,mm,cpp}"
-  # s.private_header_files = "ios/HybridNavigation/**/*.h"
+  s.private_header_files = [
+    "ios/React/HBDNativeNavigation.h",
+    "ios/React/HBDNativeEvent.h",
+    "ios/Navigator/HBDNavigatorRegistry.h",
+    "ios/ViewController/HBDReactViewController.h",
+    "ios/ViewController/HBDFadeAnimation.h",
+    "ios/View/HBDRootView.h",
+    "ios/View/UIImage+WithBadge.h",
+  ]
 
   install_modules_dependencies(s)
 end

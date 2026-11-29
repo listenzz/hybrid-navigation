@@ -1,4 +1,4 @@
-import { LayoutMode, RouteGraph, RouteHandler, RouteInfo } from '../Route';
+import { LayoutMode, RouteGraph, RouteHandler, RouteHandleResult, RouteInfo } from '../Route';
 
 export interface ScreenGraph extends RouteGraph {
 	layout: 'screen';
@@ -31,13 +31,13 @@ export function isTargetLocateIn(graph: RouteGraph, target: RouteInfo) {
 }
 
 export class ScreenRouteHandler implements RouteHandler {
-	process(graph: RouteGraph, target: RouteInfo): Promise<[boolean, RouteGraph | null]> {
+	process(graph: RouteGraph, target: RouteInfo): Promise<RouteHandleResult> {
 		if (!isScreenGraph(graph)) {
 			throw new Error(`${graph} is Not a ScreenGraph`);
 		}
 
 		if (graph.moduleName === target.moduleName) {
-			return Promise.resolve([true, null]);
+			return Promise.resolve([true, null, { ok: true, code: 'ok' }]);
 		}
 
 		return Promise.resolve([false, graph]);

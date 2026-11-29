@@ -4,26 +4,35 @@
 
 RN 页面如何跳转和传值，我们 [容器与导航](./navigation.md) 一章已经提及，你不需要理会目标页面是原生的还是 RN 的，只要当前页面是 RN 的，处理方式都一样。
 
-## 结果码（resultCode）
+## 结构化返回结果（NavigationResult）
 
-在 `present`、`showModal` 或 `pop`/`popTo`/`popToRoot` 返回结果时，会携带一个整型结果码和可选数据。推荐使用库提供的常量：
-
-| 常量            | 含义                                                 |
-| --------------- | ---------------------------------------------------- |
-| `RESULT_OK`     | 用户确认、操作成功                                   |
-| `RESULT_CANCEL` | 用户取消、关闭而未确认                               |
-| `RESULT_BLOCK`  | 操作被拦截（如被 `setInterceptor` 拦截）或未真正执行 |
+v5.0 起，`push`、`pushLayout`、`present`、`presentLayout`、`showModal`、`showModalLayout` 与 `Navigation.result` 统一返回判别联合对象 `NavigationResult<T>`：
 
 ```ts
-import Navigation, { RESULT_OK, RESULT_CANCEL, RESULT_BLOCK } from 'hybrid-navigation';
+type CancelReason = 'dismissed' | 'unmounted' | 'root_reset';
 
-const [resultCode, data] = await navigator.present('Picker');
-if (resultCode === RESULT_OK) {
-  // 用户选择了内容，使用 data
-} else if (resultCode === RESULT_CANCEL) {
-  // 用户取消
-} else if (resultCode === RESULT_BLOCK) {
-  // 跳转被拦截
+type NavigationResult<T = unknown> =
+  | { status: 'ok'; code: number; data: T }
+  | { status: 'cancel'; code: number; reason: CancelReason }
+  | { status: 'blocked'; code: number; reason: DispatchResultCode };
+```
+
+底层结果码常量保留用于 `setResult(resultCode, data)` 与原生页互操作：
+
+| 常量            | 数值 | 含义                                                  |
+| --------------- | ---- | ----------------------------------------------------- |
+| `RESULT_OK`     | `-1` | 用户确认、操作成功（自定义正数 `code >= 1` 同样归入 `status: 'ok'` 并保留 `code`） |
+| `RESULT_CANCEL` | `0`  | 用户取消关闭（`dismissed`）、页面卸载（`unmounted`）或根布局重置（`root_reset`） |
+| `RESULT_BLOCK`  | `-2` | 命令被拦截或拒执（通过 `result.reason` 区分具体 `DispatchResultCode`） |
+
+```ts
+const result = await navigator.present('Picker');
+if (result.status === 'ok') {
+  // 用户选择了内容，使用 result.data（自定义正数结果码可查 result.code）
+} else if (result.status === 'cancel') {
+  // result.reason: 'dismissed' | 'unmounted' | 'root_reset'
+} else {
+  // result.status === 'blocked', result.reason: 'intercepted' | 'already_presenting' | ...
 }
 ```
 
@@ -83,7 +92,7 @@ reactManager.registerNativeModule("NativeModule", ExampleHybridFragment.class);
 
 ```java
 // android
-AwesomeFragment fragment = getReactBridgeManager().createFragment("moduleName");
+AwesomeFragment fragment = getReactManager().createFragment("moduleName");
 ```
 
 ```objc
@@ -121,7 +130,7 @@ if (stackFragment != null) {
 ```java
 Bundle props = new Bundle();
 props.putInt("user_id", 1);
-AwesomeFragment fragment = getReactBridgeManager().createFragment("moduleName", props, null);
+AwesomeFragment fragment = getReactManager().createFragment("moduleName", props, null);
 ```
 
 通过以下方式获取其它页面传递过来的值，不管这个页面是原生的还是 RN 的
@@ -160,11 +169,11 @@ HBDViewController *vc = [[HBDReactBridgeManager get] viewControllerWithModuleNam
 通过调用以下方法返回结果给之前的页面，不管这个页面是原生的还是 RN 的
 
 ```objc
-- (void)setResultCode:(NSInteger)resultCode resultData:(NSDictionary *)data;
+- (void)hbd_setResultCode:(NSInteger)resultCode resultData:(NSDictionary *)data;
 ```
 
 通过重写以下方法来接收结果，不管结果来自原生还是 RN 页面
 
 ```objc
-- (void)didReceiveResultCode:(NSInteger)resultCode resultData:(NSDictionary *)data requestCode:(NSInteger)requestCode;
+- (void)hbd_didReceiveResultCode:(NSInteger)resultCode resultData:(NSDictionary *)data requestCode:(NSInteger)requestCode;
 ```

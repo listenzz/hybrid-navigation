@@ -2,25 +2,61 @@ import type React from 'react';
 import { AppRegistry, ComponentProvider } from 'react-native';
 
 import type { DefaultOptions, NavigationOption, TabBarStyle, TabItemInfo } from './Options';
-import type { BuildInLayout, Layout, Route, RouteGraph, RouteConfig } from './Route';
+import type {
+	BuildInLayout,
+	DispatchResult,
+	Layout,
+	NavigationResult,
+	ResultMap,
+	Route,
+	RouteConfig,
+	RouteGraph,
+	RouteName,
+	SceneLifecycleState,
+	SetRootOptions,
+} from './Route';
 
-import LayoutCommandHandler from './handler/LayoutCommandHandler';
-import DispatchCommandHandler from './handler/DispatchCommandHandler';
-import ResultEventHandler, { ResultType } from './handler/ResultEventHandler';
-import VisibilityEventHandler, {
+import { layoutHandler, RootLayoutListener } from './handler/LayoutCommandHandler';
+import { dispatchHandler } from './handler/DispatchCommandHandler';
+import {
+	RESULT_BLOCK,
+	RESULT_CANCEL,
+	RESULT_OK,
+	resultHandler,
+} from './handler/ResultEventHandler';
+import {
+	GlobalSceneLifecycleListener,
 	GlobalVisibilityEventListener,
+	lifecycleHandler,
+	SceneLifecycleListener,
 	VisibilityEventListener,
-} from './handler/VisibilityEventHandler';
+} from './handler/LifecycleEventHandler';
 
-import NativeEvent from './NativeEvent';
 import NativeNavigation from './NativeNavigation';
-import NativeGarden from './NativeGarden';
+import store from './store';
+import { withNavigation } from './NavigationComponentWrap';
+import {
+	bumpRouteConfigVersion,
+	clearRouteConfigs,
+	setRouteConfig,
+} from './routeConfigRegistry';
 
 export type { ResultType } from './handler/ResultEventHandler';
 import type { DispatchParams, NavigationInterceptor } from './handler/DispatchCommandHandler';
-export type { DispatchParams, NavigationInterceptor } from './handler/DispatchCommandHandler';
+export type {
+	DispatchParams,
+	InterceptParams,
+	NavigationInterceptor,
+} from './handler/DispatchCommandHandler';
+export type {
+	GlobalSceneLifecycleListener,
+	GlobalVisibilityEventListener,
+	SceneLifecycleListener,
+	VisibilityEventListener,
+} from './handler/LifecycleEventHandler';
+export type { RootLayoutListener } from './handler/LayoutCommandHandler';
 
-export const { RESULT_CANCEL, RESULT_OK, RESULT_BLOCK } = NativeNavigation.getConstants();
+export { RESULT_CANCEL, RESULT_OK, RESULT_BLOCK };
 
 export type NavigationSubscription = {
 	remove: () => void;
@@ -31,14 +67,15 @@ export type HOC = (WrappedComponent: React.ComponentType<any>) => React.Componen
 export interface Navigation {
 	startRegisterComponent(hoc?: HOC): void;
 	endRegisterComponent(): void;
-	registerComponent(
-		appKey: string,
+	registerComponent<Name extends RouteName = RouteName>(
+		appKey: Name,
 		getComponentFunc: ComponentProvider,
 		routeConfig?: RouteConfig,
 	): void;
 
-	routeConfigs(): Map<string, RouteConfig>;
-	setNavigationComponentWrap(wrap: (moduleName: string) => HOC): void;
+	addLifecycleListener(sceneId: string, listener: SceneLifecycleListener): NavigationSubscription;
+	addGlobalLifecycleListener(listener: GlobalSceneLifecycleListener): NavigationSubscription;
+	getSceneState(sceneId: string): SceneLifecycleState;
 	addGlobalVisibilityEventListener(
 		listener: GlobalVisibilityEventListener,
 	): NavigationSubscription;
@@ -46,46 +83,53 @@ export interface Navigation {
 		sceneId: string,
 		listener: VisibilityEventListener,
 	): NavigationSubscription;
-	dispatch(sceneId: string, action: string, params?: DispatchParams): Promise<boolean>;
-	setInterceptor(interceptor: NavigationInterceptor): void;
-	setResult<T extends ResultType>(sceneId: string, resultCode: number, data?: T): void;
-	result<T extends ResultType>(sceneId: string, resultCode: number): Promise<[number, T]>;
-	unmount(sceneId: string): void;
-	setRoot(layout: BuildInLayout | Layout, sticky?: boolean): Promise<boolean>;
-	setRootLayoutUpdateListener(willSetRoot?: () => void, didSetRoot?: () => void): void;
+
+	dispatch(sceneId: string, action: string, params?: DispatchParams): Promise<DispatchResult>;
+	addInterceptor(interceptor: NavigationInterceptor): NavigationSubscription;
+	setResult<T extends ResultMap = ResultMap>(
+		sceneId: string,
+		resultCode: number,
+		data?: T | null,
+	): void;
+	result<T = unknown>(sceneId: string, requestCode: number): Promise<NavigationResult<T>>;
+	setRoot(layout: BuildInLayout | Layout, options?: SetRootOptions): Promise<DispatchResult>;
+	addRootLayoutUpdateListener(
+		willSetRoot?: RootLayoutListener,
+		didSetRoot?: RootLayoutListener,
+	): NavigationSubscription;
+
 	currentTab(sceneId: string): Promise<number>;
-	findSceneIdByModuleName(moduleName: string): Promise<string | null>;
+	findSceneIdByModuleName(moduleName: RouteName): Promise<string | null>;
 	isStackRoot(sceneId: string): Promise<boolean>;
-	signalFirstRenderComplete(sceneId: string): void;
-	currentRoute(): Promise<Route>;
+	currentRoute(): Promise<Route | null>;
 	routeGraph(): Promise<RouteGraph[]>;
+
 	setDefaultOptions(options: DefaultOptions): void;
 	updateOptions(sceneId: string, options: NavigationOption): void;
 	updateTabBar(sceneId: string, options: TabBarStyle): void;
 	setTabItem(sceneId: string, item: TabItemInfo | TabItemInfo[]): void;
-	setMenuInteractive(sceneId: string, enabled: boolean): void;
+	setMenuInteractive(sceneId: string, enabled: boolean): Promise<DispatchResult>;
 }
 
 class NavigationImpl implements Navigation {
-	private dispatchHandler = new DispatchCommandHandler();
-	private resultHandler = new ResultEventHandler();
-	private layoutHandler = new LayoutCommandHandler();
-	private visibilityHandler = new VisibilityEventHandler();
-
 	constructor() {
-		this.handleTabSwitch();
-		this.layoutHandler.handleRootLayoutChange();
-		this.visibilityHandler.handleComponentVisibility();
-		this.resultHandler.handleComponentResult();
+		layoutHandler.handleRootLayoutChange(() => {
+			resultHandler.invalidateAll('root_reset');
+		});
+		lifecycleHandler.handleSceneLifecycle(sceneId => {
+			resultHandler.invalidateResultEventListener(sceneId, 'unmounted');
+			store.removeNavigator(sceneId);
+		});
+		resultHandler.handleComponentResult();
 	}
 
-	private wrap?: (moduleName: string) => HOC;
 	private hoc?: HOC;
 	private registerEnded = false;
 
 	startRegisterComponent(hoc?: HOC) {
 		this.hoc = hoc;
 		this.registerEnded = false;
+		clearRouteConfigs();
 		NativeNavigation.startRegisterReactComponent();
 	}
 
@@ -95,50 +139,81 @@ class NavigationImpl implements Navigation {
 			return;
 		}
 		this.registerEnded = true;
+		bumpRouteConfigVersion();
 		NativeNavigation.endRegisterReactComponent();
 	}
 
-	registerComponent(
-		appKey: string,
+	registerComponent<Name extends RouteName = RouteName>(
+		appKey: Name,
 		getComponentFunc: ComponentProvider,
 		routeConfig?: RouteConfig,
 	) {
-		if (routeConfig) {
-			this.registerRoute(appKey, routeConfig);
+		if (routeConfig && (routeConfig.path || routeConfig.dependency || routeConfig.mode)) {
+			setRouteConfig(appKey, routeConfig);
+		}
+
+		const hoc = this.hoc;
+
+		if (routeConfig?.options !== undefined || routeConfig?.lazy === true) {
+			NativeNavigation.registerReactComponent(appKey, routeConfig.options ?? {});
+			let CachedRootComponent: React.ComponentType<any> | undefined;
+			AppRegistry.registerComponent(appKey, () => {
+				if (!CachedRootComponent) {
+					let WrappedComponent = getComponentFunc();
+					if (__DEV__ && (WrappedComponent as any)?.navigationItem) {
+						console.warn(
+							`[hybrid-navigation] "${appKey}" enabled lazy registration via registerComponent(), so withNavigationItem() on the component is ignored.`,
+						);
+					}
+					if (hoc) {
+						WrappedComponent = hoc(WrappedComponent);
+					}
+					CachedRootComponent = withNavigation(appKey)(WrappedComponent);
+				}
+				return CachedRootComponent;
+			});
+			return;
 		}
 
 		let WrappedComponent = getComponentFunc();
-		if (this.hoc) {
-			WrappedComponent = this.hoc(WrappedComponent);
+		if (hoc) {
+			WrappedComponent = hoc(WrappedComponent);
 		}
 
 		const options: object = (WrappedComponent as any).navigationItem || {};
 		NativeNavigation.registerReactComponent(appKey, options);
 
-		let RootComponent = this.wrap!(appKey)(WrappedComponent);
+		const RootComponent = withNavigation(appKey)(WrappedComponent);
 		AppRegistry.registerComponent(appKey, () => RootComponent);
 	}
 
-	private _routeConfigs = new Map<string, RouteConfig>();
-
-	private registerRoute(moduleName: string, route: RouteConfig) {
-		this._routeConfigs.set(moduleName, route);
+	addLifecycleListener(
+		sceneId: string,
+		listener: SceneLifecycleListener,
+	): NavigationSubscription {
+		lifecycleHandler.addLifecycleListener(sceneId, listener);
+		return {
+			remove: () => lifecycleHandler.removeLifecycleListener(sceneId, listener),
+		};
 	}
 
-	routeConfigs() {
-		return this._routeConfigs;
+	addGlobalLifecycleListener(listener: GlobalSceneLifecycleListener): NavigationSubscription {
+		lifecycleHandler.addGlobalLifecycleListener(listener);
+		return {
+			remove: () => lifecycleHandler.removeGlobalLifecycleListener(listener),
+		};
 	}
 
-	setNavigationComponentWrap(wrap: (moduleName: string) => HOC) {
-		this.wrap = wrap;
+	getSceneState(sceneId: string): SceneLifecycleState {
+		return lifecycleHandler.getSceneState(sceneId);
 	}
 
 	addGlobalVisibilityEventListener(
 		listener: GlobalVisibilityEventListener,
 	): NavigationSubscription {
-		this.visibilityHandler.addGlobalVisibilityEventListener(listener);
+		lifecycleHandler.addGlobalVisibilityEventListener(listener);
 		return {
-			remove: () => this.visibilityHandler.removeGlobalVisibilityEventListener(listener),
+			remove: () => lifecycleHandler.removeGlobalVisibilityEventListener(listener),
 		};
 	}
 
@@ -146,120 +221,86 @@ class NavigationImpl implements Navigation {
 		sceneId: string,
 		listener: VisibilityEventListener,
 	): NavigationSubscription {
-		this.visibilityHandler.addVisibilityEventListener(sceneId, listener);
+		lifecycleHandler.addVisibilityEventListener(sceneId, listener);
 		return {
-			remove: () => this.visibilityHandler.removeVisibilityEventListener(sceneId, listener),
+			remove: () => lifecycleHandler.removeVisibilityEventListener(sceneId, listener),
 		};
 	}
 
 	dispatch(sceneId: string, action: string, params: DispatchParams = {}) {
-		return this.dispatchHandler.dispatch(sceneId, action, params);
+		return dispatchHandler.dispatch(sceneId, action, params);
 	}
 
-	private handleTabSwitch() {
-		NativeEvent.onSwitchTab(({ sceneId, from, to }) => {
-			this.dispatch(sceneId, 'switchTab', { from, to });
-		});
+	addInterceptor(interceptor: NavigationInterceptor): NavigationSubscription {
+		dispatchHandler.addInterceptor(interceptor);
+		return {
+			remove: () => dispatchHandler.removeInterceptor(interceptor),
+		};
 	}
 
-	setInterceptor(interceptor: NavigationInterceptor) {
-		this.dispatchHandler.setInterceptor(interceptor);
-	}
-
-	setResult = <T extends ResultType>(
+	setResult = <T extends ResultMap = ResultMap>(
 		sceneId: string,
 		resultCode: number,
-		data: T = null as T,
+		data: T | null = null,
 	): void => {
-		if (resultCode < RESULT_OK) {
-			console.warn(
-				'`resultCode` can only be `RESULT_OK`, `RESULT_CANCEL` or an integer greater than 0.',
-			);
-		}
-		NativeNavigation.setResult(sceneId, resultCode, data as object);
+		resultHandler.setResult(sceneId, resultCode, data);
 	};
 
-	result<T extends ResultType>(sceneId: string, resultCode: number) {
-		return this.resultHandler.waitResult<T>(sceneId, resultCode);
+	result<T = unknown>(sceneId: string, requestCode: number) {
+		return resultHandler.waitResult<T>(sceneId, requestCode);
 	}
 
-	unmount(sceneId: string) {
-		this.resultHandler.invalidateResultEventListener(sceneId);
+	setRoot(layout: BuildInLayout | Layout, options?: SetRootOptions) {
+		return layoutHandler.setRoot(layout, options);
 	}
 
-	setRoot(layout: BuildInLayout | Layout, sticky = false) {
-		return this.layoutHandler.setRoot(layout, sticky);
-	}
-
-	setRootLayoutUpdateListener(willSetRoot = () => {}, didSetRoot = () => {}) {
-		this.layoutHandler.setRootLayoutUpdateListener(willSetRoot, didSetRoot);
+	addRootLayoutUpdateListener(
+		willSetRoot?: RootLayoutListener,
+		didSetRoot?: RootLayoutListener,
+	): NavigationSubscription {
+		const remove = layoutHandler.addRootLayoutUpdateListener(willSetRoot, didSetRoot);
+		return { remove };
 	}
 
 	currentTab(sceneId: string) {
-		return new Promise<number>(resolve => {
-			NativeNavigation.currentTab(sceneId, (_, index) => {
-				resolve(index);
-			});
-		});
+		return NativeNavigation.currentTab(sceneId);
 	}
 
-	findSceneIdByModuleName(moduleName: string) {
-		return new Promise<string | null>(resolve => {
-			NativeNavigation.findSceneIdByModuleName(moduleName, (_, sceneId) => {
-				resolve(sceneId);
-			});
-		});
+	findSceneIdByModuleName(moduleName: RouteName) {
+		return NativeNavigation.findSceneIdByModuleName(moduleName);
 	}
 
 	isStackRoot(sceneId: string) {
-		return new Promise<boolean>(resolve => {
-			NativeNavigation.isStackRoot(sceneId, (_, result) => {
-				resolve(result);
-			});
-		});
+		return NativeNavigation.isStackRoot(sceneId);
 	}
 
-	signalFirstRenderComplete(sceneId: string) {
-		NativeNavigation.signalFirstRenderComplete(sceneId);
-	}
-
-	currentRoute(): Promise<Route> {
-		return new Promise<Route>(resolve => {
-			NativeNavigation.currentRoute((_, route) => {
-				resolve(route);
-			});
-		});
+	currentRoute(): Promise<Route | null> {
+		return NativeNavigation.currentRoute();
 	}
 
 	routeGraph(): Promise<RouteGraph[]> {
-		return new Promise<RouteGraph[]>(resolve => {
-			NativeNavigation.routeGraph((_, graph) => {
-				resolve(graph);
-			});
-		});
+		return NativeNavigation.routeGraph();
 	}
 
 	setDefaultOptions(options: DefaultOptions) {
-		NativeGarden.setStyle(options);
+		NativeNavigation.setDefaultOptions(options);
 	}
 
 	updateOptions(sceneId: string, options: NavigationOption) {
-		NativeGarden.updateOptions(sceneId, options);
+		NativeNavigation.updateOptions(sceneId, options);
 	}
 
 	updateTabBar(sceneId: string, options: TabBarStyle) {
-		NativeGarden.updateTabBar(sceneId, options);
+		NativeNavigation.updateTabBar(sceneId, options);
 	}
 
 	setTabItem(sceneId: string, item: TabItemInfo | TabItemInfo[]) {
-		if (!Array.isArray(item)) {
-			item = [item];
-		}
-		NativeGarden.setTabItem(sceneId, item);
+		const items = Array.isArray(item) ? item : [item];
+		NativeNavigation.setTabItem(sceneId, items);
 	}
 
 	setMenuInteractive(sceneId: string, enabled: boolean) {
-		NativeGarden.setMenuInteractive(sceneId, enabled);
+		return this.dispatch(sceneId, 'setMenuInteractive', { enabled });
 	}
 }
 

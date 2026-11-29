@@ -5,7 +5,6 @@ import android.os.Bundle;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.facebook.react.bridge.Callback;
 import com.facebook.react.bridge.ReadableMap;
 import com.navigation.androidx.AwesomeFragment;
 import com.navigation.androidx.PresentationStyle;
@@ -13,6 +12,10 @@ import com.navigation.androidx.PresentationStyle;
 import java.util.List;
 
 public interface Navigator {
+
+    interface Callback {
+        void invoke(@NonNull DispatchResult result);
+    }
 
     String MODE_NORMAL = "normal";
     String MODE_MODAL = "modal";

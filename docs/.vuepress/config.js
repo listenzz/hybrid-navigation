@@ -25,8 +25,8 @@ module.exports = {
         'pass-and-return-value',
         'lifecycle',
         'deeplink',
-        'custom-tabbar',
         'qa',
+        'migration-v5',
       ]
     }
   }),

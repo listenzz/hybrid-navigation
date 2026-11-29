@@ -3,10 +3,12 @@ package com.navigation.androidx;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
+import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.FragmentTransaction;
 import androidx.lifecycle.Lifecycle;
@@ -18,6 +20,13 @@ public abstract class AwesomeActivity extends AppCompatActivity implements Prese
     private final LifecycleDelegate mLifecycleDelegate = new LifecycleDelegate(this);
 
     private Style mStyle;
+    private final OnBackPressedCallback mNavigationBackCallback = new OnBackPressedCallback(true) {
+        @Override
+        public void handleOnBackPressed() {
+            performNavigationBackPressed();
+            updateBackPressedCallbackState();
+        }
+    };
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -25,6 +34,9 @@ public abstract class AwesomeActivity extends AppCompatActivity implements Prese
         super.onCreate(savedInstanceState);
         mStyle = new Style(this);
         onCustomStyle(mStyle);
+        getSupportFragmentManager().addOnBackStackChangedListener(this::updateBackPressedCallbackState);
+        getOnBackPressedDispatcher().addCallback(this, mNavigationBackCallback);
+        updateBackPressedCallbackState();
     }
 
     @Override
@@ -37,27 +49,31 @@ public abstract class AwesomeActivity extends AppCompatActivity implements Prese
 
     }
 
-    @Override
-    public void onBackPressed() {
+    protected void performNavigationBackPressed() {
         FragmentManager fragmentManager = getSupportFragmentManager();
         int count = fragmentManager.getBackStackEntryCount();
-        if (count == 0) {
-            super.onBackPressed();
-            return;
-        }
+        if (count > 0) {
+            FragmentManager.BackStackEntry entry = fragmentManager.getBackStackEntryAt(count - 1);
+            AwesomeFragment fragment = (AwesomeFragment) fragmentManager.findFragmentByTag(entry.getName());
+            if (fragment == null || !fragment.isAdded()) {
+                return;
+            }
 
-        FragmentManager.BackStackEntry entry = fragmentManager.getBackStackEntryAt(count - 1);
-        AwesomeFragment fragment = (AwesomeFragment) fragmentManager.findFragmentByTag(entry.getName());
-        if (fragment == null || !fragment.isAdded()) {
-            return;
-        }
+            if (fragment.dispatchBackPressed()) {
+                return;
+            }
 
-        if (fragment.dispatchBackPressed()) {
-            return;
-        }
-
-        if (count != 1) {
             dismissFragment(fragment);
+            return;
+        }
+
+        AwesomeFragment root = getRootActivityFragment();
+        if (root == null || !root.isAdded()) {
+            finishWithoutBackIntercept();
+            return;
+        }
+
+        if (root.dispatchBackPressed()) {
             return;
         }
 
@@ -68,8 +84,52 @@ public abstract class AwesomeActivity extends AppCompatActivity implements Prese
         ActivityCompat.finishAfterTransition(this);
     }
 
+    protected void finishWithoutBackIntercept() {
+        boolean wasEnabled = mNavigationBackCallback.isEnabled();
+        mNavigationBackCallback.setEnabled(false);
+        try {
+            getOnBackPressedDispatcher().onBackPressed();
+        } finally {
+            mNavigationBackCallback.setEnabled(wasEnabled);
+        }
+    }
+
+    protected void setNavigationBackCallbackEnabled(boolean enabled) {
+        mNavigationBackCallback.setEnabled(enabled);
+    }
+
     protected boolean handleBackPressed() {
         return false;
+    }
+
+    protected boolean isPredictiveBackToHomeEnabled() {
+        return false;
+    }
+
+    public boolean hasNavigationBackTarget() {
+        FragmentManager fragmentManager = getSupportFragmentManager();
+        int count = fragmentManager.getBackStackEntryCount();
+        if (count > 0) {
+            return true;
+        }
+        AwesomeFragment root = getRootActivityFragment();
+        return root != null && root.canConsumeBackPressed();
+    }
+
+    @Nullable
+    protected AwesomeFragment getRootActivityFragment() {
+        FragmentManager fragmentManager = getSupportFragmentManager();
+        for (AwesomeFragment fragment : FragmentHelper.getFragments(fragmentManager)) {
+            if (FragmentHelper.getIndexAtBackStack(fragment) == -1) {
+                return fragment;
+            }
+        }
+        Fragment content = fragmentManager.findFragmentById(android.R.id.content);
+        return content instanceof AwesomeFragment awesomeFragment ? awesomeFragment : null;
+    }
+
+    public void updateBackPressedCallbackState() {
+        mNavigationBackCallback.setEnabled(hasNavigationBackTarget() || !isPredictiveBackToHomeEnabled());
     }
 
     @Override
@@ -91,15 +151,16 @@ public abstract class AwesomeActivity extends AppCompatActivity implements Prese
 
     protected void setActivityRootFragmentSync(AwesomeFragment fragment) {
         clearFragmentsSync();
+        FragmentHelper.markContainerId(fragment, android.R.id.content);
         FragmentManager fragmentManager = getSupportFragmentManager();
         FragmentTransaction transaction = fragmentManager.beginTransaction();
         transaction.setReorderingAllowed(true);
         transaction.setTransition(FragmentTransaction.TRANSIT_FRAGMENT_OPEN);
         fragment.setAnimation(TransitionAnimation.None);
         transaction.add(android.R.id.content, fragment, fragment.getSceneId());
-        transaction.addToBackStack(fragment.getSceneId());
         transaction.commit();
         getWindow().setBackgroundDrawable(null);
+        updateBackPressedCallbackState();
     }
 
     public void clearFragments() {
@@ -109,25 +170,37 @@ public abstract class AwesomeActivity extends AppCompatActivity implements Prese
     protected void clearFragmentsSync() {
         FragmentManager fragmentManager = getSupportFragmentManager();
         int count = fragmentManager.getBackStackEntryCount();
-        if (count == 0) {
+        AwesomeFragment rootFragment = getRootActivityFragment();
+        if (count == 0 && rootFragment == null) {
             return;
         }
 
         getWindow().setBackgroundDrawable(new ColorDrawable(mStyle.getScreenBackgroundColor()));
-        String root = fragmentManager.getBackStackEntryAt(0).getName();
-        String top = fragmentManager.getBackStackEntryAt(count - 1).getName();
-        AwesomeFragment rootFragment = (AwesomeFragment) fragmentManager.findFragmentByTag(root);
-        AwesomeFragment topFragment = (AwesomeFragment) fragmentManager.findFragmentByTag(top);
+        if (count > 0) {
+            String firstPresented = fragmentManager.getBackStackEntryAt(0).getName();
+            String top = fragmentManager.getBackStackEntryAt(count - 1).getName();
+            AwesomeFragment firstPresentedFragment = (AwesomeFragment) fragmentManager.findFragmentByTag(firstPresented);
+            AwesomeFragment topFragment = (AwesomeFragment) fragmentManager.findFragmentByTag(top);
 
-        if (topFragment != null) {
-            topFragment.setAnimation(TransitionAnimation.Fade);
-            fragmentManager.beginTransaction().setMaxLifecycle(topFragment, Lifecycle.State.STARTED).commit();
+            if (topFragment != null) {
+                topFragment.setAnimation(TransitionAnimation.Fade);
+                fragmentManager.beginTransaction().setMaxLifecycle(topFragment, Lifecycle.State.STARTED).commit();
+            }
+
+            if (firstPresentedFragment != null) {
+                firstPresentedFragment.setAnimation(TransitionAnimation.Fade);
+                fragmentManager.popBackStack(firstPresented, FragmentManager.POP_BACK_STACK_INCLUSIVE);
+            }
         }
 
         if (rootFragment != null) {
             rootFragment.setAnimation(TransitionAnimation.Fade);
-            fragmentManager.popBackStack(root, FragmentManager.POP_BACK_STACK_INCLUSIVE);
+            fragmentManager.beginTransaction()
+                    .setMaxLifecycle(rootFragment, Lifecycle.State.STARTED)
+                    .remove(rootFragment)
+                    .commit();
         }
+        updateBackPressedCallbackState();
     }
 
     public void presentFragment(@NonNull AwesomeFragment fragment) {
@@ -196,16 +269,34 @@ public abstract class AwesomeActivity extends AppCompatActivity implements Prese
 
     @Override
     public AwesomeFragment getPresentedFragment(@NonNull AwesomeFragment fragment) {
+        if (FragmentHelper.getIndexAtBackStack(fragment) == -1 && fragment == getRootActivityFragment()) {
+            FragmentManager fragmentManager = getSupportFragmentManager();
+            if (fragmentManager.getBackStackEntryCount() > 0) {
+                FragmentManager.BackStackEntry first = fragmentManager.getBackStackEntryAt(0);
+                AwesomeFragment presented = (AwesomeFragment) fragmentManager.findFragmentByTag(first.getName());
+                if (presented != null && presented.isAdded()) {
+                    return presented;
+                }
+            }
+            return null;
+        }
         return FragmentHelper.getFragmentAfter(fragment);
     }
 
     @Override
     public AwesomeFragment getPresentingFragment(@NonNull AwesomeFragment fragment) {
+        if (FragmentHelper.getIndexAtBackStack(fragment) == 0) {
+            return getRootActivityFragment();
+        }
         return FragmentHelper.getFragmentBefore(fragment);
     }
 
     public void scheduleTaskAtStarted(Runnable runnable) {
         mLifecycleDelegate.scheduleTaskAtStarted(runnable);
+    }
+
+    public void scheduleTaskAtStarted(@NonNull Runnable runnable, @Nullable Runnable onCancelled) {
+        mLifecycleDelegate.scheduleTaskAtStarted(runnable, onCancelled);
     }
 
 }

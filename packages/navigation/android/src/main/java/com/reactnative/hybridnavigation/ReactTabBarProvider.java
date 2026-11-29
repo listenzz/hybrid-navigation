@@ -11,6 +11,7 @@ import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.os.BundleCompat;
 
 import com.navigation.androidx.Style;
 import com.navigation.androidx.TabBar;
@@ -39,7 +40,7 @@ public class ReactTabBarProvider extends com.navigation.androidx.DefaultTabBarPr
 
         switch (action) {
             case ACTION_SET_TAB_ITEM:
-                setTabItem(options.getParcelableArrayList(ARG_OPTIONS));
+                setTabItem(BundleCompat.getParcelableArrayList(options, ARG_OPTIONS, Bundle.class));
                 break;
             case ACTION_UPDATE_TAB_BAR:
                 updateTabBarStyle(options.getBundle(ARG_OPTIONS));
@@ -127,6 +128,12 @@ public class ReactTabBarProvider extends com.navigation.androidx.DefaultTabBarPr
 
         if (shadowImage != null) {
             tabBar.setShadowDrawable(Utils.createTabBarShadow(tabBarFragment.requireContext(), shadowImage));
+            Utils.loadTabBarShadow(tabBarFragment.requireContext(), shadowImage, drawable -> {
+                if (drawable != null && tabBarFragment != null && tabBarFragment.isAdded()) {
+                    tabBar.setShadowDrawable(drawable);
+                    tabBar.initialise(tabBar.getCurrentSelectedPosition());
+                }
+            });
         }
 
         if (tabBarItemSelectedColor != null) {

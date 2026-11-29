@@ -2,13 +2,42 @@
 
 本库内置 drawer、tabs、stack、screen 四种布局对象，前三种也被称为容器对象，因为它们可以容纳其它布局对象。
 
+### 声明合并泛型路由（可选）
+
+在任意 `.d.ts` 文件（例如 `src/routes.d.ts`）中扩充 `NavigationParamList`，即可让 `Navigation.registerComponent`、`Screen`、`NavigationProps<Name>`、`useNavigator<Name>()` 与 `navigator.push` / `present` / `showModal` / `redirectTo` 自动推导路由名、入参和返回结果类型：
+
+```ts
+import type { ScreenRoute } from 'hybrid-navigation';
+
+declare module 'hybrid-navigation' {
+  interface NavigationParamList {
+    Home: ScreenRoute;
+    Detail: ScreenRoute<{ id: string }, { saved: boolean }>;
+  }
+}
+```
+
+未扩充 `NavigationParamList` 时，所有 API 自动回落为宽松类型（`string` / `Record<string, any>` / `unknown`）。
+
+如果扩展了自定义容器布局（例如 `deck`），可通过声明合并扩充 `CustomLayoutMap` 将其纳入强类型 `Layout` 联合：
+
+```ts
+import type { Layout } from 'hybrid-navigation';
+
+declare module 'hybrid-navigation' {
+  interface CustomLayoutMap {
+    deck: { children: Layout[]; options?: Record<string, any> };
+  }
+}
+```
+
 ## Navigation
 
 Navigation 是一个主管导航的单例对象，它有一些静态方法：
 
 ### setRoot
 
-`Navigation.setRoot(layout, sticky = false): Promise<boolean>` 设置应用的 UI 层级。
+`Navigation.setRoot(layout, options?): Promise<DispatchResult>` 设置应用的 UI 层级。
 
 hybrid-navigation 一共有内置四种布局: screen, stack, tabs 以及 drawer。最简单的布局只有一个页面，我们用 screen 来表示，它不可以包含其它布局对象。
 
@@ -60,18 +89,12 @@ Navigation.setRoot({
     ],
     options: {
       selectedIndex: 1, // 默认选中的 tab
-      tabBarModuleName: 'CustomTabBar',
-      sizeIndeterminate: true, // 如果希望自定义 TabBar 实现中间凸起效果，必须指定这个字段。
     },
   },
 });
 ```
 
-tabs 有一个默认的 TabBar， 支持未读消息数，小红点提示等功能。你也可以通过在 options 中传递 tabBarModuleName 来实现自定义 TabBar，但此时未读消息数，小红点提示等功能均需要你自己实现。如何自定义 TabBar, 请参考[自定义 TabBar](./custom-tabbar.md)。
-
-::: warning
-`tabBarModuleName` 指定的组件也需要通过 `Navigation.registerComponent` 进行注册
-:::
+tabs 内置原生底部 TabBar，支持标题、选中/未选中图标、未读消息数与小红点提示，可通过 `Navigation.updateTabBar` 与 `Navigation.setTabItem` 动态更新。
 
 抽屉(drawer) 起源于 Android，不过我们在 iOS 也支持了它。
 
@@ -106,29 +129,33 @@ Navigation.setRoot({
 :::
 
 ::: tip
-Navigation.setRoot 还接受第二个参数，是个 boolean，用来决定 Android 按返回键退出 app 后，再次打开时，是否恢复到首次将该参数设置为 true 时的那个 layout。通常用来决定按返回键退出 app 后重新打开时，要不要走闪屏逻辑。请参考 [iReading Fork](https://github.com/listenzz/reading) 这个项目对 Navigation.setRoot 的使用
+`Navigation.setRoot` 还接受第二个可选参数 `{ stickyAndroid?: boolean }`，用来决定 Android 按返回键退出 app 后再次打开时，是否恢复到首次将 `stickyAndroid` 设为 `true` 时的那个 layout。通常用来决定重新打开时要不要走闪屏逻辑。
 :::
 
-### setRootLayoutUpdateListener
+### addRootLayoutUpdateListener
 
-`Navigation.setRootLayoutUpdateListener(willSetRoot = () => {}, didSetRoot = () => {}): void` 监听 `setRoot` 的调用，在前后插入相应逻辑。
+`Navigation.addRootLayoutUpdateListener(willSetRoot?, didSetRoot?): NavigationSubscription` 监听 `setRoot` 的调用，支持多订阅，通过返回的 `subscription.remove()` 取消监听。
 
 ### dispatch
 
-`Navigation.dispatch(sceneId, action, params?): Promise<boolean>` 派发导航操作，返回一个 Promise，表示是否成功派发。
+`Navigation.dispatch(sceneId, action, params?): Promise<DispatchResult>` 派发导航操作，返回结构化结果对象 `{ ok: boolean; code: DispatchResultCode; message?: string }`。
+
+`DispatchResultCode` 取值包括：`'ok' | 'intercepted' | 'scene_not_found' | 'already_presenting' | 'not_ready' | 'superseded' | 'invalid_action' | 'host_unavailable'`。
 
 大多数导航操作，譬如 `push`、`pop` 都是转发给该方法完成，也可以直接使用，尤其是自定义了容器和导航之后。
 
 ```js
 // 两者都会触发 push 导航动作（sceneId 来自当前页面 props）。
-// 区别在返回值：dispatch 返回 Promise<boolean>；navigator.push 返回 Promise<[number, T]>。
+// 区别在返回值：dispatch 返回 Promise<DispatchResult>；navigator.push 返回 Promise<NavigationResult<T>>。
 Navigation.dispatch(sceneId, 'push', { moduleName: 'Profile' });
 navigator.push('Profile');
 ```
 
-### setInterceptor
+### addInterceptor
 
-`Navigation.setInterceptor(interceptor): void` 拦截 `dispatch` 的操作，可插入登录校验、埋点等横切面逻辑。
+`Navigation.addInterceptor(interceptor): NavigationSubscription` 拦截 JS 派发的 `dispatch` 操作（可注册多个，按注册顺序短路执行，调用 `subscription.remove()` 取消），可插入登录校验、埋点等横切面逻辑。
+
+> 说明：用户直接点击原生底部 TabBar 切换页签不经过 JS 拦截器；仅主动调用 `navigator.switchTab` 或 `Navigation.dispatch(sceneId, 'switchTab', ...)` 时会触发 `switchTab` 拦截。
 
 **类型：**
 
@@ -145,7 +172,7 @@ type NavigationInterceptor = (
 - `params.props`：跳转时携带的 props（如 push/present 的第二个参数）。
 
 ```js
-Navigation.setInterceptor((action, params) => {
+const subscription = Navigation.addInterceptor((action, params) => {
   console.info(`action:${action}`, params);
   // 例如：目标页需登录时重定向到登录页
   // if (params.to === 'Profile' && !isLoggedIn()) {
@@ -158,7 +185,7 @@ Navigation.setInterceptor((action, params) => {
 
 ### currentRoute
 
-`Navigation.currentRoute(): Promise<Route>` 获取当前路由信息（当前可见页面的 sceneId、moduleName、mode 等）。
+`Navigation.currentRoute(): Promise<Route | null>` 获取当前可见页面的路由信息。
 
 ```js
 import Navigation, { Navigator } from 'hybrid-navigation';
@@ -173,14 +200,16 @@ const route = await Navigation.currentRoute();
 //   requestCode: 0
 // }
 
-const navigator = Navigator.of(route.sceneId);
+if (route) {
+  const navigator = Navigator.of(route.sceneId);
+}
 ```
 
 等价于先取路由再拿 navigator：`const navigator = await Navigator.current()`。
 
 ### routeGraph
 
-`Navigation.routeGraph(): Promise<RouteGraph[]>` 获取当前整棵 UI 层级（路由图），用于 DeepLink、调试等。
+`Navigation.routeGraph(): Promise<RouteGraph[]>` 获取整棵 UI 层级（路由图）。
 
 ```js
 import Navigation, { Navigator } from 'hybrid-navigation';
@@ -200,7 +229,7 @@ const navigator = Navigator.of(sceneId);
     layout: 'tabs',
     sceneId: 'tabs-scene-id',
     mode: 'normal',
-    state: { selectedIndex: 0 },
+    selectedIndex: 0,
     children: [
       {
         layout: 'stack',
@@ -249,7 +278,7 @@ this.props.navigator === Navigator.of(this.props.sceneId);
 
 ### current
 
-`Navigator.current(): Promise<Navigator>` 返回当前有效的 navigator，即用户当前可见页面对应的 navigator。
+`Navigator.current(): Promise<Navigator | undefined>` 返回当前可见页面对应的 navigator。
 
 ```js
 const navigator = await Navigator.current();
@@ -264,7 +293,7 @@ screen 是最基本的页面，它用来表示通过 `Navigation.registerCompone
 
 ### present
 
-`present<T>(moduleName, props, options): Promise<[number, T]>` 是一种模态交互方式，类似于 Android 的 `startActivityForResult`，要求被 present 的页面返回结果给发起 present 的页面。在 iOS 中，present 表现为从底往上弹出界面。
+`present(moduleName, props?, options?): Promise<NavigationResult<T>>` 是一种模态交互方式，类似于 Android 的 `startActivityForResult`，要求被 present 的页面返回结果给发起 present 的页面。在 iOS 中，present 表现为从底往上弹出界面。
 
 比如 A 页面 `present` 出 B 页面
 
@@ -287,9 +316,9 @@ A 页面通过实现 `async-await` 的方式来接收结果
 
 ```js
 // A.js
-const [resultCode, data] = await navigator.present('B');
-if (resultCode === RESULT_OK) {
-  this.setState({ text: data.text || '', error: undefined });
+const result = await navigator.present('B');
+if (result.status === 'ok') {
+  this.setState({ text: result.data?.text || '', error: undefined });
 }
 ```
 
@@ -336,7 +365,7 @@ A 页面通过实现 `async-await` 的方式来接收结果（略）。
 
 ### presentLayout
 
-`presentLayout<T>(layout: Layout): Promise<[number, T]>` present 的加强版，通过传递一个布局对象，用来 present UI 层级比较复杂的页面，同样使用 dismiss 来关闭。
+`presentLayout<T>(layout: Layout): Promise<NavigationResult<T>>` present 的加强版，通过传递一个布局对象，用来 present UI 层级比较复杂的页面，同样使用 dismiss 来关闭。
 
 ```js
 // A.js
@@ -364,7 +393,7 @@ navigator.present('B');
 
 ### dismiss
 
-`dismiss(): Promise<boolean>` 关闭 `present` 出来的页面，如果该页面是容器，可以在容器的任何子页面调用此方法。
+`dismiss(): Promise<DispatchResult>` 关闭 `present` 出来的页面，如果该页面是容器，可以在容器的任何子页面调用此方法。
 
 ::: warning
 **在调用 `navigator.dismiss` 后，该 navigator 将会失效，不要再使用该 navigator 执行任何导航操作。**
@@ -372,7 +401,7 @@ navigator.present('B');
 
 ### showModal
 
-`showModal<T>(moduleName, props, options): Promise<[number, T]>`
+`showModal(moduleName, props?, options?): Promise<NavigationResult<T>>`
 
 将 React.Component 作为 Modal 显示，用来取代官方的 `Modal` 组件，比较适合做透明弹窗。
 
@@ -400,7 +429,7 @@ navigator.hideModal();
 目标页面（即将 modal 显示出来的页面）可以通过 `async-await` 的方式来接收结果：
 
 ```js
-const [resultCode, data] = await navigator.showModal('ReactModal');
+const result = await navigator.showModal('ReactModal');
 ```
 
 ::: warning
@@ -409,11 +438,11 @@ const [resultCode, data] = await navigator.showModal('ReactModal');
 
 ### showModalLayout
 
-`showModalLayout<T>(layout: Layout): Promise<[number, T]>` showModal 的加强版，可以将布局对象作为 Modal 显示，同样使用 hideModal 来关闭。
+`showModalLayout<T>(layout: Layout): Promise<NavigationResult<T>>` showModal 的加强版，可以将布局对象作为 Modal 显示，同样使用 hideModal 来关闭。
 
 ### hideModal
 
-`hideModal(): Promise<boolean>` 隐藏作为 Modal 显示的页面，如果 Modal 是一个容器，可以在该容器的任何子页面调用此方法。
+`hideModal(): Promise<DispatchResult>` 隐藏作为 Modal 显示的页面，如果 Modal 是一个容器，可以在该容器的任何子页面调用此方法。
 
 ::: warning
 **在调用 `navigator.hideModal` 后，该 navigator 将会失效，不要再使用该 navigator 执行任何导航操作。**
@@ -425,7 +454,7 @@ stack 以栈的方式管理它的子页面，它支持 `push`、`pop` 等操作�
 
 ### push
 
-`push<T>(moduleName, props, options): Promise<[number, T]>` 打开一个新的页面，等同于 iOS 的 push 操作。
+`push(moduleName, props?, options?): Promise<NavigationResult<T>>` 打开一个新的页面，等同于 iOS 的 push 操作。
 
 由 A 页面跳转到 B 页面。
 
@@ -447,11 +476,11 @@ navigator.push('B', {...});
 
 ### pushLayout
 
-`pushLayout<T>(layout: Layout): Promise<[number, T]>` push 加强版，通过传递一个布局对象，展示 UI 层级比较复杂的页面。
+`pushLayout<T>(layout: Layout): Promise<NavigationResult<T>>` push 加强版，通过传递一个布局对象，展示 UI 层级比较复杂的页面。
 
 ### pop
 
-`pop(): Promise<boolean>` 返回到前一个页面。比如你由 A 页面 `push` 到 B 页面，现在想返回到 A 页面。
+`pop(): Promise<DispatchResult>` 返回到前一个页面。比如你由 A 页面 `push` 到 B 页面，现在想返回到 A 页面。
 
 ```js
 // B.js
@@ -460,7 +489,7 @@ navigator.pop();
 
 ### popTo
 
-`popTo(moduleName: string, inclusive: boolean = false): Promise<boolean>` 返回到之前的指定页面。比如你由 A 页面 `push` 到 B 页面，由 B 页面 `push` 到 C 页面，由 C 页面 `push` 到 D 页面，现在想返回 B 页面，只需要 `popTo('B')` 即可。
+`popTo(moduleNameOrSceneId: RouteName | string, inclusive: boolean = false): Promise<DispatchResult>` 返回到之前的指定页面（支持传入模块名或 `sceneId`）。比如你由 A 页面 `push` 到 B 页面，由 B 页面 `push` 到 C 页面，由 C 页面 `push` 到 D 页面，现在想返回 B 页面，只需要 `popTo('B')` 即可。
 
 `inclusive` 参数表示是否包含目标页面本身。如果设置为 `true`，会将目标页面也出栈；如果设置为 `false`（默认值），则保留目标页面。
 
@@ -487,7 +516,7 @@ navigator.popTo('B');
 
 ### popToRoot
 
-`popToRoot(): Promise<boolean>` 返回到 Stack 根页面。比如 A 页面是根页面，由 A 页面 `push` 到 B 页面，由 B 页面 `push` 到 C 页面，由 C 页面 `push` 到 D 页面，现在想返回到根部，也就是 A 页面：
+`popToRoot(): Promise<DispatchResult>` 返回到 Stack 根页面。比如 A 页面是根页面，由 A 页面 `push` 到 B 页面，由 B 页面 `push` 到 C 页面，由 C 页面 `push` 到 D 页面，现在想返回到根部，也就是 A 页面：
 
 ```js
 // D.js
@@ -498,7 +527,7 @@ navigator.popToRoot();
 
 ### redirectTo
 
-`redirectTo(moduleName: string, props?: object, options?: NavigationItem): Promise<boolean>` 用指定页面取代当前页面，比如当前页面是 A，想要替换成 B
+`redirectTo(moduleName, props?, options?): Promise<DispatchResult>` 用指定页面取代当前页面，比如当前页面是 A，想要替换成 B
 
 ```js
 // A.js
@@ -535,22 +564,13 @@ useEffect(() => {
 }, [navigator]);
 ```
 
-### setParams
-
-`setParams(params): void` 存放和该 navigator 相关的属性或状态，可通过 `navigator.state.params` 取出。
-
-```js
-navigator.setParams({ source: 'deeplink' });
-const { source } = navigator.state.params;
-```
-
 ## Tabs
 
 tabs 支持以下导航操作
 
 ### switchTab
 
-`switchTab(index: number, popToRoot: boolean = false): Promise<boolean>` 切换到指定 Tab
+`switchTab(index: number, popToRoot: boolean = false): Promise<DispatchResult>` 切换到指定 Tab
 
 ```js
 navigator.switchTab(1);
@@ -569,7 +589,7 @@ drawer 支持以下导航操作
 
 ### toggleMenu
 
-`toggleMenu(): Promise<boolean>` 切换抽屉的开关状态
+`toggleMenu(): Promise<DispatchResult>` 切换抽屉的开关状态
 
 ```js
 navigator.toggleMenu();
@@ -577,7 +597,7 @@ navigator.toggleMenu();
 
 ### openMenu
 
-`openMenu(): Promise<boolean>` 打开抽屉
+`openMenu(): Promise<DispatchResult>` 打开抽屉
 
 ```js
 navigator.openMenu();
@@ -585,11 +605,27 @@ navigator.openMenu();
 
 ### closeMenu
 
-`closeMenu(): Promise<boolean>` 关闭抽屉
+`closeMenu(): Promise<DispatchResult>` 关闭抽屉
 
 ```js
 navigator.closeMenu();
 ```
+
+### setMenuInteractive
+
+`setMenuInteractive(enabled: boolean): Promise<DispatchResult>` 启用或禁用抽屉的边缘滑动手势（v5.0 起纳入 `DrawerNavigator` 命令分发，不再通过 `NativeGarden` 调用）。
+
+```js
+await navigator.setMenuInteractive(false);
+```
+
+### 页面与 TabBar 样式便捷方法
+
+`Navigator` 同样提供按当前页面 `sceneId` 转发的样式便捷方法：
+
+- `navigator.updateOptions(options): void`
+- `navigator.updateTabBar(options): void`
+- `navigator.setTabItem(item): void`
 
 ## 注意事项
 
@@ -624,12 +660,12 @@ navigator.closeMenu();
   current.present('XXX');
   ```
 
-- 如果由于某些原因，需要**在页面之外**执行导航操作，可以使用 `router`，它会自动获取合适的 navigator 来执行操作，必要时关闭一些页面。
+- 如果由于某些原因，需要**在页面之外**执行导航操作，可以使用 `router`，它会自动获取合适的 navigator 来执行操作，必要时关闭一些页面（内部按串行队列执行，避免并发跳转交错）。
 
-  `router.open(path, props = {}, options = {}): Promise<void>`
+  `router.open(path, props = {}, options = {}): Promise<DispatchResult>`
 
   ```js
-  router.open('/path/to/Foo');
+  const result = await router.open('/path/to/Foo');
   ```
 
   使用 router，在通过 `Navigation.registerComponent` 注册模块时，需要传递第三个参数，详情请查看[路由注册](./deeplink.md#注册)

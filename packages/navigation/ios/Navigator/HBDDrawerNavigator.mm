@@ -9,7 +9,7 @@
 }
 
 - (NSArray<NSString *> *)supportActions {
-    return @[@"toggleMenu", @"openMenu", @"closeMenu"];
+    return @[@"toggleMenu", @"openMenu", @"closeMenu", @"setMenuInteractive"];
 }
 
 - (UIViewController *)viewControllerWithLayout:(NSDictionary *)layout {
@@ -59,12 +59,19 @@
     }
     
     HBDDrawerController *drawer = (HBDDrawerController *) vc;
+    NSMutableArray *children = [[NSMutableArray alloc] initWithCapacity:2];
     NSDictionary *content = [[HBDReactBridgeManager get] routeGraphWithViewController:drawer.contentController];
+    if (content) {
+        [children addObject:content];
+    }
     NSDictionary *menu = [[HBDReactBridgeManager get] routeGraphWithViewController:drawer.menuController];
+    if (menu) {
+        [children addObject:menu];
+    }
     return @{
         @"layout": @"drawer",
-        @"sceneId": drawer.sceneId,
-        @"children": @[content, menu],
+        @"sceneId": drawer.hbd_sceneId,
+        @"children": children,
         @"mode": [drawer hbd_mode],
     };
 }
@@ -82,29 +89,38 @@
     }
 }
 
-- (void)handleNavigationWithViewController:(UIViewController *)vc action:(NSString *)action extras:(NSDictionary *)extras callback:(RCTResponseSenderBlock)callback {
-    HBDDrawerController *drawer = [vc drawerController];
+- (void)handleNavigationWithViewController:(UIViewController *)vc action:(NSString *)action extras:(NSDictionary *)extras completion:(HBDDispatchCompletion)completion {
+    HBDDrawerController *drawer = [vc hbd_drawerController];
     if (!drawer) {
-        callback(@[NSNull.null, @NO]);
+        completion(HBDDispatchResultFail(HBDDispatchCodeInvalidAction, @"Target scene is not inside a drawer."));
         return;
     }
 
-    callback(@[NSNull.null, @YES]);
-
     if ([action isEqualToString:@"toggleMenu"]) {
         [drawer toggleMenu];
+        completion(HBDDispatchResultOk());
         return;
     }
     
     if ([action isEqualToString:@"openMenu"]) {
         [drawer openMenu];
+        completion(HBDDispatchResultOk());
         return;
     }
     
     if ([action isEqualToString:@"closeMenu"]) {
         [drawer closeMenu];
+        completion(HBDDispatchResultOk());
         return;
     }
+
+    if ([action isEqualToString:@"setMenuInteractive"]) {
+        drawer.menuInteractive = [extras[@"enabled"] boolValue];
+        completion(HBDDispatchResultOk());
+        return;
+    }
+
+    completion(HBDDispatchResultFail(HBDDispatchCodeInvalidAction, [NSString stringWithFormat:@"Unsupported drawer action: %@", action]));
 }
 
 - (void)invalidate {

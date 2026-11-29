@@ -11,6 +11,7 @@ import androidx.fragment.app.FragmentManager;
 public class PresentationDelegate {
 
     private static final String SAVED_STATE_DEFINES_PRESENTATION_CONTEXT = "defines_presentation_context";
+    private static final String ARGS_PRESENTING_TARGET_SCENE_ID = "nav_presenting_target_scene_id";
 
     private final AwesomeFragment mFragment;
 
@@ -78,8 +79,8 @@ public class PresentationDelegate {
         FragmentManager fragmentManager = presenting.getParentFragmentManager();
         Bundle args = FragmentHelper.getArguments(presented);
         args.putInt(ARGS_REQUEST_CODE, requestCode);
+        args.putString(ARGS_PRESENTING_TARGET_SCENE_ID, presenting.getSceneId());
         presented.setArguments(args);
-        presented.setTargetFragment(presenting, requestCode);
         presented.setDefinesPresentationContext(true);
         FragmentHelper.handlePresentFragment(fragmentManager, presenting.getContainerId(), presented, TransitionAnimation.Present);
         completion.run();
@@ -185,8 +186,12 @@ public class PresentationDelegate {
 
     @Nullable
     private AwesomeFragment getPresentingFragmentInternal() {
-        AwesomeFragment target = (AwesomeFragment) mFragment.getTargetFragment();
-        if (target != null && target.isAdded()) {
+        String targetSceneId = FragmentHelper.getArguments(mFragment).getString(ARGS_PRESENTING_TARGET_SCENE_ID);
+        if (targetSceneId == null) {
+            return null;
+        }
+        FragmentManager fragmentManager = mFragment.getParentFragmentManager();
+        if (fragmentManager.findFragmentByTag(targetSceneId) instanceof AwesomeFragment target && target.isAdded()) {
             return target;
         }
         return null;

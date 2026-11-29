@@ -1,4 +1,6 @@
 #import "UIViewController+HBD.h"
+#import "HBDOrientationCoordinator.h"
+#import "HBDSceneLifecycleStateMachine.h"
 
 #import <UIKit/UIKit.h>
 
@@ -8,15 +10,20 @@
 @property(nonatomic, copy, readonly) NSDictionary *props;
 @property(nonatomic, copy, readonly) NSDictionary *options;
 @property(nonatomic, assign, readonly) BOOL animatedTransition;
-@property(nonatomic, assign, readonly) BOOL forceScreenLandscape;
+@property(nonatomic, assign, readonly) HBDScreenOrientation screenOrientation;
+@property(nonatomic, strong, readonly) HBDSceneLifecycleStateMachine *lifecycleStateMachine;
 
 - (instancetype)initWithModuleName:(NSString *)moduleName props:(NSDictionary *)props options:(NSDictionary *)options NS_DESIGNATED_INITIALIZER;
 
 - (void)setAppProperties:(NSDictionary *)props;
 
-- (void)adjustScreenOrientation;
+- (BOOL)isNativeManagedLifecycle;
 
-- (void)updateNavigationBarOptions:(NSDictionary *)options;
+- (void)sceneLifecycleDidChangeFromState:(HBDSceneLifecycleState)prevState toState:(HBDSceneLifecycleState)newState;
+
+- (void)updateOptions:(NSDictionary *)options;
+
+- (void)applyTabBarOptions:(NSDictionary *)options;
 
 - (void)updateTabBarItem:(NSDictionary *)options;
 

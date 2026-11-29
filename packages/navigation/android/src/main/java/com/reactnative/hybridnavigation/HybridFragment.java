@@ -13,7 +13,10 @@ import androidx.annotation.CallSuper;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.facebook.react.bridge.Arguments;
 import com.facebook.react.bridge.ReactContext;
+import com.facebook.react.bridge.WritableMap;
+import com.facebook.react.common.LifecycleState;
 import com.navigation.androidx.AwesomeFragment;
 import com.navigation.androidx.BarStyle;
 import com.navigation.androidx.FragmentHelper;
@@ -32,6 +35,90 @@ public class HybridFragment extends AwesomeFragment {
     private final ReactManager reactManager = ReactManager.get();
 
     private Garden garden;
+    private final SceneLifecycleStateMachine lifecycleStateMachine = new SceneLifecycleStateMachine(this::onSceneLifecycleStateChanged);
+
+    @NonNull
+    public SceneLifecycleStateMachine getLifecycleStateMachine() {
+        return lifecycleStateMachine;
+    }
+
+    protected void onSceneLifecycleStateChanged(@NonNull SceneLifecycleState prevState, @NonNull SceneLifecycleState newState) {
+        if (newState == SceneLifecycleState.VISIBLE) {
+            applySceneOrientation();
+        }
+        if (!isReactModuleRegisterCompleted() && newState != SceneLifecycleState.DESTROYED) {
+            return;
+        }
+        emitSceneStateChange(prevState, newState);
+    }
+
+    private void emitSceneStateChange(@NonNull SceneLifecycleState prevState, @NonNull SceneLifecycleState newState) {
+        NativeEvent nativeEvent = NativeEvent.getInstance();
+        if (nativeEvent == null) {
+            return;
+        }
+        WritableMap payload = Arguments.createMap();
+        payload.putString("sceneId", getSceneId());
+        payload.putString("state", newState.getWireValue());
+        payload.putString("prevState", prevState.getWireValue());
+        nativeEvent.emitOnSceneStateChange(payload);
+    }
+
+    protected boolean isNativeManagedLifecycle() {
+        return true;
+    }
+
+    protected boolean isReactContextResumed() {
+        ReactContext reactContext = getCurrentReactContext();
+        return reactContext != null && reactContext.getLifecycleState() == LifecycleState.RESUMED;
+    }
+
+    @Override
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
+        if (isNativeManagedLifecycle()) {
+            lifecycleStateMachine.onMount();
+            lifecycleStateMachine.onFirstRenderComplete(isResumed() && !isResumingForRedirect() && isReactContextResumed());
+        }
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (isResumingForRedirect()) {
+            return;
+        }
+        applySceneOrientation();
+        if (isNativeManagedLifecycle()) {
+            lifecycleStateMachine.onHostResume(isReactContextResumed());
+        }
+    }
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        if (isNativeManagedLifecycle()) {
+            // 应用进入后台时不触发 invisible，与 ReactFragment 及 iOS 保持一致
+            lifecycleStateMachine.onHostPause(isReactContextResumed());
+        }
+    }
+
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        if (isNativeManagedLifecycle()) {
+            lifecycleStateMachine.onUnmount();
+        }
+    }
+
+    @Nullable
+    public OrientationCoordinator getOrientationCoordinator() {
+        if (getActivity() instanceof ReactAppCompatActivity reactActivity) {
+            return reactActivity.getOrientationCoordinator();
+        }
+        ReactAppCompatActivity active = reactManager.getActiveActivity();
+        return active != null ? active.getOrientationCoordinator() : null;
+    }
 
     @NonNull
     public ReactManager getReactManager() {
@@ -58,6 +145,7 @@ public class HybridFragment extends AwesomeFragment {
     @Override
     public void onDestroy() {
         super.onDestroy();
+        lifecycleStateMachine.onDestroy();
         reactManager.watchMemory(this);
     }
 
@@ -122,20 +210,39 @@ public class HybridFragment extends AwesomeFragment {
 
     @Override
     protected boolean isBackInteractive() {
-        return garden.backInteractive;
+        if (garden != null) {
+            return garden.backInteractive;
+        }
+        return getOptions().getBoolean("backInteractive", true);
     }
 
     protected boolean shouldAnimatedTransition() {
-		if (forceScreenLandscape()) {
-			return false;
-		}
+        OrientationCoordinator coordinator = getOrientationCoordinator();
+        if (coordinator != null && coordinator.requiresOrientationChange(this)) {
+            return false;
+        }
         Bundle options = getOptions();
         return options.getBoolean("animatedTransition", true);
     }
 
-    protected boolean forceScreenLandscape() {
+    @Nullable
+    public ScreenOrientation getExplicitOrientation() {
         Bundle options = getOptions();
-        return options.getBoolean("forceScreenLandscape", false);
+        return ScreenOrientation.fromString(options.getString("orientation"));
+    }
+
+    public void applySceneOrientation() {
+        OrientationCoordinator coordinator = getOrientationCoordinator();
+        if (coordinator != null) {
+            coordinator.applyForScene(this);
+        }
+    }
+
+    public void notifyOrientationOptionsUpdated() {
+        OrientationCoordinator coordinator = getOrientationCoordinator();
+        if (coordinator != null) {
+            coordinator.onSceneOptionsUpdated(this);
+        }
     }
 
     private Bundle options;

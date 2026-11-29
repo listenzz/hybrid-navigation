@@ -12,7 +12,6 @@ import com.facebook.common.logging.FLog;
 import com.facebook.react.ReactHost;
 import com.facebook.react.ReactInstanceEventListener;
 import com.facebook.react.bridge.Arguments;
-import com.facebook.react.bridge.Callback;
 import com.facebook.react.bridge.ReactContext;
 import com.facebook.react.bridge.ReadableMap;
 import com.facebook.react.bridge.WritableMap;
@@ -38,7 +37,7 @@ public class ReactManager {
 
 	private static final String TAG = "Navigation";
 
-	private final static ReactManager instance = new ReactManager();
+	private static final ReactManager instance = new ReactManager();
 
 	public static ReactManager get() {
 		return instance;
@@ -51,14 +50,19 @@ public class ReactManager {
 	private final HashMap<String, ReadableMap> reactModules = new HashMap<>();
 	private final CopyOnWriteArrayList<ReactModuleRegisterListener> reactModuleRegisterListeners = new CopyOnWriteArrayList<>();
 	private final CopyOnWriteArrayList<ReactBridgeReloadListener> reactBridgeReloadListeners = new CopyOnWriteArrayList<>();
-
-	private ReadableMap rootLayout;
-	private Callback pendingCallback;
-	private ReadableMap stickyLayout;
-	private ReadableMap pendingLayout;
-	private boolean viewHierarchyReady;
+	private final NavigatorRegistry navigatorRegistry = new NavigatorRegistry();
+	private final NavigationCommandQueue commandQueue = new NavigationCommandQueue(this);
 
 	private ReactHost reactHost;
+	@NonNull
+	private GlobalStyle globalStyle = new GlobalStyle(new Bundle());
+	@Nullable
+	private ReadableMap rootLayout;
+	@Nullable
+	private ReadableMap stickyLayout;
+
+	private boolean reactModuleRegisterCompleted = false;
+	private boolean initialized = false;
 
 	public void install(@NonNull ReactHost reactNativeHost) {
 		this.setReactHost(reactNativeHost);
@@ -77,18 +81,16 @@ public class ReactManager {
 
 	public void initialize() {
 		checkReactHost();
+		if (initialized) {
+			return;
+		}
+		initialized = true;
 		reactHost.addReactInstanceEventListener(new ReactInstanceEventListener() {
 			@Override
 			public void onReactContextInitialized(@NonNull ReactContext reactContext) {
 				FLog.i(TAG, "React instance context initialized.");
-				reactHost.removeReactInstanceEventListener(this);
-				rootLayout = null;
-				pendingCallback = null;
-				stickyLayout = null;
-				pendingLayout = null;
 				reactBridgeReloadListeners.clear();
-
-				setViewHierarchyReady(false);
+				resetStateForReactInit();
 			}
 		});
 		reactHost.start();
@@ -108,11 +110,128 @@ public class ReactManager {
 	@Nullable
 	public DevSupportManager getDevSupportManager() {
 		checkReactHost();
-		if (!BuildConfig.DEBUG) {
-			return null;
-		}
 		return reactHost.getDevSupportManager();
 	}
+
+	// ---- Single Activity & command queue coordination ----
+
+	void attachActivity(@NonNull ReactAppCompatActivity activity) {
+		commandQueue.attachActivity(activity);
+	}
+
+	boolean detachActivity(@NonNull ReactAppCompatActivity activity) {
+		return commandQueue.detachActivity(activity);
+	}
+
+	void onActivityResumed(@NonNull ReactAppCompatActivity activity) {
+		commandQueue.onActivityResumed(activity);
+	}
+
+	@Nullable
+	public ReactAppCompatActivity getActiveActivity() {
+		return commandQueue.getActiveActivity();
+	}
+
+	void setViewHierarchyReady(boolean ready) {
+		commandQueue.setViewHierarchyReady(ready);
+	}
+
+	boolean hasQueuedSetRoot() {
+		return commandQueue.hasQueuedSetRoot();
+	}
+
+	void drainCommandQueue() {
+		commandQueue.drain();
+	}
+
+	void installRootFragment(@NonNull ReactAppCompatActivity activity, @NonNull Runnable installAction) {
+		commandQueue.installRootFragment(activity, installAction);
+	}
+
+	@NonNull
+	public GlobalStyle getGlobalStyle() {
+		return globalStyle;
+	}
+
+	public void setGlobalStyle(@NonNull GlobalStyle style) {
+		this.globalStyle = style;
+		ReactAppCompatActivity activity = getActiveActivity();
+		if (activity != null) {
+			activity.inflateStyle();
+		}
+	}
+
+	void recordRootLayout(@NonNull ReadableMap layout, boolean sticky) {
+		if (sticky && stickyLayout == null) {
+			stickyLayout = layout;
+		}
+		rootLayout = layout;
+	}
+
+	@Nullable
+	ReadableMap getRootLayout() {
+		return rootLayout;
+	}
+
+	@Nullable
+	ReadableMap getStickyLayout() {
+		return stickyLayout;
+	}
+
+	public void enqueueSetRoot(@NonNull ReadableMap layout, boolean sticky, @NonNull Navigator.Callback callback) {
+		commandQueue.enqueueSetRoot(layout, sticky, callback);
+	}
+
+	public void enqueueNavigation(
+		@NonNull String sceneId,
+		@NonNull String action,
+		@NonNull ReadableMap extras,
+		@NonNull Navigator.Callback callback
+	) {
+		commandQueue.enqueueNavigation(sceneId, action, extras, callback);
+	}
+
+	void runWhenViewHierarchyReady(@NonNull NavigationCommandQueue.ReadyTask task) {
+		commandQueue.runWhenViewHierarchyReady(task);
+	}
+
+	@Nullable
+	public AwesomeFragment findFragmentBySceneId(@NonNull String sceneId) {
+		ReactAppCompatActivity activity = getActiveActivity();
+		if (activity == null || !commandQueue.isViewHierarchyReady()) {
+			return null;
+		}
+		return FragmentHelper.findAwesomeFragment(activity.getSupportFragmentManager(), sceneId);
+	}
+
+	@Nullable
+	public String findSceneIdByModuleName(@NonNull FragmentManager fragmentManager, @NonNull String moduleName) {
+		List<AwesomeFragment> fragments = FragmentHelper.getFragments(fragmentManager);
+		for (int i = fragments.size() - 1; i >= 0; i--) {
+			String sceneId = findSceneIdByModuleName(moduleName, fragments.get(i));
+			if (sceneId != null) {
+				return sceneId;
+			}
+		}
+		return null;
+	}
+
+	@Nullable
+	private String findSceneIdByModuleName(@NonNull String moduleName, @NonNull AwesomeFragment parent) {
+		if (parent instanceof HybridFragment hybridFragment && moduleName.equals(hybridFragment.getModuleName())) {
+			return hybridFragment.getSceneId();
+		}
+		List<AwesomeFragment> children = parent.getChildAwesomeFragments();
+		for (int i = children.size() - 1; i >= 0; i--) {
+			String sceneId = findSceneIdByModuleName(moduleName, children.get(i));
+			if (sceneId != null) {
+				return sceneId;
+			}
+		}
+		return null;
+	}
+
+	// ---- Module registration ----
 
 	public void registerNativeModule(@NonNull String moduleName, @NonNull Class<? extends HybridFragment> clazz) {
 		nativeModules.put(moduleName, clazz);
@@ -143,8 +262,6 @@ public class ReactManager {
 		}
 		return Arguments.createMap();
 	}
-
-	private boolean reactModuleRegisterCompleted = false;
 
 	public boolean isReactModuleRegisterCompleted() {
 		return reactModuleRegisterCompleted;
@@ -186,67 +303,23 @@ public class ReactManager {
 
 	public void invalidate() {
 		invokeReloadListeners();
-		setPendingLayout(null, null);
 		setReactModuleRegisterCompleted(false);
-		setViewHierarchyReady(false);
+		commandQueue.invalidate("Navigation host was invalidated.");
+	}
+
+	private void resetStateForReactInit() {
+		rootLayout = null;
+		stickyLayout = null;
+		commandQueue.invalidate("React context reinitialized.");
 	}
 
 	private void invokeReloadListeners() {
-		for (ReactManager.ReactBridgeReloadListener listener : reactBridgeReloadListeners) {
+		for (ReactBridgeReloadListener listener : reactBridgeReloadListeners) {
 			listener.onReload();
 		}
 	}
 
-	public void setRootLayout(@NonNull ReadableMap root, boolean sticky) {
-		if (sticky && !hasStickyLayout()) {
-			stickyLayout = root;
-		}
-		rootLayout = root;
-	}
-
-	@Nullable
-	public ReadableMap getRootLayout() {
-		return rootLayout;
-	}
-
-	public boolean hasRootLayout() {
-		return rootLayout != null;
-	}
-
-	@Nullable
-	public ReadableMap getStickyLayout() {
-		return stickyLayout;
-	}
-
-	public boolean hasStickyLayout() {
-		return stickyLayout != null;
-	}
-
-	public void setPendingLayout(@Nullable ReadableMap pendingLayout, Callback callback) {
-		this.pendingLayout = pendingLayout;
-		this.pendingCallback = callback;
-	}
-
-	@Nullable
-	public ReadableMap getPendingLayout() {
-		return pendingLayout;
-	}
-
-	public Callback getPendingCallback() {
-		return pendingCallback;
-	}
-
-	public boolean hasPendingLayout() {
-		return pendingLayout != null;
-	}
-
-	public boolean isViewHierarchyReady() {
-		return viewHierarchyReady;
-	}
-
-	public void setViewHierarchyReady(boolean ready) {
-		viewHierarchyReady = ready;
-	}
+	// ---- Route graph & primary fragment ----
 
 	@NonNull
 	public ArrayList<Bundle> buildRouteGraph(@NonNull FragmentManager fragmentManager) {
@@ -255,10 +328,9 @@ public class ReactManager {
 		for (int i = 0; i < fragments.size(); i++) {
 			AwesomeFragment fragment = fragments.get(i);
 			Bundle bundle = buildRouteGraph(fragment);
-			if (bundle == null) {
-				continue;
+			if (bundle != null) {
+				root.add(bundle);
 			}
-			root.add(bundle);
 		}
 		return root;
 	}
@@ -314,12 +386,21 @@ public class ReactManager {
 		return null;
 	}
 
-	public void handleNavigation(@NonNull AwesomeFragment target, @NonNull String action, @NonNull ReadableMap extras, @NonNull Callback callback) {
+	public void handleNavigation(
+		@NonNull AwesomeFragment target,
+		@NonNull String action,
+		@NonNull ReadableMap extras,
+		@NonNull Navigator.Callback callback
+	) {
 		Navigator navigator = navigatorRegistry.navigatorForAction(action);
 		if (navigator != null) {
 			navigator.handleNavigation(target, action, extras, callback);
+		} else {
+			callback.invoke(DispatchResult.fail(DispatchResult.CODE_INVALID_ACTION, "No navigator registered for action: " + action));
 		}
 	}
+
+	// ---- Fragment factory ----
 
 	@Nullable
 	public AwesomeFragment createFragment(@Nullable ReadableMap layout) {
@@ -406,13 +487,11 @@ public class ReactManager {
 		}
 
 		try {
-			return fragmentClass.newInstance();
+			return fragmentClass.getDeclaredConstructor().newInstance();
 		} catch (Exception e) {
 			throw new IllegalArgumentException("无法创建名为 " + moduleName + " 的模块。");
 		}
 	}
-
-	private final NavigatorRegistry navigatorRegistry = new NavigatorRegistry();
 
 	public void registerNavigator(@NonNull Navigator navigator) {
 		navigatorRegistry.register(navigator);

@@ -1,6 +1,7 @@
 #import "HBDNavigationController.h"
 
 #import "HBDViewController.h"
+#import "HBDOrientationCoordinator.h"
 
 #import <React/RCTLog.h>
 #import <React/RCTUtils.h>
@@ -8,6 +9,7 @@
 @interface HBDNavigationController () <UINavigationControllerDelegate, UIGestureRecognizerDelegate>
 
 @property(nonatomic, weak) UIViewController *poppingViewController;
+@property(nonatomic, assign) NSInteger poppingRequestCode;
 @property(nonatomic, strong) UIScreenEdgePanGestureRecognizer *navigationPopGestureRecognizer;
 
 - (UIGestureRecognizer *)superInteractivePopGestureRecognizer;
@@ -101,10 +103,11 @@
 
     if (self.viewControllers.count > 1) {
         UIViewController *topVC = self.topViewController;
-        if ([topVC isKindOfClass:[HBDViewController class]] && ((HBDViewController *)topVC).forceScreenLandscape) {
+        if ([topVC isKindOfClass:[HBDViewController class]] &&
+            [[HBDOrientationCoordinator shared] resolvedOrientationForViewController:(HBDViewController *)topVC] == HBDScreenOrientationLandscape) {
             return NO;
         }
-        return topVC.hbd_swipeBackEnabled && topVC.hbd_backInteractive;
+        return topVC.hbd_backInteractive;
     }
     return NO;
 }
@@ -132,16 +135,19 @@
     [self hideSystemNavigationBar];
 
     UIViewController *poppingVC = self.poppingViewController;
-    if (poppingVC && [poppingVC isKindOfClass:[HBDViewController class]]) {
-        [viewController didReceiveResultCode:poppingVC.resultCode resultData:poppingVC.resultData requestCode:0];
+    NSInteger requestCode = self.poppingRequestCode;
+    if (poppingVC && poppingVC != viewController) {
+        [viewController hbd_didReceiveResultCode:poppingVC.hbd_resultCode resultData:poppingVC.hbd_resultData requestCode:requestCode];
     }
 
     self.poppingViewController = nil;
+    self.poppingRequestCode = 0;
 }
 
 - (UIViewController *)popViewControllerAnimated:(BOOL)animated {
     if (self.childViewControllers.count > 1) {
         self.poppingViewController = self.topViewController;
+        self.poppingRequestCode = self.topViewController.hbd_requestCode;
     }
 
     return [super popViewControllerAnimated:animated];
@@ -150,6 +156,12 @@
 - (NSArray<UIViewController *> *)popToViewController:(UIViewController *)viewController animated:(BOOL)animated {
     if (self.childViewControllers.count > 1) {
         self.poppingViewController = self.topViewController;
+        NSUInteger targetIndex = [self.childViewControllers indexOfObject:viewController];
+        if (targetIndex != NSNotFound && targetIndex + 1 < self.childViewControllers.count) {
+            self.poppingRequestCode = self.childViewControllers[targetIndex + 1].hbd_requestCode;
+        } else {
+            self.poppingRequestCode = self.topViewController.hbd_requestCode;
+        }
     }
 
     return [super popToViewController:viewController animated:animated];
@@ -158,6 +170,7 @@
 - (NSArray<UIViewController *> *)popToRootViewControllerAnimated:(BOOL)animated {
     if (self.childViewControllers.count > 1) {
         self.poppingViewController = self.topViewController;
+        self.poppingRequestCode = self.childViewControllers[1].hbd_requestCode;
     }
 
     return [super popToRootViewControllerAnimated:animated];

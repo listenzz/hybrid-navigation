@@ -2,17 +2,31 @@ package com.navigation.androidx;
 
 import android.os.Looper;
 
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.UiThread;
 import androidx.lifecycle.Lifecycle;
-import androidx.lifecycle.LifecycleObserver;
+import androidx.lifecycle.LifecycleEventObserver;
 import androidx.lifecycle.LifecycleOwner;
-import androidx.lifecycle.OnLifecycleEvent;
 
+import java.util.ArrayList;
 import java.util.LinkedList;
+import java.util.List;
 import java.util.Queue;
 
 @UiThread
-public class LifecycleDelegate implements LifecycleObserver {
+public class LifecycleDelegate implements LifecycleEventObserver {
+
+    private static final class ScheduledTask {
+        final Runnable task;
+        @Nullable
+        final Runnable onCancelled;
+
+        ScheduledTask(@NonNull Runnable task, @Nullable Runnable onCancelled) {
+            this.task = task;
+            this.onCancelled = onCancelled;
+        }
+    }
 
     public LifecycleDelegate(LifecycleOwner lifecycleOwner) {
         mLifecycleOwner = lifecycleOwner;
@@ -21,26 +35,39 @@ public class LifecycleDelegate implements LifecycleObserver {
 
     private static final String TAG = "Navigation";
 
-    private final Queue<Runnable> mTasks = new LinkedList<>();
+    private final Queue<ScheduledTask> mTasks = new LinkedList<>();
 
     private final LifecycleOwner mLifecycleOwner;
 
     public void scheduleTaskAtStarted(Runnable runnable) {
+        scheduleTaskAtStarted(runnable, null);
+    }
+
+    public void scheduleTaskAtStarted(@NonNull Runnable runnable, @Nullable Runnable onCancelled) {
+        assertMainThread();
         if (getLifecycle().getCurrentState() == Lifecycle.State.DESTROYED) {
+            if (onCancelled != null) {
+                onCancelled.run();
+            }
             return;
         }
-        assertMainThread();
-        mTasks.add(runnable);
+        mTasks.add(new ScheduledTask(runnable, onCancelled));
         considerExecute();
     }
 
     private boolean mExecuting;
 
-    @OnLifecycleEvent(Lifecycle.Event.ON_ANY)
-    void onStateChange() {
+    @Override
+    public void onStateChanged(@NonNull LifecycleOwner source, @NonNull Lifecycle.Event event) {
         if (getLifecycle().getCurrentState() == Lifecycle.State.DESTROYED) {
+            List<ScheduledTask> cancelled = new ArrayList<>(mTasks);
             mTasks.clear();
             getLifecycle().removeObserver(this);
+            for (ScheduledTask scheduledTask : cancelled) {
+                if (scheduledTask.onCancelled != null) {
+                    scheduledTask.onCancelled.run();
+                }
+            }
             return;
         }
         considerExecute();
@@ -57,13 +84,13 @@ public class LifecycleDelegate implements LifecycleObserver {
 
         mExecuting = true;
         try {
-            Runnable runnable = mTasks.poll();
-            while (runnable != null) {
-                runnable.run();
+            ScheduledTask scheduledTask = mTasks.poll();
+            while (scheduledTask != null) {
+                scheduledTask.task.run();
                 if (!isAtLeastStarted()) {
                     break;
                 }
-                runnable = mTasks.poll();
+                scheduledTask = mTasks.poll();
             }
         } finally {
             mExecuting = false;

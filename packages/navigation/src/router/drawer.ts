@@ -1,5 +1,5 @@
 import { ScreenGraph, isTargetLocateIn } from './screen';
-import { LayoutMode, RouteGraph, RouteHandler, RouteInfo } from '../Route';
+import { LayoutMode, RouteGraph, RouteHandler, RouteHandleResult, RouteInfo } from '../Route';
 import Navigation from '../Navigation';
 
 export interface DrawerGraph extends RouteGraph {
@@ -14,7 +14,7 @@ export function isDrawerGraph(graph: RouteGraph): graph is DrawerGraph {
 }
 
 export class DrawerRouteHandler implements RouteHandler {
-	async process(graph: RouteGraph, target: RouteInfo): Promise<[boolean, RouteGraph | null]> {
+	async process(graph: RouteGraph, target: RouteInfo): Promise<RouteHandleResult> {
 		if (!isDrawerGraph(graph)) {
 			throw new Error(`${graph} is Not a DrawerGraph`);
 		}
@@ -23,12 +23,15 @@ export class DrawerRouteHandler implements RouteHandler {
 
 		const { moduleName, sceneId } = children[1];
 		if (moduleName === target.moduleName) {
-			await Navigation.dispatch(sceneId, 'openMenu');
-			return [true, null];
+			const res = await Navigation.dispatch(sceneId, 'openMenu');
+			return [true, null, res];
 		}
 
 		if (isTargetLocateIn(children[0], target)) {
-			Navigation.dispatch(sceneId, 'closeMenu', { from: moduleName });
+			const result = await Navigation.dispatch(sceneId, 'closeMenu', { from: moduleName });
+			if (result.code === 'intercepted') {
+				return [true, null, result];
+			}
 			return [true, children[0]];
 		}
 

@@ -1,32 +1,137 @@
+import type { NavigationItem } from './Options';
+import type { CustomLayoutMap, NavigationParamList } from './index';
+
 export type Visibility = 'visible' | 'invisible' | 'pending';
 
-export interface Screen extends Layout {
-	screen: {
-		moduleName: string;
-		props?: object;
-		options?: {};
-	};
+export type SceneLifecycleState = 'created' | 'visible' | 'invisible' | 'destroyed';
+
+export type DispatchResultCode =
+	| 'ok'
+	| 'intercepted'
+	| 'scene_not_found'
+	| 'already_presenting'
+	| 'not_ready'
+	| 'superseded'
+	| 'invalid_action'
+	| 'host_unavailable';
+
+export interface DispatchResult {
+	ok: boolean;
+	code: DispatchResultCode;
+	message?: string;
 }
 
-export interface Stack extends Layout {
+export interface SetRootOptions {
+	stickyAndroid?: boolean;
+}
+
+export type CancelReason = 'dismissed' | 'unmounted' | 'root_reset';
+
+export type NavigationResult<T = unknown> =
+	| { status: 'ok'; code: number; data: T }
+	| { status: 'cancel'; code: number; reason: CancelReason }
+	| { status: 'blocked'; code: number; reason: DispatchResultCode };
+
+export type ScreenRoute<
+	Props extends Record<string, any> = Record<never, never>,
+	Result = unknown,
+> = {
+	props: Props;
+	result: Result;
+};
+
+export type HasTypedRoutes = keyof NavigationParamList extends never ? false : true;
+
+export type RouteName = HasTypedRoutes extends true
+	? Extract<keyof NavigationParamList, string>
+	: string;
+
+type RawRouteEntry<Name extends string> = Name extends keyof NavigationParamList
+	? NavigationParamList[Name]
+	: ScreenRoute<Record<string, any>, unknown>;
+
+export type RoutePropsOf<Name extends string> =
+	RawRouteEntry<Name> extends { props: infer P }
+		? P
+		: RawRouteEntry<Name> extends { props?: infer P }
+			? [Exclude<P, undefined>] extends [never]
+				? Record<never, never>
+				: Exclude<P, undefined>
+			: Record<string, any>;
+
+export type RouteResultOf<Name extends string> =
+	RawRouteEntry<Name> extends { result: infer R }
+		? R
+		: RawRouteEntry<Name> extends { result?: infer R }
+			? unknown extends R
+				? unknown
+				: [Exclude<R, undefined>] extends [never]
+					? unknown
+					: Exclude<R, undefined>
+			: unknown;
+
+export type ResultMap = Record<string, any> & { [Symbol.iterator]?: never };
+
+type IsAny<T> = 0 extends 1 & T ? true : false;
+
+export type SetResultData<Name extends string> =
+	IsAny<Name> extends true
+		? any
+		: unknown extends RouteResultOf<Name>
+			? ResultMap
+			: Extract<RouteResultOf<Name>, ResultMap>;
+
+type RequiredKeysOf<T> = {
+	[K in keyof T]-?: {} extends Pick<T, K> ? never : K;
+}[keyof T];
+
+export type IsPropsRequired<P> = [RequiredKeysOf<P>] extends [never] ? false : true;
+
+export type ScreenPropsArgs<Name extends string> = HasTypedRoutes extends true
+	? IsPropsRequired<RoutePropsOf<Name>> extends true
+		? [props: RoutePropsOf<Name>, options?: NavigationItem]
+		: [props?: RoutePropsOf<Name>, options?: NavigationItem]
+	: [props?: Record<string, any>, options?: NavigationItem];
+
+export type Screen<Name extends RouteName = RouteName> = HasTypedRoutes extends true
+	? Name extends RouteName
+		? {
+				screen: {
+					moduleName: Name;
+					props?: RoutePropsOf<Name>;
+					options?: NavigationItem;
+				};
+			}
+		: never
+	: {
+			screen: {
+				moduleName: Name;
+				props?: Record<string, any>;
+				options?: NavigationItem;
+			};
+		};
+
+export type TypedScreen = Screen<RouteName>;
+
+export interface Stack {
 	stack: {
-		children: Array<BuildInLayout | Layout>;
+		children: Array<Layout>;
 		options?: {};
 	};
 }
 
-export interface Tabs extends Layout {
+export interface Tabs {
 	tabs: {
-		children: Array<BuildInLayout | Layout>;
+		children: Array<Layout>;
 		options?: {
 			selectedIndex?: number;
 		};
 	};
 }
 
-export interface Drawer extends Layout {
+export interface Drawer {
 	drawer: {
-		children: [BuildInLayout | Layout, BuildInLayout | Layout];
+		children: [Layout, Layout];
 		options?: {
 			maxDrawerWidth?: number;
 			minDrawerMargin?: number;
@@ -35,11 +140,17 @@ export interface Drawer extends Layout {
 	};
 }
 
-export type BuildInLayout = Screen | Stack | Tabs | Drawer;
+export type HasCustomLayouts = keyof CustomLayoutMap extends never ? false : true;
 
-export interface Layout {
-	[index: string]: {};
-}
+export type CustomLayout = HasCustomLayouts extends true
+	? {
+			[K in Extract<keyof CustomLayoutMap, string>]: Record<K, CustomLayoutMap[K]>;
+		}[Extract<keyof CustomLayoutMap, string>]
+	: never;
+
+export type BuiltInLayout = TypedScreen | Stack | Tabs | Drawer;
+export type BuildInLayout = BuiltInLayout;
+export type Layout = BuiltInLayout | CustomLayout;
 
 export type RouteMode = 'modal' | 'present' | 'push';
 export type LayoutMode = 'modal' | 'present' | 'normal';
@@ -61,8 +172,10 @@ export interface RouteGraph {
 
 export interface RouteConfig {
 	path?: string;
-	dependency?: string;
+	dependency?: RouteName;
 	mode?: RouteMode;
+	options?: NavigationItem;
+	lazy?: boolean;
 }
 
 export interface RouteData {
@@ -81,13 +194,15 @@ export interface RouteInfo {
 	options: object;
 }
 
+export type RouteHandleResult = [boolean, RouteGraph | null, DispatchResult?];
+
 export interface RouteHandler {
 	/**
 	 * @param graph - current RouteGraph to process
 	 * @param target - route may add to the graph
-	 * @returns [boolean, RouteGraph] - if the route is handled, return true and  childGraph for next Handler to process, [false, graph] otherwise
+	 * @returns [boolean, RouteGraph | null, DispatchResult?] - if the route is handled, return true and childGraph for next Handler to process, [false, graph] otherwise
 	 */
-	process: (graph: RouteGraph, target: RouteInfo) => Promise<[boolean, RouteGraph | null]>;
+	process: (graph: RouteGraph, target: RouteInfo) => Promise<RouteHandleResult>;
 }
 
 export type RouteInterceptor = (path: string) => boolean | Promise<boolean>;

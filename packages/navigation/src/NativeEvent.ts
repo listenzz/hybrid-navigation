@@ -1,12 +1,10 @@
 import { TurboModuleRegistry } from 'react-native';
 import type { CodegenTypes, TurboModule } from 'react-native';
 
-export type ComponentAppearEvent = {
+export type SceneStateChangeEvent = {
 	sceneId: string;
-};
-
-export type ComponentDisappearEvent = {
-	sceneId: string;
+	state: string;
+	prevState: string;
 };
 
 export type ResultEvent = {
@@ -16,19 +14,11 @@ export type ResultEvent = {
 	resultData: {};
 };
 
-export type SwitchTabEvent = {
-	sceneId: string;
-	from: number;
-	to: number;
-};
-
 export interface Spec extends TurboModule {
 	readonly onResult: CodegenTypes.EventEmitter<ResultEvent>;
 	readonly willSetRoot: CodegenTypes.EventEmitter<void>;
 	readonly didSetRoot: CodegenTypes.EventEmitter<void>;
-	readonly onSwitchTab: CodegenTypes.EventEmitter<SwitchTabEvent>;
-	readonly onComponentAppear: CodegenTypes.EventEmitter<ComponentAppearEvent>;
-	readonly onComponentDisappear: CodegenTypes.EventEmitter<ComponentDisappearEvent>;
+	readonly onSceneStateChange: CodegenTypes.EventEmitter<SceneStateChangeEvent>;
 }
 
 export default TurboModuleRegistry.getEnforcing<Spec>('HBDNativeEvent');

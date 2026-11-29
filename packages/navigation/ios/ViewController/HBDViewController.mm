@@ -1,24 +1,58 @@
 #import "HBDViewController.h"
 
+#import "HBDGlobalStyle.h"
+#import "HBDNativeEvent.h"
+#import "HBDOrientationCoordinator.h"
+#import "HBDReactBridgeManager.h"
 #import "HBDUtils.h"
-#import "GlobalStyle.h"
 #import "UIImage+WithBadge.h"
 
 #import <React/RCTLog.h>
+
+static void HBDEmitSceneStateChange(NSString *sceneId, HBDSceneLifecycleState prevState, HBDSceneLifecycleState newState) {
+    if (sceneId.length == 0) {
+        return;
+    }
+    NSDictionary *payload = @{
+        @"sceneId": sceneId,
+        @"state": HBDSceneLifecycleStateToString(newState),
+        @"prevState": HBDSceneLifecycleStateToString(prevState),
+    };
+    dispatch_block_t emitBlock = ^{
+        HBDNativeEvent *event = [HBDNativeEvent getInstance];
+        if (event) {
+            [event emitOnSceneStateChange:payload];
+        }
+    };
+    if ([NSThread isMainThread]) {
+        emitBlock();
+    } else {
+        dispatch_async(dispatch_get_main_queue(), emitBlock);
+    }
+}
 
 @interface HBDViewController ()
 
 @property(nonatomic, copy, readwrite) NSDictionary *props;
 @property(nonatomic, copy, readwrite) NSDictionary *options;
-@property(nonatomic, assign) BOOL forceScreenLandscape;
 @property(nonatomic, assign, readwrite) BOOL animatedTransition;
+@property(nonatomic, strong, readwrite) HBDSceneLifecycleStateMachine *lifecycleStateMachine;
 
 @end
 
 @implementation HBDViewController
 
 - (void)dealloc {
-    //
+    HBDSceneLifecycleState prevState = self.lifecycleStateMachine.state;
+    if (prevState != HBDSceneLifecycleStateDestroyed) {
+        NSString *sceneId = self.hbd_sceneId;
+        if (prevState == HBDSceneLifecycleStateVisible) {
+            HBDEmitSceneStateChange(sceneId, HBDSceneLifecycleStateVisible, HBDSceneLifecycleStateInvisible);
+            prevState = HBDSceneLifecycleStateInvisible;
+        }
+        HBDEmitSceneStateChange(sceneId, prevState, HBDSceneLifecycleStateDestroyed);
+        [self.lifecycleStateMachine markDestroyed];
+    }
 }
 
 - (instancetype)initWithNibName:(NSString *)nibNameOrNil bundle:(NSBundle *)nibBundleOrNil {
@@ -32,22 +66,40 @@
 - (instancetype)initWithModuleName:(NSString *)moduleName props:(NSDictionary *)props options:(NSDictionary *)options {
     if (self = [super initWithNibName:nil bundle:nil]) {
         _moduleName = moduleName;
-        _options = options;
-        _props = props;
+        _options = options ? [options copy] : @{};
+        _props = props ? [props copy] : @{};
         _animatedTransition = YES;
+        _lifecycleStateMachine = [[HBDSceneLifecycleStateMachine alloc] init];
+        __weak HBDViewController *weakSelf = self;
+        _lifecycleStateMachine.onStateChange = ^(HBDSceneLifecycleState prevState, HBDSceneLifecycleState newState) {
+            HBDViewController *strongSelf = weakSelf;
+            if (strongSelf) {
+                [strongSelf sceneLifecycleDidChangeFromState:prevState toState:newState];
+            }
+        };
 
-        if (options[@"animatedTransition"]) {
-            _animatedTransition = [options[@"animatedTransition"] boolValue];
+        if (_options[@"animatedTransition"]) {
+            _animatedTransition = [_options[@"animatedTransition"] boolValue];
         }
 
-        if (options[@"forceScreenLandscape"]) {
-            _forceScreenLandscape = [options[@"forceScreenLandscape"] boolValue];
-        }
-
-        [self applyNavigationBarOptions:options];
-        [self applyTabBarOptions:options];
+        [self applyOptions:_options];
+        [self applyTabBarOptions:_options];
     }
     return self;
+}
+
+- (HBDScreenOrientation)screenOrientation {
+    return HBDScreenOrientationFromString(self.options[@"orientation"]);
+}
+
+- (BOOL)isNativeManagedLifecycle {
+    return YES;
+}
+
+- (void)sceneLifecycleDidChangeFromState:(HBDSceneLifecycleState)prevState toState:(HBDSceneLifecycleState)newState {
+    if ([HBDReactBridgeManager get].isReactModuleRegisterCompleted || newState == HBDSceneLifecycleStateDestroyed) {
+        HBDEmitSceneStateChange(self.hbd_sceneId, prevState, newState);
+    }
 }
 
 - (void)setAppProperties:(NSDictionary *)props {
@@ -59,7 +111,7 @@
 }
 
 - (BOOL)prefersStatusBarHidden {
-	return [self hbd_statusBarHidden];
+    return [self hbd_statusBarHidden];
 }
 
 - (BOOL)prefersHomeIndicatorAutoHidden {
@@ -70,103 +122,43 @@
 }
 
 - (void)viewWillAppear:(BOOL)animated {
-	[super viewWillAppear:animated];
-	if (!self.navigationController.transitionCoordinator.interactive) {
-		[self adjustScreenOrientation];
-	}
+    [super viewWillAppear:animated];
+    BOOL interactive = self.transitionCoordinator.interactive || self.navigationController.transitionCoordinator.interactive;
+    if (!interactive) {
+        [[HBDOrientationCoordinator shared] applyOrientationForViewController:self];
+    }
+    [self.lifecycleStateMachine viewWillAppearWithInteractiveTransition:interactive];
 }
 
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
-	[self adjustScreenOrientation];
+    [[HBDOrientationCoordinator shared] applyOrientationForViewController:self];
+    [self.lifecycleStateMachine viewDidAppear];
 }
 
-- (void)adjustScreenOrientation {
-	UIWindowScene *windowScene = [self getWindowScene];
-	if (windowScene == nil) {
-		return;
-	}
-
-	UIInterfaceOrientation current = windowScene.interfaceOrientation;
-	BOOL isModal = [[self hbd_mode] isEqual:@"modal"];
-
-	if (!self.forceScreenLandscape && current != UIInterfaceOrientationPortrait && !isModal) {
-		[self setScreenOrientation:UIInterfaceOrientationPortrait usingMask:UIInterfaceOrientationMaskPortrait];
-	} else if (self.forceScreenLandscape && !UIInterfaceOrientationIsLandscape(current)) {
-		UIInterfaceOrientation target = UIInterfaceOrientationLandscapeRight;
-		if ([UIDevice currentDevice].orientation == UIDeviceOrientationLandscapeRight) {
-			target = UIInterfaceOrientationLandscapeLeft;
-		}
-		[self setScreenOrientation:target usingMask:UIInterfaceOrientationMaskLandscape];
-	}
+- (void)viewWillDisappear:(BOOL)animated {
+    [super viewWillDisappear:animated];
+    BOOL interactive = self.transitionCoordinator.interactive || self.navigationController.transitionCoordinator.interactive;
+    [self.lifecycleStateMachine viewWillDisappearWithInteractiveTransition:interactive];
 }
 
-- (void)setScreenOrientation:(UIInterfaceOrientation) orientation usingMask:(UIInterfaceOrientationMask) mask {
-    UIWindowScene *windowScene = [self getWindowScene];
-    [self.view endEditing:YES];
-    [self.navigationController.view endEditing:YES];
-    for (UIWindow *window in windowScene.windows) {
-        [window endEditing:YES];
-    }
-
-    [GlobalStyle globalStyle].interfaceOrientation = mask;
-    if (@available(iOS 16.0, *)) {
-        // Ensure orientation capability is updated before geometry request.
-        UIViewController *controller = self;
-        while (controller != nil) {
-            [controller setNeedsUpdateOfSupportedInterfaceOrientations];
-            controller = controller.parentViewController;
-        }
-        UIViewController *rootViewController = self.view.window.rootViewController ?: windowScene.keyWindow.rootViewController;
-        if (rootViewController != nil) {
-            [rootViewController setNeedsUpdateOfSupportedInterfaceOrientations];
-        }
-
-        if (windowScene != nil) {
-            UIWindowSceneGeometryPreferencesIOS *geometryPreferences = [[UIWindowSceneGeometryPreferencesIOS alloc] initWithInterfaceOrientations:mask];
-            [windowScene requestGeometryUpdateWithPreferences:geometryPreferences errorHandler:^(NSError * _Nonnull error) {
-#if DEBUG
-                if (error) {
-                    NSLog(@"Failed to update geometry with UIInterfaceOrientationMask: %@", error);
-                }
-#endif
-            }];
-        }
-    } else {
-        UIDevice *currentDevice = [UIDevice currentDevice];
-        [currentDevice setValue:@(UIInterfaceOrientationUnknown) forKey:@"orientation"];
-        [currentDevice setValue:@(orientation) forKey:@"orientation"];
-        [UIViewController attemptRotationToDeviceOrientation];
-    }
+- (void)viewDidDisappear:(BOOL)animated {
+    [super viewDidDisappear:animated];
+    [self.lifecycleStateMachine viewDidDisappear];
 }
 
-- (UIWindowScene *)getWindowScene {
-    UIWindow *window = self.view.window ?: self.navigationController.view.window;
-    if ([window.windowScene isKindOfClass:[UIWindowScene class]]) {
-        return window.windowScene;
-    }
-
-    NSArray *array = [[[UIApplication sharedApplication] connectedScenes] allObjects];
-    UIWindowScene *fallbackScene = nil;
-    for (id connectedScene in array) {
-        if ([connectedScene isKindOfClass:[UIWindowScene class]]) {
-            UIWindowScene *scene = (UIWindowScene *)connectedScene;
-            if (scene.activationState == UISceneActivationStateForegroundActive) {
-                return scene;
-            }
-            if (scene.activationState == UISceneActivationStateForegroundInactive) {
-                fallbackScene = scene;
-            } else if (!fallbackScene) {
-                fallbackScene = scene;
-            }
-        }
-    }
-    return fallbackScene;
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    [self.lifecycleStateMachine viewDidLayoutSubviews];
 }
 
 - (void)viewDidLoad {
     [super viewDidLoad];
     [self setScreenBackgroundColor];
+    if ([self isNativeManagedLifecycle]) {
+        [self.lifecycleStateMachine markMounted];
+        [self.lifecycleStateMachine markFirstRenderComplete];
+    }
 }
 
 - (void)setScreenBackgroundColor {
@@ -179,7 +171,7 @@
     if (screenColor) {
         self.view.backgroundColor = [HBDUtils colorWithHexString:screenColor];
     } else {
-        self.view.backgroundColor = [GlobalStyle globalStyle].screenBackgroundColor;
+        self.view.backgroundColor = [self hbd_globalStyle].screenBackgroundColor;
     }
 }
 
@@ -200,73 +192,86 @@
 
 - (void)applyTabBarOptions:(NSDictionary *)options {
     NSDictionary *tabItem = options[@"tabItem"];
-    if (tabItem) {
-		UITabBarItem *tabBarItem = self.tabBarItem;
-		// title
+    if ([tabItem isKindOfClass:[NSDictionary class]]) {
+        UITabBarItem *tabBarItem = self.tabBarItem;
         tabBarItem.title = tabItem[@"title"];
 
-		// badge
-		NSDictionary *badge = tabItem[@"badge"];
-		tabBarItem.badgeValue = [self badgeText:badge];
-		tabBarItem.badgeColor = [UITabBarItem appearance].badgeColor;
+        NSDictionary *badge = tabItem[@"badge"];
+        tabBarItem.badgeValue = [self badgeText:badge];
+        HBDGlobalStyle *style = [self hbd_globalStyle];
+        tabBarItem.badgeColor = style.tabBarBadgeColor;
 
-		NSDictionary *unselectedIcon = tabItem[@"unselectedIcon"];
-		NSDictionary *icon = tabItem[@"icon"];
-		UITabBar *appearance = self.tabBarController.tabBar ?: [UITabBar appearance];
-		BOOL dot = [self showDotBadge:badge];
+        NSDictionary *unselectedIcon = tabItem[@"unselectedIcon"];
+        NSDictionary *icon = tabItem[@"icon"];
+        UITabBar *tabBar = self.tabBarController.tabBar;
+        BOOL dot = [self showDotBadge:badge];
 
-		UITabBarItemAppearance *itemAppearance = appearance.standardAppearance.stackedLayoutAppearance;
-		if (unselectedIcon) {
-            tabBarItem.image = [[HBDUtils UIImage:unselectedIcon] withIconColor:nil badgeColor:dot ? tabBarItem.badgeColor : UIColor.clearColor];
-            tabBarItem.selectedImage = [[HBDUtils UIImage:icon] withIconColor:nil badgeColor:dot ? tabBarItem.badgeColor : UIColor.clearColor];
-		} else {
-			tabBarItem.image = [[HBDUtils UIImage:icon] withIconColor:itemAppearance.normal.iconColor badgeColor:dot ? tabBarItem.badgeColor : UIColor.clearColor];
-			tabBarItem.selectedImage = [[HBDUtils UIImage:icon] withIconColor:itemAppearance.selected.iconColor badgeColor:dot ? tabBarItem.badgeColor : UIColor.clearColor];
-		}
-		self.tabBarItem = tabBarItem;
+        UITabBarItemAppearance *itemAppearance = tabBar.standardAppearance.stackedLayoutAppearance;
+        UIColor *normalIconColor = itemAppearance.normal.iconColor ?: style.tabBarItemNormalColor;
+        UIColor *selectedIconColor = itemAppearance.selected.iconColor ?: style.tabBarItemSelectedColor;
+        if (unselectedIcon) {
+            tabBarItem.image = [[HBDUtils UIImage:unselectedIcon] hbd_withIconColor:nil badgeColor:dot ? tabBarItem.badgeColor : UIColor.clearColor];
+            tabBarItem.selectedImage = [[HBDUtils UIImage:icon] hbd_withIconColor:nil badgeColor:dot ? tabBarItem.badgeColor : UIColor.clearColor];
+        } else {
+            tabBarItem.image = [[HBDUtils UIImage:icon] hbd_withIconColor:normalIconColor badgeColor:dot ? tabBarItem.badgeColor : UIColor.clearColor];
+            tabBarItem.selectedImage = [[HBDUtils UIImage:icon] hbd_withIconColor:selectedIconColor badgeColor:dot ? tabBarItem.badgeColor : UIColor.clearColor];
+        }
+        self.tabBarItem = tabBarItem;
     }
 }
 
 - (void)updateTabBarItem:(NSDictionary *)option {
-	// title
-	NSString *title = option[@"title"];
-	if (title != nil) {
-		self.options[@"tabItem"][@"title"] = title;
-	}
+    if (![option isKindOfClass:[NSDictionary class]]) {
+        return;
+    }
+    NSMutableDictionary *mutableOptions = self.options ? [self.options mutableCopy] : [NSMutableDictionary dictionary];
+    NSDictionary *existingTabItem = [mutableOptions[@"tabItem"] isKindOfClass:[NSDictionary class]] ? mutableOptions[@"tabItem"] : @{};
+    NSMutableDictionary *mutableTabItem = [existingTabItem mutableCopy];
 
-	// badge
-	NSDictionary *badge = option[@"badge"];
-	if (badge != nil) {
-		self.options[@"tabItem"][@"badge"] = badge;
-	}
+    NSString *title = option[@"title"];
+    if (title != nil) {
+        mutableTabItem[@"title"] = title;
+    }
 
-	// icon
-	NSDictionary *icon = option[@"icon"];
-	if (icon != nil) {
-		self.options[@"tabItem"][@"icon"] = icon[@"selected"];
-		self.options[@"tabItem"][@"unselectedIcon"] = icon[@"unselected"];
-	}
+    NSDictionary *badge = option[@"badge"];
+    if (badge != nil) {
+        mutableTabItem[@"badge"] = badge;
+    }
 
-	[self applyTabBarOptions:self.options];
+    NSDictionary *icon = option[@"icon"];
+    if ([icon isKindOfClass:[NSDictionary class]]) {
+        if (icon[@"selected"] != nil) {
+            mutableTabItem[@"icon"] = icon[@"selected"];
+        }
+        if (icon[@"unselected"] != nil) {
+            mutableTabItem[@"unselectedIcon"] = icon[@"unselected"];
+        } else {
+            [mutableTabItem removeObjectForKey:@"unselectedIcon"];
+        }
+    }
+
+    mutableOptions[@"tabItem"] = [mutableTabItem copy];
+    self.options = [mutableOptions copy];
+    [self applyTabBarOptions:self.options];
 }
 
 - (BOOL)showDotBadge:(NSDictionary *)badge {
-	if (badge) {
-		BOOL hidden = badge[@"hidden"] ? [badge[@"hidden"] boolValue] : YES;
-		return hidden ? NO : (badge[@"dot"] ? [badge[@"dot"] boolValue] : NO);
-	}
-	return NO;
+    if (badge) {
+        BOOL hidden = badge[@"hidden"] ? [badge[@"hidden"] boolValue] : YES;
+        return hidden ? NO : (badge[@"dot"] ? [badge[@"dot"] boolValue] : NO);
+    }
+    return NO;
 }
 
 - (NSString *)badgeText:(NSDictionary *)badge {
-	if (badge) {
-		BOOL hidden = badge[@"hidden"] ? [badge[@"hidden"] boolValue] : YES;
-		return hidden ? nil : (badge[@"text"] ? badge[@"text"] : nil);
-	}
-	return nil;
+    if (badge) {
+        BOOL hidden = badge[@"hidden"] ? [badge[@"hidden"] boolValue] : YES;
+        return hidden ? nil : (badge[@"text"] ? badge[@"text"] : nil);
+    }
+    return nil;
 }
 
-- (void)applyNavigationBarOptions:(NSDictionary *)options {
+- (void)applyOptions:(NSDictionary *)options {
     NSString *statusBarStyle = options[@"statusBarStyle"];
     if (statusBarStyle) {
         if ([statusBarStyle isEqualToString:@"dark-content"]) {
@@ -279,11 +284,6 @@
     // Native TopBar has been removed and UINavigationBar stays hidden.
     self.extendedLayoutIncludesOpaqueBars = YES;
 
-    NSNumber *swipeBackEnabled = options[@"swipeBackEnabled"];
-    if (swipeBackEnabled) {
-        self.hbd_swipeBackEnabled = [swipeBackEnabled boolValue];
-    }
-
     NSNumber *statusBarHidden = options[@"statusBarHidden"];
     if (statusBarHidden) {
         self.hbd_statusBarHidden = [statusBarHidden boolValue];
@@ -295,12 +295,11 @@
     }
 }
 
-- (void)updateNavigationBarOptions:(NSDictionary *)options {
-    self.options = [HBDUtils mergeItem:options withTarget:self.options];
+- (void)updateOptions:(NSDictionary *)options {
+    self.options = [HBDUtils mergeItem:options withTarget:self.options ?: @{}];
 
     NSMutableDictionary *target = [options mutableCopy];
-
-    [self applyNavigationBarOptions:target];
+    [self applyOptions:target];
 
     NSString *screenColor = options[@"screenBackgroundColor"];
     if (screenColor && [self isViewLoaded]) {
@@ -315,6 +314,9 @@
         [self setNeedsUpdateOfHomeIndicatorAutoHidden];
     }
 
+    if (options[@"orientation"]) {
+        [[HBDOrientationCoordinator shared] sceneOptionsDidUpdate:self];
+    }
 }
 
 @end

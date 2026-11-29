@@ -1,5 +1,7 @@
 package com.navigation.androidx;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.drawable.ColorDrawable;
@@ -49,11 +51,18 @@ public class StackDelegate {
             return false;
         }
         AwesomeFragment root = stackFragment.getRootFragment();
-        if (mFragment == root) {
-            return true;
+        if (root == null) {
+            return false;
         }
-        if (root != null && !root.isLeafAwesomeFragment()) {
-            return FragmentHelper.getBackStackEntryCount(stackFragment) == 1;
+        AwesomeFragment current = mFragment;
+        while (current != null) {
+            if (current == root) {
+                return true;
+            }
+            if (current == stackFragment) {
+                break;
+            }
+            current = current.getParentAwesomeFragment();
         }
         return false;
     }
@@ -100,12 +109,23 @@ public class StackDelegate {
             int value = (Integer) animation.getAnimatedValue();
             colorDrawable.setColor(value << 24);
         });
-        valueAnimator.start();
-
-        root.postDelayed(() -> {
-            if (mFragment.isAdded()) {
-                root.setForeground(null);
+        valueAnimator.addListener(new AnimatorListenerAdapter() {
+            private void clearScrim() {
+                if (root.getForeground() == colorDrawable) {
+                    root.setForeground(null);
+                }
             }
-        }, duration);
+
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                clearScrim();
+            }
+
+            @Override
+            public void onAnimationCancel(Animator animation) {
+                clearScrim();
+            }
+        });
+        valueAnimator.start();
     }
 }

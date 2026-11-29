@@ -10,13 +10,11 @@ import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
 
 import com.facebook.common.logging.FLog;
-import com.facebook.react.bridge.Callback;
 import com.facebook.react.bridge.ReactContext;
 import com.facebook.react.bridge.ReadableMap;
 import com.facebook.react.modules.core.DefaultHardwareBackBtnHandler;
 import com.facebook.react.modules.core.PermissionAwareActivity;
 import com.facebook.react.modules.core.PermissionListener;
-import com.facebook.react.util.AndroidVersion;
 import com.navigation.androidx.AwesomeActivity;
 import com.navigation.androidx.AwesomeFragment;
 import com.navigation.androidx.Style;
@@ -26,56 +24,66 @@ public class ReactAppCompatActivity extends AwesomeActivity implements DefaultHa
 	protected static final String TAG = "Navigation";
 
 	private final ReactAppCompatActivityDelegate mDelegate;
+	private final OrientationCoordinator mOrientationCoordinator;
+	private boolean mResumed = false;
 
 	private final OnBackPressedCallback mBackPressedCallback =
 		new OnBackPressedCallback(true) {
 			@Override
 			public void handleOnBackPressed() {
-				setEnabled(false);
-				onBackPressed();
-				setEnabled(true);
+				if (!mDelegate.onBackPressed()) {
+					performNavigationBackPressed();
+				}
+				updateBackPressedCallbackState();
 			}
 		};
 
 	protected ReactAppCompatActivity() {
 		mDelegate = createReactActivityDelegate();
+		mOrientationCoordinator = new OrientationCoordinator(this, ReactManager.get());
+	}
+
+	@NonNull
+	public OrientationCoordinator getOrientationCoordinator() {
+		return mOrientationCoordinator;
 	}
 
 	protected ReactAppCompatActivityDelegate createReactActivityDelegate() {
 		return new ReactAppCompatActivityDelegate(this, ReactManager.get());
 	}
 
+	public boolean isFinishingOrDestroyed() {
+		return isFinishing() || isDestroyed();
+	}
+
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
 		super.onCreate(savedInstanceState);
-		if (savedInstanceState != null) {
-			FLog.i(TAG, "ReactAppCompatActivity#re-create");
-		}
-
 		mDelegate.onCreate(savedInstanceState);
-		if (AndroidVersion.isAtLeastTargetSdk36(this)) {
-			getOnBackPressedDispatcher().addCallback(this, mBackPressedCallback);
-		}
+		getOnBackPressedDispatcher().addCallback(this, mBackPressedCallback);
+		updateBackPressedCallbackState();
 
 		ReactManager reactManager = getReactManager();
+		reactManager.attachActivity(this);
 		reactManager.addReactModuleRegisterListener(this);
-		if (isReactModuleRegisterCompleted()) {
+		if (reactManager.isReactModuleRegisterCompleted()) {
 			onReactModuleRegisterCompleted();
 		}
 	}
 
 	public void inflateStyle() {
 		Style style = getStyle();
-		GlobalStyle globalStyle = Garden.getGlobalStyle();
-		if (style != null && !isFinishing()) {
+		if (style != null && !isFinishingOrDestroyed()) {
 			FLog.i(TAG, "ReactAppCompatActivity#inflateStyle");
-			globalStyle.inflateStyle(this, style);
+			getReactManager().getGlobalStyle().inflateStyle(this, style);
 		}
 	}
 
 	@Override
 	protected void onDestroy() {
-		getReactManager().removeReactModuleRegisterListener(this);
+		ReactManager reactManager = getReactManager();
+		reactManager.removeReactModuleRegisterListener(this);
+		reactManager.detachActivity(this);
 		super.onDestroy();
 		mDelegate.onDestroy();
 	}
@@ -83,20 +91,30 @@ public class ReactAppCompatActivity extends AwesomeActivity implements DefaultHa
 	@Override
 	public void onReactModuleRegisterCompleted() {
 		FLog.i(TAG, "ReactAppCompatActivity#onReactModuleRegisterCompleted");
-		ReactManager reactManager = getReactManager();
-		ReactContext reactContext = reactManager.getCurrentReactContext();
-		if (isResumed && reactContext != null && reactContext.getCurrentActivity() == null) {
-			mDelegate.onResume();
-		}
 		inflateStyle();
+
+		ReactManager reactManager = getReactManager();
+		if (reactManager.hasQueuedSetRoot()) {
+			reactManager.drainCommandQueue();
+			return;
+		}
+
 		Fragment fragment = getSupportFragmentManager().findFragmentById(android.R.id.content);
 		if (fragment == null) {
-			createMainComponent();
+			onCreateMainComponent();
+			return;
 		}
-	}
 
-	private void createMainComponent() {
-		onCreateMainComponent();
+		scheduleTaskAtStarted(() -> {
+			if (isFinishingOrDestroyed() || reactManager.hasQueuedSetRoot()) {
+				return;
+			}
+			Fragment restored = getSupportFragmentManager().findFragmentById(android.R.id.content);
+			if (restored != null) {
+				updateBackPressedCallbackState();
+				reactManager.setViewHierarchyReady(true);
+			}
+		});
 	}
 
 	protected void setNeedsSystemBarsAppearanceUpdate() {
@@ -110,33 +128,40 @@ public class ReactAppCompatActivity extends AwesomeActivity implements DefaultHa
 
 	protected void onCreateMainComponent() {
 		ReactManager reactManager = getReactManager();
-		if (getMainComponentName() != null) {
-			AwesomeFragment fragment = reactManager.createFragment(getMainComponentName());
+		ReactContext reactContext = reactManager.getCurrentReactContext();
+		if (mResumed && reactContext != null && reactContext.getCurrentActivity() == null) {
+			mDelegate.onResume();
+		}
+
+		String mainComponentName = getMainComponentName();
+		if (mainComponentName != null) {
+			AwesomeFragment fragment = reactManager.createFragment(mainComponentName);
 			ReactStackFragment stackFragment = new ReactStackFragment();
 			stackFragment.setRootFragment(fragment);
 			setActivityRootFragment(stackFragment);
 			return;
 		}
 
-		if (reactManager.hasPendingLayout()) {
-			FLog.i(TAG, "Set root Fragment from pending layout when create main component");
-			setActivityRootFragment(reactManager.getPendingLayout());
+		if (reactManager.hasQueuedSetRoot()) {
+			reactManager.drainCommandQueue();
 			return;
 		}
 
-		if (reactManager.hasStickyLayout()) {
-			FLog.i(TAG, "Set root Fragment from sticky layout when create main component");
-			setActivityRootFragment(reactManager.getStickyLayout());
+		ReadableMap stickyLayout = reactManager.getStickyLayout();
+		if (stickyLayout != null) {
+			FLog.i(TAG, "Set root Fragment from sticky layout when create main component.");
+			setActivityRootFragment(stickyLayout);
 			return;
 		}
 
-		if (reactManager.hasRootLayout()) {
-			FLog.i(TAG, "Set root Fragment from last root layout when create main component");
-			setActivityRootFragment(reactManager.getRootLayout());
+		ReadableMap rootLayout = reactManager.getRootLayout();
+		if (rootLayout != null) {
+			FLog.i(TAG, "Set root Fragment from last root layout when create main component.");
+			setActivityRootFragment(rootLayout);
 			return;
 		}
 
-		FLog.w(TAG, "No layout to set when create main component");
+		FLog.w(TAG, "No layout to set when create main component.");
 	}
 
 	protected String getMainComponentName() {
@@ -145,45 +170,40 @@ public class ReactAppCompatActivity extends AwesomeActivity implements DefaultHa
 
 	protected void setActivityRootFragment(ReadableMap layout) {
 		ReactManager reactManager = getReactManager();
-		AwesomeFragment fragment = reactManager.createFragment(layout);
-		if (fragment == null) {
-			throw new IllegalArgumentException("无法创建 Fragment. " + layout);
+		ReactContext reactContext = reactManager.getCurrentReactContext();
+		if (reactContext == null || !reactContext.hasActiveReactInstance()) {
+			FLog.w(TAG, "ReactContext hasn't active ReactInstance, skip action `setActivityRootFragment`.");
+			return;
 		}
-		setActivityRootFragment(fragment);
+
+		AwesomeFragment fragment;
+		try {
+			fragment = reactManager.createFragment(layout);
+		} catch (RuntimeException e) {
+			FLog.e(TAG, "Failed to create root fragment", e);
+			return;
+		}
+		if (fragment != null) {
+			setActivityRootFragment(fragment);
+		}
 	}
 
 	@Override
-	protected void setActivityRootFragmentSync(AwesomeFragment fragment) {
-		ReactManager reactManager = getReactManager();
-		NativeEvent.getInstance().emitWillSetRoot();
-		super.setActivityRootFragmentSync(fragment);
-		reactManager.setViewHierarchyReady(true);
-		Callback callback = reactManager.getPendingCallback();
-		if (callback != null) {
-			callback.invoke(null, true);
-			reactManager.setPendingLayout(null, null);
-		}
-		NativeEvent.getInstance().emitDidSetRoot();
+	public void setActivityRootFragment(@NonNull AwesomeFragment fragment) {
+		getReactManager().installRootFragment(this, () -> ReactAppCompatActivity.super.setActivityRootFragment(fragment));
 	}
-
-	boolean isResumed = false;
 
 	@Override
 	protected void onResume() {
 		super.onResume();
-		isResumed = true;
+		mResumed = true;
 		mDelegate.onResume();
-
-		ReactManager reactManager = getReactManager();
-		if (reactManager.hasPendingLayout()) {
-			FLog.i(TAG, "Set root Fragment from pending layout when resume.");
-			setActivityRootFragment(reactManager.getPendingLayout());
-		}
+		getReactManager().onActivityResumed(this);
 	}
 
 	@Override
 	protected void onPause() {
-		isResumed = false;
+		mResumed = false;
 		mDelegate.onPause();
 		super.onPause();
 	}
@@ -210,15 +230,32 @@ public class ReactAppCompatActivity extends AwesomeActivity implements DefaultHa
 	}
 
 	@Override
-	public void onBackPressed() {
-		if (!mDelegate.onBackPressed()) {
-			super.onBackPressed();
+	public void updateBackPressedCallbackState() {
+		boolean shouldIntercept = hasNavigationBackTarget() || !isPredictiveBackToHomeEnabled();
+		setNavigationBackCallbackEnabled(false);
+		mBackPressedCallback.setEnabled(shouldIntercept);
+	}
+
+	@Override
+	protected void finishWithoutBackIntercept() {
+		boolean wasEnabled = mBackPressedCallback.isEnabled();
+		mBackPressedCallback.setEnabled(false);
+		try {
+			super.finishWithoutBackIntercept();
+		} finally {
+			mBackPressedCallback.setEnabled(wasEnabled);
 		}
 	}
 
 	@Override
 	public void invokeDefaultOnBackPressed() {
-		scheduleTaskAtStarted(ReactAppCompatActivity.super::onBackPressed);
+		scheduleTaskAtStarted(() -> {
+			try {
+				performNavigationBackPressed();
+			} finally {
+				updateBackPressedCallbackState();
+			}
+		});
 	}
 
 	@Override

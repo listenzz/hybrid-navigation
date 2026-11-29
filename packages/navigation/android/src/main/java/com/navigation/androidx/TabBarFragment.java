@@ -55,14 +55,20 @@ public class TabBarFragment extends AwesomeFragment {
         ensureTabBarProvider(savedInstanceState);
 
         mTabBar = createTabBar(root, savedInstanceState);
+        setNeedsBackPressedCallbackUpdate();
     }
 
     private void ensureChildFragments(@Nullable Bundle savedInstanceState) {
         if (savedInstanceState != null) {
             mFragmentTags = savedInstanceState.getStringArrayList(SAVED_FRAGMENT_TAGS);
-            FragmentManager fragmentManager = getChildFragmentManager();
-            for (int i = 0, size = mFragmentTags.size(); i < size; i++) {
-                mFragments.add((AwesomeFragment) fragmentManager.findFragmentByTag(mFragmentTags.get(i)));
+            if (mFragmentTags != null) {
+                FragmentManager fragmentManager = getChildFragmentManager();
+                for (int i = 0, size = mFragmentTags.size(); i < size; i++) {
+                    AwesomeFragment fragment = (AwesomeFragment) fragmentManager.findFragmentByTag(mFragmentTags.get(i));
+                    if (fragment != null) {
+                        mFragments.add(fragment);
+                    }
+                }
             }
             return;
         }
@@ -79,7 +85,7 @@ public class TabBarFragment extends AwesomeFragment {
             String providerClassName = savedInstanceState.getString(SAVED_TAB_BAR_PROVIDER_CLASS_NAME);
             try {
                 Class<?> clazz = Class.forName(providerClassName);
-                mTabBarProvider = (TabBarProvider) clazz.newInstance();
+                mTabBarProvider = (TabBarProvider) clazz.getDeclaredConstructor().newInstance();
             } catch (Exception e) {
                 e.printStackTrace();
             }
@@ -203,12 +209,13 @@ public class TabBarFragment extends AwesomeFragment {
 
     @Nullable
     public AwesomeFragment getSelectedFragment() {
-        if (mFragments == null) {
+        int selectedIndex = getSelectedIndex();
+        if (mFragments == null || selectedIndex < 0 || selectedIndex >= mFragments.size()) {
             return null;
         }
 
-        AwesomeFragment fragment = mFragments.get(getSelectedIndex());
-        if (fragment.isAdded()) {
+        AwesomeFragment fragment = mFragments.get(selectedIndex);
+        if (fragment != null && fragment.isAdded()) {
             return fragment;
         }
 
@@ -288,7 +295,17 @@ public class TabBarFragment extends AwesomeFragment {
         if (drawerFragment != null) {
             drawerFragment.updateMenuGestureState();
         }
+        setNeedsBackPressedCallbackUpdate();
         return current;
+    }
+
+    @Override
+    public boolean canConsumeBackPressed() {
+        if (!isAdded()) {
+            return false;
+        }
+        AwesomeFragment selected = getSelectedFragment();
+        return selected != null && selected.canConsumeBackPressed();
     }
 
     protected void setPresentAnimation(AwesomeFragment current, AwesomeFragment previous) {

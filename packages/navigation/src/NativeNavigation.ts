@@ -1,12 +1,13 @@
 import { TurboModuleRegistry } from 'react-native';
 import type { CodegenTypes, TurboModule } from 'react-native';
 
-type Error = {
-	code: string;
-	message: string;
-};
-
 export type LayoutMode = 'modal' | 'present' | 'normal';
+
+export interface DispatchResultWire {
+	ok: boolean;
+	code: string;
+	message?: string;
+}
 
 export interface Route {
 	sceneId: string;
@@ -23,16 +24,6 @@ export interface RouteGraph {
 	children?: RouteGraph[];
 }
 
-export type RouteMode = 'modal' | 'present' | 'push';
-
-export interface RouteConfig {
-	path?: string;
-	dependency?: string;
-	mode?: RouteMode;
-}
-
-export type ResultType = {} | null;
-
 export interface Spec extends TurboModule {
 	getConstants: () => {
 		RESULT_OK: number;
@@ -44,29 +35,27 @@ export interface Spec extends TurboModule {
 	endRegisterReactComponent: () => void;
 	registerReactComponent: (appKey: string, options: CodegenTypes.UnsafeObject) => void;
 	signalFirstRenderComplete: (sceneId: string) => void;
-	setRoot: (
-		layout: CodegenTypes.UnsafeObject,
-		sticky: boolean,
-		callback: (error: Error | null, result: boolean) => void,
+	setRoot: (layout: CodegenTypes.UnsafeObject, sticky: boolean) => Promise<DispatchResultWire>;
+	setResult: (
+		sceneId: string,
+		resultCode: number,
+		data?: CodegenTypes.UnsafeObject | null,
 	) => void;
-	setResult: (sceneId: string, resultCode: number, data: CodegenTypes.UnsafeObject) => void;
 	dispatch: (
 		sceneId: string,
 		action: string,
 		params: CodegenTypes.UnsafeObject,
-		callback: (error: Error | null, result: boolean) => void,
-	) => void;
-	currentTab: (sceneId: string, callback: (error: Error | null, index: number) => void) => void;
-	isStackRoot: (
-		sceneId: string,
-		callback: (error: Error | null, result: boolean) => void,
-	) => void;
-	findSceneIdByModuleName: (
-		moduleName: string,
-		callback: (error: Error | null, sceneId: string | null) => void,
-	) => void;
-	currentRoute: (callback: (error: Error | null, route: Route) => void) => void;
-	routeGraph: (callback: (error: Error | null, graph: RouteGraph[]) => void) => void;
+	) => Promise<DispatchResultWire>;
+	currentTab: (sceneId: string) => Promise<number>;
+	isStackRoot: (sceneId: string) => Promise<boolean>;
+	findSceneIdByModuleName: (moduleName: string) => Promise<string | null>;
+	currentRoute: () => Promise<Route | null>;
+	routeGraph: () => Promise<RouteGraph[]>;
+
+	setDefaultOptions: (options: CodegenTypes.UnsafeObject) => void;
+	updateOptions: (sceneId: string, options: CodegenTypes.UnsafeObject) => void;
+	updateTabBar: (sceneId: string, item: CodegenTypes.UnsafeObject) => void;
+	setTabItem: (sceneId: string, items: Array<CodegenTypes.UnsafeObject>) => void;
 }
 
 export default TurboModuleRegistry.getEnforcing<Spec>('HBDNativeNavigation');

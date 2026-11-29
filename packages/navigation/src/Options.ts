@@ -10,6 +10,7 @@ export type BarStyleLightContent = typeof BarStyleLightContent;
 export const BarStyleDarkContent = 'dark-content';
 export type BarStyleDarkContent = typeof BarStyleDarkContent;
 export type BarStyle = BarStyleLightContent | BarStyleDarkContent;
+export type ScreenOrientation = 'portrait' | 'landscape' | 'auto';
 
 export interface NavigationOption {
 	screenBackgroundColor?: Color; // 页面背景，默认是白色
@@ -21,11 +22,11 @@ export interface NavigationOption {
 	homeIndicatorAutoHiddenIOS?: boolean; // 是否隐藏 Home 指示器，默认 false
 
 	backInteractive?: boolean; // 是否允许侧滑返回或通过返回键返回
+	orientation?: ScreenOrientation; // 页面方向策略：portrait | landscape | auto
 }
 
 export interface NavigationItem extends NavigationOption {
 	animatedTransition?: boolean;
-	forceScreenLandscape?: boolean; // 是否强制横屏
 	tabItem?: TabItem;
 }
 
@@ -45,6 +46,7 @@ export interface DefaultOptions {
 	statusBarStyle?: BarStyle; // 状态栏样式，可选项有 `BarStyleLightContent` 和 `BarStyleDarkContent`
 	navigationBarColorAndroid?: Color; // 底部虚拟键背景颜色，仅对 Android 8.0 以上版本生效
 	displayCutoutWhenLandscapeAndroid?: boolean; // 横屏时，是否将界面延伸至刘海区域，默认 true
+	orientation?: ScreenOrientation; // 默认全局方向策略，默认为 portrait
 
 	tabBarBackgroundColor?: Color; // 底部 TabBar 背景颜色，请勿使用带透明度的颜色。
 	tabBarShadowImage?: ShadowImage; // 底部 TabBar 阴影图片。对于 iOS, 只有同时设置了 tabBarBackgroundColor 才会生效

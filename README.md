@@ -17,8 +17,10 @@ React Native Navigation that supports seamless navigation between Native and Rea
 | ---- | ------- | ------- |
 | 2.x  | < 0.82  | 旧架构  |
 | 3.x  | >= 0.83 | 新架构  |
+| 4.x  | >= 0.83 | 新架构  |
+| 5.x  | >= 0.83 | 新架构  |
 
-> 当前仓库 example 使用 React Native 0.84.0，Node.js 版本需 >= 20。
+> 当前仓库 example 使用 React Native 0.85.2，Node.js 版本需 >= 20。
 
 ## 运行 example 项目
 

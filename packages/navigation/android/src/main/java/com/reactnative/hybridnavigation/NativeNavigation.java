@@ -1,30 +1,39 @@
 package com.reactnative.hybridnavigation;
 
+import static com.reactnative.hybridnavigation.Constants.ACTION_SET_TAB_ITEM;
+import static com.reactnative.hybridnavigation.Constants.ACTION_UPDATE_TAB_BAR;
+import static com.reactnative.hybridnavigation.Constants.ARG_ACTION;
+import static com.reactnative.hybridnavigation.Constants.ARG_OPTIONS;
+import static com.reactnative.hybridnavigation.Parameters.toBundle;
+import static com.reactnative.hybridnavigation.Parameters.toList;
+
 import android.app.Activity;
 import android.os.Bundle;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 
 import com.facebook.common.logging.FLog;
 import com.facebook.react.bridge.Arguments;
-import com.facebook.react.bridge.Callback;
+import com.facebook.react.bridge.Promise;
 import com.facebook.react.bridge.ReactApplicationContext;
 import com.facebook.react.bridge.ReactContext;
+import com.facebook.react.bridge.ReadableArray;
 import com.facebook.react.bridge.ReadableMap;
 import com.facebook.react.bridge.UiThreadUtil;
 import com.facebook.react.module.annotations.ReactModule;
-import com.navigation.androidx.AwesomeActivity;
 import com.navigation.androidx.AwesomeFragment;
 import com.navigation.androidx.FragmentHelper;
+import com.navigation.androidx.PresentableActivity;
 import com.navigation.androidx.TabBarFragment;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 @ReactModule(name = NativeNavigation.NAME)
 public class NativeNavigation extends NativeNavigationSpec {
@@ -48,8 +57,11 @@ public class NativeNavigation extends NativeNavigationSpec {
 	public void invalidate() {
 		FLog.i(TAG, "NavigationModule#invalidate");
 		UiThreadUtil.runOnUiThread(() -> {
+			ReactAppCompatActivity activity = reactManager.getActiveActivity();
 			reactManager.invalidate();
-			clearFragments();
+			if (activity != null && !activity.isFinishingOrDestroyed()) {
+				activity.clearFragments();
+			}
 		});
 	}
 
@@ -80,13 +92,13 @@ public class NativeNavigation extends NativeNavigationSpec {
 	@Override
 	public void signalFirstRenderComplete(String sceneId) {
 		UiThreadUtil.runOnUiThread(() -> {
-			AwesomeActivity activity = getActiveActivity();
+			ReactAppCompatActivity activity = reactManager.getActiveActivity();
 			if (activity == null) {
 				return;
 			}
 
 			activity.scheduleTaskAtStarted(() -> {
-				AwesomeFragment fragment = findFragmentBySceneId(sceneId);
+				AwesomeFragment fragment = FragmentHelper.findAwesomeFragment(activity.getSupportFragmentManager(), sceneId);
 				if (fragment instanceof ReactFragment reactFragment) {
 					reactFragment.signalFirstRenderComplete();
 				}
@@ -95,32 +107,18 @@ public class NativeNavigation extends NativeNavigationSpec {
 	}
 
 	@Override
-	public void setRoot(ReadableMap layout, boolean sticky, Callback callback) {
+	public void setRoot(ReadableMap layout, boolean sticky, Promise promise) {
 		FLog.i(TAG, "NavigationModule#setRoot isOnUiThread: " + UiThreadUtil.isOnUiThread());
+		Navigator.Callback callback = onceCallback(promise);
 		UiThreadUtil.runOnUiThread(() -> {
 			ReactContext reactContext = getReactApplicationContext();
 			if (!reactContext.hasActiveReactInstance()) {
 				FLog.w(TAG, "ReactContext hasn't active CatalystInstance, skip action `setRoot`");
+				callback.invoke(DispatchResult.fail(DispatchResult.CODE_NOT_READY, "ReactContext has no active ReactInstance."));
 				return;
 			}
 
-			if (reactManager.getPendingCallback() != null) {
-				reactManager.getPendingCallback().invoke(null, false);
-			}
-
-			reactManager.setViewHierarchyReady(false);
-			reactManager.setRootLayout(layout, sticky);
-			reactManager.setPendingLayout(layout, callback);
-
-			if (!reactManager.isReactModuleRegisterCompleted()) {
-				return;
-			}
-
-			ReactAppCompatActivity activity = getActiveActivity();
-			if (activity != null && !activity.getSupportFragmentManager().isStateSaved()) {
-				FLog.i(TAG, "Have active Activity and React module was registered, set root Fragment immediately.");
-				activity.setActivityRootFragment(layout);
-			}
+			reactManager.enqueueSetRoot(layout, sticky, callback);
 		});
 	}
 
@@ -135,235 +133,239 @@ public class NativeNavigation extends NativeNavigationSpec {
 	}
 
 	@Override
-	public void dispatch(String sceneId, String action, ReadableMap params, Callback callback) {
+	public void dispatch(String sceneId, String action, ReadableMap params, Promise promise) {
 		FLog.i(TAG, "NavigationModule#dispatch isOnUiThread: " + UiThreadUtil.isOnUiThread());
 		FLog.i(TAG, "NavigationModule#dispatch thread name: " + Thread.currentThread().getName());
-		UiThreadUtil.runOnUiThread(() -> {
-			AwesomeActivity activity = getActiveActivity();
-			if (activity == null) {
-				callback.invoke(null, false);
-				return;
-			}
-
-			activity.scheduleTaskAtStarted(() -> {
-				AwesomeFragment target = findFragmentBySceneId(sceneId);
-				if (target == null) {
-					callback.invoke(null, false);
-					FLog.w(TAG, "Can't find target scene for action:" + action + ", maybe the scene is gone.\nparams: " + params);
-					return;
-				}
-
-				if (!target.isAdded() || FragmentHelper.isRemoving(target)) {
-					callback.invoke(null, false);
-					return;
-				}
-
-				reactManager.handleNavigation(target, action, params, callback);
-			});
-		});
+		Navigator.Callback callback = onceCallback(promise);
+		UiThreadUtil.runOnUiThread(() -> reactManager.enqueueNavigation(sceneId, action, params, callback));
 	}
 
 	@Override
-	public void currentTab(String sceneId, Callback callback) {
-		UiThreadUtil.runOnUiThread(() -> {
-			AwesomeActivity activity = getActiveActivity();
-			if (activity == null) {
-				callback.invoke(null, -1);
-				return;
-			}
-
-			activity.scheduleTaskAtStarted(() -> {
-				AwesomeFragment fragment = findFragmentBySceneId(sceneId);
-				if (fragment == null) {
-					callback.invoke(null, -1);
-					return;
-				}
-
+	public void currentTab(String sceneId, Promise promise) {
+		resolveAtStarted(promise, () -> -1, activity -> {
+			AwesomeFragment fragment = findFragmentBySceneId(sceneId);
+			if (fragment != null) {
 				TabBarFragment tabs = fragment.getTabBarFragment();
-				if (tabs == null) {
-					callback.invoke(null, -1);
-					return;
+				if (tabs != null) {
+					return tabs.getSelectedIndex();
 				}
-
-				callback.invoke(null, tabs.getSelectedIndex());
-			});
+			}
+			return -1;
 		});
 	}
 
 	@Override
-	public void isStackRoot(String sceneId, Callback callback) {
+	public void isStackRoot(String sceneId, Promise promise) {
+		resolveAtStarted(promise, () -> false, activity -> {
+			AwesomeFragment fragment = findFragmentBySceneId(sceneId);
+			return fragment != null && fragment.isStackRoot();
+		});
+	}
+
+	@Override
+	public void findSceneIdByModuleName(String moduleName, Promise promise) {
+		resolveWhenReady(promise, () -> null, activity -> {
+			String sceneId = reactManager.findSceneIdByModuleName(activity.getSupportFragmentManager(), moduleName);
+			FLog.i(TAG, "The sceneId found by " + moduleName + " : " + sceneId);
+			return sceneId;
+		});
+	}
+
+	@Override
+	public void currentRoute(Promise promise) {
+		resolveWhenReady(promise, () -> null, activity -> {
+			FragmentManager fragmentManager = activity.getSupportFragmentManager();
+			HybridFragment current = reactManager.primaryFragment(fragmentManager);
+			if (current == null) {
+				FLog.w(TAG, "Can't find primary fragment for currentRoute.");
+				return null;
+			}
+
+			Bundle bundle = new Bundle();
+			bundle.putString("moduleName", current.getModuleName());
+			bundle.putString("sceneId", current.getSceneId());
+			bundle.putString("mode", Navigator.Util.getMode(current));
+			bundle.putString("presentingId", resolvePresentingSceneId(current));
+			bundle.putInt("requestCode", resolveRequestCode(current));
+			return Arguments.fromBundle(bundle);
+		});
+	}
+
+	@Override
+	public void routeGraph(Promise promise) {
+		resolveWhenReady(promise, Arguments::createArray, activity -> {
+			ArrayList<Bundle> graph = reactManager.buildRouteGraph(activity.getSupportFragmentManager());
+			return Arguments.fromList(graph);
+		});
+	}
+
+	@Override
+	public void setDefaultOptions(ReadableMap options) {
 		UiThreadUtil.runOnUiThread(() -> {
-			AwesomeActivity activity = getActiveActivity();
-			if (activity == null) {
-				callback.invoke(null, -1);
+			FLog.i(TAG, "NavigationModule#setDefaultOptions");
+			Garden.createGlobalStyle(toBundle(options));
+		});
+	}
+
+	@Override
+	public void updateOptions(String sceneId, ReadableMap options) {
+		FLog.i(TAG, "update options:" + options);
+		UiThreadUtil.runOnUiThread(() -> {
+			HybridFragment fragment = findHybridFragmentBySceneId(sceneId);
+			if (fragment != null) {
+				fragment.getGarden().updateOptions(options);
+			}
+		});
+	}
+
+	@Override
+	public void updateTabBar(String sceneId, ReadableMap item) {
+		FLog.i(TAG, "updateTabBar:" + item);
+		UiThreadUtil.runOnUiThread(() -> {
+			TabBarFragment tabBarFragment = getTabBarFragment(sceneId);
+			if (tabBarFragment == null) {
 				return;
 			}
 
-			activity.scheduleTaskAtStarted(() -> {
-				AwesomeFragment fragment = findFragmentBySceneId(sceneId);
-				if (fragment == null) {
-					callback.invoke(null, false);
-					return;
-				}
-				callback.invoke(null, fragment.isStackRoot());
-			});
+			Bundle bundle = new Bundle();
+			bundle.putString(ARG_ACTION, ACTION_UPDATE_TAB_BAR);
+			bundle.putBundle(ARG_OPTIONS, toBundle(item));
+			tabBarFragment.updateTabBar(bundle);
 		});
 	}
 
 	@Override
-	public void findSceneIdByModuleName(String moduleName, Callback callback) {
-		final Runnable task = new Runnable() {
-			@Override
-			public void run() {
-				AwesomeActivity activity = getActiveActivity();
-				if (activity == null || !reactManager.isViewHierarchyReady()) {
-					UiThreadUtil.runOnUiThread(this, 16);
-					return;
-				}
-
-				activity.scheduleTaskAtStarted(() -> {
-					FragmentManager fragmentManager = activity.getSupportFragmentManager();
-					Fragment fragment = fragmentManager.findFragmentById(android.R.id.content);
-					if (!(fragment instanceof AwesomeFragment)) {
-						callback.invoke(null, null);
-						return;
-					}
-
-					String sceneId = findSceneIdByModuleName(moduleName, (AwesomeFragment) fragment);
-					FLog.i(TAG, "The sceneId found by " + moduleName + " : " + sceneId);
-					callback.invoke(null, sceneId);
-				});
+	public void setTabItem(String sceneId, ReadableArray items) {
+		FLog.i(TAG, "setTabItem:" + items);
+		UiThreadUtil.runOnUiThread(() -> {
+			TabBarFragment tabBarFragment = getTabBarFragment(sceneId);
+			if (tabBarFragment == null) {
+				return;
 			}
-		};
 
-		UiThreadUtil.runOnUiThread(task);
+			Bundle bundle = new Bundle();
+			bundle.putString(ARG_ACTION, ACTION_SET_TAB_ITEM);
+			bundle.putParcelableArrayList(ARG_OPTIONS, toList(items));
+			tabBarFragment.updateTabBar(bundle);
+		});
 	}
 
-	@Override
-	public void currentRoute(Callback callback) {
-		Runnable task = new Runnable() {
-			@Override
-			public void run() {
-				AwesomeActivity activity = getActiveActivity();
-				if (activity == null || !reactManager.isViewHierarchyReady()) {
-					UiThreadUtil.runOnUiThread(this, 16);
-					return;
-				}
-
-				activity.scheduleTaskAtStarted(() -> {
-					FragmentManager fragmentManager = activity.getSupportFragmentManager();
-					HybridFragment current = reactManager.primaryFragment(fragmentManager);
-					if (current == null) {
-						UiThreadUtil.runOnUiThread(this, 16);
-						return;
-					}
-
-					Bundle bundle = new Bundle();
-					bundle.putString("moduleName", current.getModuleName());
-					bundle.putString("sceneId", current.getSceneId());
-					bundle.putString("mode", Navigator.Util.getMode(current));
-					bundle.putString("presentingId", current.getPresentingSceneId());
-					bundle.putInt("requestCode", current.getRequestCode());
-					callback.invoke(null, Arguments.fromBundle(bundle));
-				});
+	private Navigator.Callback onceCallback(@NonNull Promise promise) {
+		AtomicBoolean settled = new AtomicBoolean(false);
+		return result -> {
+			if (settled.compareAndSet(false, true)) {
+				promise.resolve(result.toWritableMap());
 			}
 		};
-
-		UiThreadUtil.runOnUiThread(task);
 	}
 
-	@Override
-	public void routeGraph(Callback callback) {
-		Runnable task = new Runnable() {
-			@Override
-			public void run() {
-				AwesomeActivity activity = getActiveActivity();
-				if (activity == null || !reactManager.isViewHierarchyReady()) {
-					UiThreadUtil.runOnUiThread(this, 16);
-					return;
-				}
-
-				activity.scheduleTaskAtStarted(() -> {
-					FragmentManager fragmentManager = activity.getSupportFragmentManager();
-					ArrayList<Bundle> graph = reactManager.buildRouteGraph(fragmentManager);
-					if (graph.isEmpty()) {
-						UiThreadUtil.runOnUiThread(this, 16);
-						return;
-					}
-
-					callback.invoke(null, Arguments.fromList(graph));
-				});
+	private void resolveAtStarted(
+		@NonNull Promise promise,
+		@NonNull Supplier<Object> fallback,
+		@NonNull Function<ReactAppCompatActivity, Object> query
+	) {
+		AtomicBoolean settled = new AtomicBoolean(false);
+		Runnable settleFallback = () -> {
+			if (settled.compareAndSet(false, true)) {
+				promise.resolve(fallback.get());
 			}
 		};
-
-		UiThreadUtil.runOnUiThread(task);
+		UiThreadUtil.runOnUiThread(() -> {
+			ReactAppCompatActivity activity = reactManager.getActiveActivity();
+			if (activity == null) {
+				settleFallback.run();
+				return;
+			}
+			activity.scheduleTaskAtStarted(() -> {
+				Object value = query.apply(activity);
+				if (settled.compareAndSet(false, true)) {
+					promise.resolve(value);
+				}
+			}, settleFallback);
+		});
 	}
 
-	private void clearFragments() {
-		AwesomeActivity activity = getActiveActivity();
-		if (activity != null) {
-			activity.clearFragments();
-		}
+	private void resolveWhenReady(
+		@NonNull Promise promise,
+		@NonNull Supplier<Object> fallback,
+		@NonNull Function<ReactAppCompatActivity, Object> query
+	) {
+		AtomicBoolean settled = new AtomicBoolean(false);
+		Runnable settleFallback = () -> {
+			if (settled.compareAndSet(false, true)) {
+				promise.resolve(fallback.get());
+			}
+		};
+		UiThreadUtil.runOnUiThread(() -> reactManager.runWhenViewHierarchyReady(new NavigationCommandQueue.ReadyTask() {
+			@Override
+			public void execute(@NonNull ReactAppCompatActivity activity) {
+				if (activity.isFinishingOrDestroyed()) {
+					settleFallback.run();
+					return;
+				}
+				activity.scheduleTaskAtStarted(() -> {
+					Object value = query.apply(activity);
+					if (settled.compareAndSet(false, true)) {
+						promise.resolve(value);
+					}
+				}, settleFallback);
+			}
+
+			@Override
+			public void onCancelled() {
+				settleFallback.run();
+			}
+		}));
 	}
 
 	@Nullable
-	private ReactAppCompatActivity getActiveActivity() {
-		ReactContext reactContext = getReactApplicationContext();
-		if (!reactContext.hasActiveReactInstance()) {
-			return null;
+	private String resolvePresentingSceneId(@NonNull AwesomeFragment fragment) {
+		AwesomeFragment current = fragment;
+		while (current != null) {
+			String presentingSceneId = FragmentHelper.getArguments(current).getString(PresentableActivity.ARG_PRESENTING_SCENE_ID);
+			if (presentingSceneId != null && !presentingSceneId.isEmpty()) {
+				return presentingSceneId;
+			}
+			current = current.getParentAwesomeFragment();
 		}
-
-		Activity activity = reactContext.getCurrentActivity();
-		if (activity instanceof ReactAppCompatActivity) {
-			return (ReactAppCompatActivity) activity;
-		}
-
 		return null;
 	}
 
+	private int resolveRequestCode(@NonNull AwesomeFragment fragment) {
+		AwesomeFragment current = fragment;
+		while (current != null) {
+			int requestCode = current.getRequestCode();
+			if (requestCode != 0) {
+				return requestCode;
+			}
+			current = current.getParentAwesomeFragment();
+		}
+		return 0;
+	}
+
+	@Nullable
+	private HybridFragment findHybridFragmentBySceneId(String sceneId) {
+		AwesomeFragment fragment = findFragmentBySceneId(sceneId);
+		if (fragment instanceof HybridFragment hybridFragment) {
+			return hybridFragment;
+		}
+		return null;
+	}
+
+	@Nullable
 	private AwesomeFragment findFragmentBySceneId(String sceneId) {
-		if (!reactManager.isViewHierarchyReady()) {
-			FLog.w(TAG, "View hierarchy is not ready now.");
-			return null;
+		AwesomeFragment fragment = reactManager.findFragmentBySceneId(sceneId);
+		if (fragment == null) {
+			FLog.w(TAG, "View hierarchy is not ready or scene not found: " + sceneId);
 		}
-
-		ReactAppCompatActivity activity = getActiveActivity();
-		if (activity == null) {
-			return null;
-		}
-
-		FragmentManager fragmentManager = activity.getSupportFragmentManager();
-		return FragmentHelper.findAwesomeFragment(fragmentManager, sceneId);
-	}
-
-	private String findSceneIdByModuleName(@NonNull String moduleName, AwesomeFragment parent) {
-		String sceneId = findSceneIdFromParent(moduleName, parent);
-		if (sceneId != null) {
-			return sceneId;
-		}
-		return findSceneIdFromChildren(moduleName, parent.getChildAwesomeFragments());
+		return fragment;
 	}
 
 	@Nullable
-	private String findSceneIdFromParent(@NonNull String moduleName, AwesomeFragment fragment) {
-		if (!(fragment instanceof HybridFragment hybridFragment)) {
-			return null;
-		}
-
-		if (moduleName.equals(hybridFragment.getModuleName())) {
-			return hybridFragment.getSceneId();
-		}
-
-		return null;
-	}
-
-	private String findSceneIdFromChildren(@NonNull String moduleName, List<AwesomeFragment> children) {
-		for (int i = 0; i < children.size(); i++) {
-			AwesomeFragment child = children.get(i);
-			String sceneId = findSceneIdByModuleName(moduleName, child);
-			if (sceneId != null) {
-				return sceneId;
-			}
+	private TabBarFragment getTabBarFragment(String sceneId) {
+		AwesomeFragment fragment = findFragmentBySceneId(sceneId);
+		if (fragment != null) {
+			return fragment.getTabBarFragment();
 		}
 		return null;
 	}

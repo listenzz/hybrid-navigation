@@ -1,16 +1,48 @@
 #import "HBDReactBridgeManager.h"
 
-#import "HBDUtils.h"
-#import "HBDReactViewController.h"
-#import "HBDNavigatorRegistry.h"
+#import "HBDGlobalStyle.h"
 #import "HBDNativeEvent.h"
+#import "HBDNavigatorRegistry.h"
+#import "HBDReactViewController.h"
+#import "HBDTabBarController.h"
+#import "HBDUtils.h"
+#import "UIViewController+HBD.h"
 
 #import <React/RCTLog.h>
+#import <React/RCTUtils.h>
 
-NSString *const ReactModuleRegistryDidCompletedNotification = @"ReactModuleRegistryDidCompletedNotification";
-const NSInteger ResultOK = -1;
-const NSInteger ResultCancel = 0;
-const NSInteger ResultBlock = -2;
+NSString *const HBDReactModuleRegistryDidCompletedNotification = @"HBDReactModuleRegistryDidCompletedNotification";
+NSString *const HBDReactBridgeWillReloadNotification = @"HBDReactBridgeWillReloadNotification";
+const NSInteger HBDResultOK = -1;
+const NSInteger HBDResultCancel = 0;
+const NSInteger HBDResultBlock = -2;
+
+static const NSTimeInterval HBDCommandTimeoutSeconds = 3.0;
+
+typedef NS_ENUM(NSInteger, HBDCommandType) {
+    HBDCommandTypeDispatch,
+    HBDCommandTypeSetRoot,
+};
+
+@interface HBDNavigationCommand : NSObject
+@property(nonatomic, assign) HBDCommandType type;
+@property(nonatomic, copy, nullable) NSString *sceneId;
+@property(nonatomic, copy, nullable) NSString *action;
+@property(nonatomic, copy, nullable) NSDictionary *extras;
+@property(nonatomic, copy, nullable) NSDictionary *layout;
+@property(nonatomic, copy, nullable) HBDDispatchCompletion completion;
+@end
+
+@implementation HBDNavigationCommand
+@end
+
+@interface HBDReadyTask : NSObject
+@property(nonatomic, copy) dispatch_block_t task;
+@property(nonatomic, copy, nullable) dispatch_block_t onCancelled;
+@end
+
+@implementation HBDReadyTask
+@end
 
 @interface HBDReactBridgeManager ()
 
@@ -18,6 +50,17 @@ const NSInteger ResultBlock = -2;
 @property(nonatomic, strong) NSMutableDictionary *reactModules;
 @property(nonatomic, assign, readwrite, getter=isReactModuleRegisterCompleted) BOOL reactModuleRegisterCompleted;
 @property(nonatomic, strong) HBDNavigatorRegistry *navigatorRegistry;
+
+@property(nonatomic, strong, nullable) UIWindow *window;
+@property(nonatomic, strong) NSMutableArray<HBDReadyTask *> *viewHierarchyReadyTasks;
+@property(nonatomic, assign) BOOL flushingViewHierarchyReadyTasks;
+@property(nonatomic, strong) NSMutableArray<HBDNavigationCommand *> *commandQueue;
+@property(nonatomic, assign) BOOL executingCommand;
+@property(nonatomic, assign) NSUInteger commandQueueGeneration;
+@property(nonatomic, assign) NSUInteger rootGeneration;
+@property(nonatomic, strong, nullable) HBDNavigationCommand *activeCommand;
+@property(nonatomic, assign, readwrite) NSUInteger activeCommandId;
+@property(nonatomic, assign) NSUInteger nextCommandId;
 
 @end
 
@@ -37,15 +80,34 @@ const NSInteger ResultBlock = -2;
         _nativeModules = [[NSMutableDictionary alloc] init];
         _reactModules = [[NSMutableDictionary alloc] init];
         _reactModuleRegisterCompleted = NO;
-        _viewHierarchyReady = NO;
         _navigatorRegistry = [[HBDNavigatorRegistry alloc] init];
+        _globalStyle = [[HBDGlobalStyle alloc] initWithOptions:@{}];
+        _viewHierarchyReadyTasks = [NSMutableArray array];
+        _commandQueue = [NSMutableArray array];
     }
     return self;
 }
 
-- (UIWindowScene *)activeWindowScene {
+- (void)setGlobalStyle:(HBDGlobalStyle *)globalStyle {
+    _globalStyle = globalStyle ?: [[HBDGlobalStyle alloc] initWithOptions:@{}];
+    [self applyGlobalStyleToHierarchy];
+}
+
+#pragma mark - Window Resolution
+
+- (nullable UIWindow *)mainWindow {
+    if (self.window) {
+        return self.window;
+    }
+    UIWindow *resolved = [self discoverDefaultWindow];
+    self.window = resolved;
+    return resolved;
+}
+
+- (nullable UIWindowScene *)activeWindowScene {
+    NSSet<UIScene *> *connectedScenes = RCTSharedApplication().connectedScenes;
     UIWindowScene *fallbackScene = nil;
-    for (UIScene *scene in RCTSharedApplication().connectedScenes) {
+    for (UIScene *scene in connectedScenes) {
         if (![scene isKindOfClass:[UIWindowScene class]]) {
             continue;
         }
@@ -53,23 +115,21 @@ const NSInteger ResultBlock = -2;
         if (windowScene.activationState == UISceneActivationStateForegroundActive) {
             return windowScene;
         }
-        if (windowScene.activationState == UISceneActivationStateForegroundInactive) {
-            fallbackScene = windowScene;
-        } else if (!fallbackScene) {
+        if (!fallbackScene || windowScene.activationState == UISceneActivationStateForegroundInactive) {
             fallbackScene = windowScene;
         }
     }
     return fallbackScene;
 }
 
-- (UIWindow *)mainWindow {
+- (nullable UIWindow *)discoverDefaultWindow {
     UIWindowScene *windowScene = [self activeWindowScene];
     if (windowScene) {
         id<UISceneDelegate> sceneDelegate = windowScene.delegate;
         if ([sceneDelegate respondsToSelector:@selector(window)]) {
-            UIWindow *sceneWindow = [(id<UIWindowSceneDelegate>)sceneDelegate window];
-            if (sceneWindow) {
-                return sceneWindow;
+            UIWindow *delegateWindow = [(id<UIWindowSceneDelegate>)sceneDelegate window];
+            if (delegateWindow) {
+                return delegateWindow;
             }
         }
         if (@available(iOS 15.0, *)) {
@@ -85,42 +145,333 @@ const NSInteger ResultBlock = -2;
         if (windowScene.windows.firstObject) {
             return windowScene.windows.firstObject;
         }
-        UIWindow *mainWindow = [[UIWindow alloc] initWithWindowScene:windowScene];
-        mainWindow.backgroundColor = UIColor.whiteColor;
+        UIWindow *newWindow = [[UIWindow alloc] initWithWindowScene:windowScene];
+        newWindow.backgroundColor = UIColor.whiteColor;
         if ([sceneDelegate respondsToSelector:@selector(setWindow:)]) {
-            [(id<UIWindowSceneDelegate>)sceneDelegate setWindow:mainWindow];
+            [(id<UIWindowSceneDelegate>)sceneDelegate setWindow:newWindow];
         }
-        return mainWindow;
+        return newWindow;
     }
 
     id<UIApplicationDelegate> appDelegate = RCTSharedApplication().delegate;
-    UIWindow *mainWindow = [appDelegate respondsToSelector:@selector(window)] ? appDelegate.window : nil;
-    if (!mainWindow) {
-        mainWindow = [[UIWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
-        mainWindow.backgroundColor = UIColor.whiteColor;
+    UIWindow *appWindow = [appDelegate respondsToSelector:@selector(window)] ? appDelegate.window : nil;
+    if (!appWindow) {
+        appWindow = [[UIWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
+        appWindow.backgroundColor = UIColor.whiteColor;
         if ([appDelegate respondsToSelector:@selector(setWindow:)]) {
-            appDelegate.window = mainWindow;
+            appDelegate.window = appWindow;
         }
     }
-    return mainWindow;
+    return appWindow;
+}
+
+#pragma mark - Readiness Gate & Command Queue
+
+- (void)setViewHierarchyReady:(BOOL)viewHierarchyReady {
+    _viewHierarchyReady = viewHierarchyReady;
+    if (viewHierarchyReady) {
+        [self flushViewHierarchyReadyTasks];
+    }
+}
+
+- (void)runWhenViewHierarchyReady:(dispatch_block_t)task {
+    [self runWhenViewHierarchyReady:task onCancelled:nil];
+}
+
+- (void)runWhenViewHierarchyReady:(dispatch_block_t)task onCancelled:(nullable dispatch_block_t)onCancelled {
+    if (!task) {
+        return;
+    }
+    HBDReadyTask *entry = [HBDReadyTask new];
+    entry.task = task;
+    entry.onCancelled = onCancelled;
+    [self.viewHierarchyReadyTasks addObject:entry];
+    if (self.isViewHierarchyReady) {
+        [self flushViewHierarchyReadyTasks];
+    }
+}
+
+- (void)flushViewHierarchyReadyTasks {
+    if (!self.isViewHierarchyReady || self.flushingViewHierarchyReadyTasks) {
+        return;
+    }
+
+    self.flushingViewHierarchyReadyTasks = YES;
+    while (self.isViewHierarchyReady && self.viewHierarchyReadyTasks.count > 0) {
+        HBDReadyTask *entry = self.viewHierarchyReadyTasks.firstObject;
+        [self.viewHierarchyReadyTasks removeObjectAtIndex:0];
+        if (entry.task) {
+            entry.task();
+        }
+    }
+    self.flushingViewHierarchyReadyTasks = NO;
+}
+
+- (void)enqueueNavigationWithSceneId:(NSString *)sceneId
+                              action:(NSString *)action
+                              extras:(NSDictionary *)extras
+                          completion:(nullable HBDDispatchCompletion)completion {
+    HBDNavigationCommand *command = [HBDNavigationCommand new];
+    command.type = HBDCommandTypeDispatch;
+    command.sceneId = sceneId;
+    command.action = action;
+    command.extras = extras;
+    command.completion = completion;
+    [self.commandQueue addObject:command];
+    [self drainCommandQueue];
+}
+
+- (void)enqueueSetRootWithLayout:(NSDictionary *)layout completion:(nullable HBDDispatchCompletion)completion {
+    NSArray<HBDNavigationCommand *> *superseded = [self.commandQueue copy];
+    [self.commandQueue removeAllObjects];
+    for (HBDNavigationCommand *cmd in superseded) {
+        if (cmd.completion) {
+            HBDDispatchCompletion cb = cmd.completion;
+            cmd.completion = nil;
+            cb(HBDDispatchResultFail(HBDDispatchCodeSuperseded, @"Navigation command was superseded by a newer setRoot call."));
+        }
+    }
+
+    HBDNavigationCommand *command = [HBDNavigationCommand new];
+    command.type = HBDCommandTypeSetRoot;
+    command.layout = layout;
+    command.completion = completion;
+    [self.commandQueue addObject:command];
+    [self drainCommandQueue];
+}
+
+- (void)drainCommandQueue {
+    if (self.executingCommand || self.commandQueue.count == 0) {
+        return;
+    }
+
+    HBDNavigationCommand *peek = self.commandQueue.firstObject;
+    if (peek.type == HBDCommandTypeSetRoot && !self.isReactModuleRegisterCompleted) {
+        return;
+    }
+
+    HBDNavigationCommand *command = self.commandQueue.firstObject;
+    [self.commandQueue removeObjectAtIndex:0];
+    self.executingCommand = YES;
+    self.activeCommand = command;
+    self.activeCommandId = ++self.nextCommandId;
+
+    NSUInteger generation = self.commandQueueGeneration;
+    __block BOOL completed = NO;
+    HBDDispatchCompletion finishCommand = ^(NSDictionary *result) {
+        if (completed) {
+            return;
+        }
+        completed = YES;
+        HBDDispatchCompletion callback = command.completion;
+        command.completion = nil;
+        if (self.activeCommand == command) {
+            self.activeCommand = nil;
+            self.activeCommandId = 0;
+        }
+        if (generation != self.commandQueueGeneration) {
+            return;
+        }
+        if (callback) {
+            callback(result ?: HBDDispatchResultFail(HBDDispatchCodeInvalidAction, nil));
+        }
+        self.executingCommand = NO;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self drainCommandQueue];
+        });
+    };
+
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(HBDCommandTimeoutSeconds * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if (!completed && generation == self.commandQueueGeneration) {
+            RCTLogWarn(@"[Navigation] Navigation command timed out, unlocking command queue. action=%@", command.action ?: @"setRoot");
+            if (command.type == HBDCommandTypeSetRoot) {
+                self.rootGeneration += 1;
+                if (self.didSetRoot == finishCommand) {
+                    self.didSetRoot = NULL;
+                }
+            }
+            finishCommand(HBDDispatchResultFail(HBDDispatchCodeNotReady, @"Navigation command timed out."));
+        }
+    });
+
+    if (command.type == HBDCommandTypeSetRoot) {
+        UIViewController *vc = [self viewControllerWithLayout:command.layout];
+        if (!vc) {
+            RCTLogError(@"[Navigation] 无法创建 ViewController for layout: %@", command.layout);
+            finishCommand(HBDDispatchResultFail(HBDDispatchCodeInvalidAction, @"Unable to create ViewController for layout."));
+            return;
+        }
+        if (![self mainWindow]) {
+            finishCommand(HBDDispatchResultFail(HBDDispatchCodeHostUnavailable, @"Navigation host window is unavailable."));
+            return;
+        }
+        self.viewHierarchyReady = NO;
+        self.hasRootLayout = YES;
+        if (self.didSetRoot) {
+            self.didSetRoot(HBDDispatchResultFail(HBDDispatchCodeSuperseded, @"setRoot was superseded by a newer call."));
+        }
+        self.didSetRoot = finishCommand;
+        [self setRootViewController:vc];
+        return;
+    }
+
+    UIViewController *vc = [self viewControllerBySceneId:command.sceneId];
+    if (!vc) {
+        RCTLogInfo(@"[Navigation] Can't find target scene for action: %@", command.action);
+        finishCommand(HBDDispatchResultFail(HBDDispatchCodeSceneNotFound, [NSString stringWithFormat:@"Can't find target scene for action: %@", command.action]));
+        return;
+    }
+
+    [self handleNavigationWithViewController:vc action:command.action extras:command.extras completion:finishCommand];
+}
+
+- (void)setRootViewController:(UIViewController *)rootViewController {
+    NSUInteger generation = self.commandQueueGeneration;
+    NSUInteger rootGen = ++self.rootGeneration;
+    UIWindow *targetWindow = [self mainWindow];
+    if (!targetWindow) {
+        HBDDispatchCompletion didSetRoot = self.didSetRoot;
+        self.didSetRoot = NULL;
+        if (didSetRoot) {
+            didSetRoot(HBDDispatchResultFail(HBDDispatchCodeHostUnavailable, @"Navigation host window is unavailable."));
+        }
+        return;
+    }
+
+    UIViewController *presentedViewController = targetWindow.rootViewController.presentedViewController;
+    if (presentedViewController && !presentedViewController.isBeingDismissed) {
+        [targetWindow.rootViewController dismissViewControllerAnimated:NO completion:^{
+            if (generation != self.commandQueueGeneration || rootGen != self.rootGeneration) {
+                return;
+            }
+            [self performSetRootViewController:rootViewController onWindow:targetWindow animated:NO rootGeneration:rootGen];
+        }];
+    } else {
+        [self performSetRootViewController:rootViewController onWindow:targetWindow animated:YES rootGeneration:rootGen];
+    }
+}
+
+- (void)performSetRootViewController:(UIViewController *)rootViewController
+                            onWindow:(UIWindow *)targetWindow
+                            animated:(BOOL)animated
+                      rootGeneration:(NSUInteger)rootGen {
+    NSUInteger generation = self.commandQueueGeneration;
+    [[HBDNativeEvent getInstance] emitWillSetRoot];
+    void (^applyRoot)(void) = ^{
+        targetWindow.rootViewController = rootViewController;
+        targetWindow.windowLevel = UIWindowLevelNormal;
+        if (!targetWindow.isKeyWindow) {
+            [targetWindow makeKeyAndVisible];
+        }
+    };
+    void (^completeRoot)(void) = ^{
+        if (generation != self.commandQueueGeneration || rootGen != self.rootGeneration) {
+            return;
+        }
+        HBDDispatchCompletion didSetRoot = self.didSetRoot;
+        self.didSetRoot = NULL;
+        self.viewHierarchyReady = YES;
+        if (didSetRoot) {
+            didSetRoot(HBDDispatchResultOk());
+        }
+        [[HBDNativeEvent getInstance] emitDidSetRoot];
+    };
+    if (animated) {
+        [UIView transitionWithView:targetWindow duration:0.15f options:UIViewAnimationOptionTransitionCrossDissolve animations:^{
+            BOOL oldState = [UIView areAnimationsEnabled];
+            [UIView setAnimationsEnabled:NO];
+            applyRoot();
+            [UIView setAnimationsEnabled:oldState];
+        } completion:^(BOOL finished) {
+            completeRoot();
+        }];
+    } else {
+        applyRoot();
+        completeRoot();
+    }
 }
 
 - (void)invalidate {
     RCTLogInfo(@"[Navigation] HBDReactBridgeManager#invalidate");
     [NSObject cancelPreviousPerformRequestsWithTarget:self];
-	
-    NSArray<id <HBDNavigator>> *navigators = [self.navigatorRegistry allNavigators];
+
+    [[NSNotificationCenter defaultCenter] postNotificationName:HBDReactBridgeWillReloadNotification object:self];
+
+    self.commandQueueGeneration += 1;
+    self.rootGeneration += 1;
+    self.executingCommand = NO;
+    self.activeCommandId = 0;
+
+    HBDNavigationCommand *activeCommand = self.activeCommand;
+    self.activeCommand = nil;
+    NSArray<HBDNavigationCommand *> *pendingCommands = [self.commandQueue copy];
+    [self.commandQueue removeAllObjects];
+    HBDDispatchCompletion didSetRoot = self.didSetRoot;
+    self.didSetRoot = NULL;
+    NSArray<HBDReadyTask *> *pendingReadyTasks = [self.viewHierarchyReadyTasks copy];
+    [self.viewHierarchyReadyTasks removeAllObjects];
+    self.viewHierarchyReady = NO;
+
+    NSDictionary *unavailable = HBDDispatchResultFail(HBDDispatchCodeHostUnavailable, @"Navigation host was invalidated.");
+    if (activeCommand) {
+        HBDDispatchCompletion completion = activeCommand.completion;
+        activeCommand.completion = nil;
+        if (completion) {
+            completion(unavailable);
+        }
+    } else if (didSetRoot) {
+        didSetRoot(unavailable);
+    }
+    for (HBDNavigationCommand *command in pendingCommands) {
+        HBDDispatchCompletion completion = command.completion;
+        command.completion = nil;
+        if (completion) {
+            completion(unavailable);
+        }
+    }
+    for (HBDReadyTask *entry in pendingReadyTasks) {
+        if (entry.onCancelled) {
+            entry.onCancelled();
+        }
+    }
+
+    NSArray<id<HBDNavigator>> *navigators = [self.navigatorRegistry allNavigators];
     for (id<HBDNavigator> navigator in navigators) {
         [navigator invalidate];
     }
 
-    self.viewHierarchyReady = NO;
     self.reactModuleRegisterCompleted = NO;
-    self.didSetRoot = NULL;
+}
+
+#pragma mark - Global Style & Registry
+
+- (void)applyGlobalStyleToHierarchy {
+    UIWindow *targetWindow = self.window;
+    if (!targetWindow.rootViewController) {
+        return;
+    }
+    HBDGlobalStyle *style = self.globalStyle ?: [HBDGlobalStyle globalStyle];
+    [self applyGlobalStyle:style toViewController:targetWindow.rootViewController];
+}
+
+- (void)applyGlobalStyle:(HBDGlobalStyle *)style toViewController:(UIViewController *)vc {
+    if (!vc) {
+        return;
+    }
+    if ([vc isKindOfClass:[HBDTabBarController class]]) {
+        [(HBDTabBarController *)vc applyGlobalStyle:style];
+    }
+    for (UIViewController *child in vc.childViewControllers) {
+        [self applyGlobalStyle:style toViewController:child];
+    }
+    UIViewController *presented = vc.presentedViewController;
+    if (presented && presented != vc && !presented.isBeingDismissed) {
+        [self applyGlobalStyle:style toViewController:presented];
+    }
 }
 
 - (void)installWithReactHost:(RCTHost *)rctHost {
-	_rctHost = rctHost;
+    _rctHost = rctHost;
 }
 
 - (void)registerNativeModule:(NSString *)moduleName forViewController:(Class)clazz {
@@ -154,11 +505,14 @@ const NSInteger ResultBlock = -2;
 
 - (void)endRegisterReactModule {
     _reactModuleRegisterCompleted = YES;
+    [self drainCommandQueue];
     if (self.delegate != nil) {
         [self.delegate reactModuleRegisterDidCompleted:self];
     }
-    [[NSNotificationCenter defaultCenter] postNotificationName:ReactModuleRegistryDidCompletedNotification object:nil];
+    [[NSNotificationCenter defaultCenter] postNotificationName:HBDReactModuleRegistryDidCompletedNotification object:nil];
 }
+
+#pragma mark - ViewController Factory & Hierarchy Queries
 
 - (UIViewController *)createViewControllerWithLayout:(NSDictionary *)layout {
     NSArray<NSString *> *layouts = [self.navigatorRegistry allLayouts];
@@ -166,15 +520,15 @@ const NSInteger ResultBlock = -2;
         if (![[layout allKeys] containsObject:name]) {
             continue;
         }
-        
-        id <HBDNavigator> navigator = [self.navigatorRegistry navigatorForLayout:name];
+
+        id<HBDNavigator> navigator = [self.navigatorRegistry navigatorForLayout:name];
         UIViewController *vc = [navigator viewControllerWithLayout:layout];
         if (vc) {
             [self.navigatorRegistry setLayout:name forViewController:vc];
         }
         return vc;
     }
-    
+
     return nil;
 }
 
@@ -184,7 +538,7 @@ const NSInteger ResultBlock = -2;
     }
 
     UIViewController *vc = [self createViewControllerWithLayout:layout];
-    
+
     if (!vc) {
         RCTLogError(@"[Navigation] Can't find a navigator that can handle layout '%@'. Did you forget to register?", layout);
         return nil;
@@ -207,7 +561,7 @@ const NSInteger ResultBlock = -2;
     }
 
     if ([self hasReactModule:moduleName]) {
-        NSDictionary *staticOptions = [[HBDReactBridgeManager get] reactModuleOptions:moduleName];
+        NSDictionary *staticOptions = [self reactModuleOptions:moduleName];
         options = [HBDUtils mergeItem:options withTarget:staticOptions];
         return [[HBDReactViewController alloc] initWithModuleName:moduleName props:props options:options];
     } else {
@@ -217,13 +571,16 @@ const NSInteger ResultBlock = -2;
     }
 }
 
-- (UIViewController *)viewControllerBySceneId:(NSString *)sceneId {
-    UIWindow *window = [self mainWindow];
-    return [self viewControllerWithSceneId:sceneId viewController:window.rootViewController];
+- (nullable UIViewController *)viewControllerBySceneId:(NSString *)sceneId {
+    UIWindow *targetWindow = [self mainWindow];
+    return [self viewControllerWithSceneId:sceneId viewController:targetWindow.rootViewController];
 }
 
-- (UIViewController *)viewControllerWithSceneId:(NSString *)sceneId viewController:(UIViewController *)vc {
-    if ([vc.sceneId isEqualToString:sceneId]) {
+- (nullable UIViewController *)viewControllerWithSceneId:(NSString *)sceneId viewController:(nullable UIViewController *)vc {
+    if (!vc) {
+        return nil;
+    }
+    if ([vc.hbd_sceneId isEqualToString:sceneId]) {
         return vc;
     }
 
@@ -235,12 +592,7 @@ const NSInteger ResultBlock = -2;
         }
     }
 
-    NSArray<UIViewController *> *children = vc.childViewControllers;
-    if (children.count == 0) {
-        return nil;
-    }
-
-    for (UIViewController *child in children) {
+    for (UIViewController *child in vc.childViewControllers) {
         UIViewController *target = [self viewControllerWithSceneId:sceneId viewController:child];
         if (target) {
             return target;
@@ -250,59 +602,46 @@ const NSInteger ResultBlock = -2;
     return nil;
 }
 
-- (void)setRootViewController:(UIViewController *)rootViewController {
-    UIWindow *mainWindow = [self mainWindow];
-    UIViewController *presentedViewController = mainWindow.rootViewController.presentedViewController;
-    if (presentedViewController && !presentedViewController.isBeingDismissed) {
-        [mainWindow.rootViewController dismissViewControllerAnimated:NO completion:^{
-            [self performSetRootViewController:rootViewController animated:NO];
-        }];
-    } else {
-        [self performSetRootViewController:rootViewController animated:YES];
+- (nullable NSString *)findSceneIdByModuleName:(NSString *)moduleName {
+    UIWindow *targetWindow = [self mainWindow];
+    if (!targetWindow.rootViewController) {
+        return nil;
     }
+    return [self findSceneIdByModuleName:moduleName withViewController:targetWindow.rootViewController];
 }
 
-- (void)performSetRootViewController:(UIViewController *)rootViewController animated:(BOOL)animated {
-	[[HBDNativeEvent getInstance] emitWillSetRoot];
-    UIWindow *mainWindow = [self mainWindow];
-    if (animated) {
-        [UIView transitionWithView:mainWindow duration:0.15f options:UIViewAnimationOptionTransitionCrossDissolve animations:^{
-            BOOL oldState = [UIView areAnimationsEnabled];
-            [UIView setAnimationsEnabled:NO];
-            mainWindow.rootViewController = rootViewController;
-            mainWindow.windowLevel = UIWindowLevelNormal;
-            if (!mainWindow.isKeyWindow) {
-                [mainWindow makeKeyAndVisible];
-            }
-            [UIView setAnimationsEnabled:oldState];
-        } completion:^(BOOL finished) {
-            self.viewHierarchyReady = YES;
-            if (self.didSetRoot) {
-                self.didSetRoot(@[NSNull.null, @YES]);
-                self.didSetRoot = NULL;
-            }
-			[[HBDNativeEvent getInstance] emitDidSetRoot];
-        }];
-    } else {
-        mainWindow.rootViewController = rootViewController;
-        mainWindow.windowLevel = UIWindowLevelNormal;
-        if (!mainWindow.isKeyWindow) {
-            [mainWindow makeKeyAndVisible];
-        }
-        
-        self.viewHierarchyReady = YES;
-        if (self.didSetRoot) {
-            self.didSetRoot(@[NSNull.null, @YES]);
-            self.didSetRoot = NULL;
-        }
-		[[HBDNativeEvent getInstance] emitDidSetRoot];
+- (nullable NSString *)findSceneIdByModuleName:(NSString *)moduleName withViewController:(nullable UIViewController *)vc {
+    if (!vc) {
+        return nil;
     }
+    if ([vc isKindOfClass:[HBDViewController class]]) {
+        HBDViewController *hbd = (HBDViewController *)vc;
+        if ([moduleName isEqualToString:hbd.moduleName]) {
+            return hbd.hbd_sceneId;
+        }
+    }
+
+    UIViewController *presented = vc.presentedViewController;
+    if (presented && vc != presented && !presented.isBeingDismissed) {
+        NSString *sceneId = [self findSceneIdByModuleName:moduleName withViewController:presented];
+        if (sceneId) {
+            return sceneId;
+        }
+    }
+
+    for (UIViewController *child in vc.childViewControllers) {
+        NSString *sceneId = [self findSceneIdByModuleName:moduleName withViewController:child];
+        if (sceneId) {
+            return sceneId;
+        }
+    }
+
+    return nil;
 }
 
-- (HBDViewController *)primaryViewController {
-    UIWindow *mainWindow = [self mainWindow];
-    UIViewController *controller = mainWindow.rootViewController;
-    return [self primaryViewControllerWithViewController:controller];
+- (nullable HBDViewController *)primaryViewController {
+    UIWindow *targetWindow = [self mainWindow];
+    return [self primaryViewControllerWithViewController:targetWindow.rootViewController];
 }
 
 - (HBDViewController *)primaryViewControllerWithViewController:(UIViewController *)vc {
@@ -313,19 +652,24 @@ const NSInteger ResultBlock = -2;
 
     NSString *layout = [self.navigatorRegistry layoutForViewController:vc];
     if (layout) {
-        id <HBDNavigator> navigator = [self.navigatorRegistry navigatorForLayout:layout];
+        id<HBDNavigator> navigator = [self.navigatorRegistry navigatorForLayout:layout];
         return [navigator primaryViewControllerWithViewController:vc];
     }
-    
+
     return nil;
 }
 
 - (NSArray *)routeGraph {
-    UIWindow *mainWindow = [self mainWindow];
-    UIViewController *vc = mainWindow.rootViewController;
+    UIWindow *targetWindow = [self mainWindow];
+    UIViewController *vc = targetWindow.rootViewController;
+    if (!vc) {
+        return @[];
+    }
     NSDictionary *graph = [self routeGraphWithViewController:vc];
     NSMutableArray *root = [[NSMutableArray alloc] init];
-    [root addObject:graph];
+    if (graph) {
+        [root addObject:graph];
+    }
     [root addObjectsFromArray:[self presentedGraphsWithRootViewController:vc]];
     return root;
 }
@@ -333,38 +677,36 @@ const NSInteger ResultBlock = -2;
 - (NSArray *)presentedGraphsWithRootViewController:(UIViewController *)vc {
     NSMutableArray *graphs = [[NSMutableArray alloc] init];
     UIViewController *presented = vc.presentedViewController;
-    
-    while (presented && !presented.beingDismissed && ![presented isKindOfClass:[UIAlertController class]]) {
+    while (presented && !presented.isBeingDismissed && ![presented isKindOfClass:[UIAlertController class]]) {
         NSDictionary *graph = [self routeGraphWithViewController:presented];
         if (graph) {
             [graphs addObject:graph];
         }
         presented = presented.presentedViewController;
     }
-    
     return graphs;
 }
 
 - (NSDictionary *)routeGraphWithViewController:(UIViewController *)vc {
     NSString *layout = [self.navigatorRegistry layoutForViewController:vc];
     if (layout) {
-        id <HBDNavigator> navigator = [self.navigatorRegistry navigatorForLayout:layout];
+        id<HBDNavigator> navigator = [self.navigatorRegistry navigatorForLayout:layout];
         return [navigator routeGraphWithViewController:vc];
     }
     return nil;
 }
 
-- (void)handleNavigationWithViewController:(UIViewController *)vc action:(NSString *)action extras:(NSDictionary *)extras callback:(RCTResponseSenderBlock)callback {
-    id <HBDNavigator> navigator = [self.navigatorRegistry navigatorForAction:action];
+- (void)handleNavigationWithViewController:(UIViewController *)vc action:(NSString *)action extras:(NSDictionary *)extras completion:(HBDDispatchCompletion)completion {
+    id<HBDNavigator> navigator = [self.navigatorRegistry navigatorForAction:action];
     if (!navigator) {
         RCTLogInfo(@"[Navigation] Can't find a navigator that can handle action '%@'", action);
-        callback(@[NSNull.null, @NO]);
+        completion(HBDDispatchResultFail(HBDDispatchCodeInvalidAction, [NSString stringWithFormat:@"No navigator registered for action: %@", action]));
         return;
     }
-    [navigator handleNavigationWithViewController:vc action:action extras:extras callback:(RCTResponseSenderBlock)callback];
+    [navigator handleNavigationWithViewController:vc action:action extras:extras completion:completion];
 }
 
-- (void)registerNavigator:(id <HBDNavigator>)navigator {
+- (void)registerNavigator:(id<HBDNavigator>)navigator {
     [self.navigatorRegistry registerNavigator:navigator];
 }
 

@@ -29,6 +29,7 @@ import androidx.core.graphics.drawable.DrawableCompat;
 public class TabView extends FrameLayout {
 
     protected int position;
+    private int iconLoadGeneration;
     protected int selectedColor;
     protected int unselectedColor;
     protected int badgeColor;
@@ -82,8 +83,16 @@ public class TabView extends FrameLayout {
         setLayoutParams(params);
     }
 
-    public void setIcon(Drawable icon) {
-        this.icon = DrawableCompat.wrap(icon);
+    int nextIconLoadGeneration() {
+        return ++iconLoadGeneration;
+    }
+
+    int getIconLoadGeneration() {
+        return iconLoadGeneration;
+    }
+
+    public void setIcon(@Nullable Drawable icon) {
+        this.icon = icon != null ? DrawableCompat.wrap(icon) : null;
     }
 
     public void setUnselectedIcon(@Nullable Drawable icon) {

@@ -18,6 +18,9 @@ public interface PresentableActivity {
     @Nullable
     Style getStyle();
 
+    default void updateBackPressedCallbackState() {
+    }
+
      String ARG_PRESENTING_SCENE_ID = "ARG_PRESENTING_SCENE_ID";
 
 }

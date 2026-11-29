@@ -1,25 +1,21 @@
 #import "UIImage+WithBadge.h"
 
-@implementation UIImage (WithBadge)
+@implementation UIImage (HBDWithBadge)
 
-- (UIImage *)withIconColor:(UIColor *)iconColor badgeColor:(UIColor *)badgeColor {
+- (UIImage *)hbd_withIconColor:(UIColor *)iconColor badgeColor:(UIColor *)badgeColor {
 	CGSize imageSize = self.size;
 
 	UIGraphicsImageRenderer *render = [[UIGraphicsImageRenderer alloc] initWithSize:imageSize];
 
 	UIImage *resultImage = [render imageWithActions:^(UIGraphicsImageRendererContext * _Nonnull rendererContext) {
-		// 创建 tint 后的图标图片
 		if (iconColor) {
-				UIImage *iconTintedImage = [self imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+			UIImage *iconTintedImage = [self imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+			[iconColor set];
+			[iconTintedImage drawAtPoint:CGPointZero];
+		} else {
+			[self drawAtPoint:CGPointZero];
+		}
 
-		// 设置图标颜色并绘制
-		[iconColor set];
-		[iconTintedImage drawAtPoint:CGPointZero];
-			} else {
-				[self drawAtPoint:CGPointZero];
-			}
-
-		// 创建徽章
 		CGSize badgeSize = CGSizeMake(8, 8);
 		CGPoint badgeOrigin = CGPointMake(imageSize.width - badgeSize.width, 0);
 		CGRect badgeRect = CGRectMake(badgeOrigin.x, badgeOrigin.y, badgeSize.width, badgeSize.height);
@@ -32,9 +28,8 @@
 	return [resultImage imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal];
 }
 
-// 提供默认参数的便捷方法
-- (UIImage *)withIconColor:(UIColor *)iconColor {
-	return [self withIconColor:iconColor badgeColor:[UITabBarItem appearance].badgeColor];
+- (UIImage *)hbd_withIconColor:(UIColor *)iconColor {
+	return [self hbd_withIconColor:iconColor badgeColor:[UITabBarItem appearance].badgeColor];
 }
 
 @end

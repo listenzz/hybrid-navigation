@@ -13,7 +13,7 @@ Navigation.registerComponent('TopBarStyle', () => TopBarStyle, {
 });
 ```
 
-这个参数是个对象，一共有三个可选项
+这个参数是个对象，支持以下可选项：
 
 path 表示路径，其中冒号开头的片段表示参数，这些参数将会通过 props 传递给目标页面。
 
@@ -31,25 +31,39 @@ TopBarStyle 依赖 Options，当我们通过 `hbd://topBarStyle/xxxx?greeting=yy
 
 mode 表示跳转模式，present 表示使用 `navigator.present` 打开目标页面， `modal` 表示使用 `navigator.showModal` 打开页面，默认是通过 push 的方式打开。
 
+options 表示页面静态配置（`NavigationItem`）；`lazy: true` 也可显式开启懒加载。显式传入 `options` 或 `lazy: true` 时，框架会在注册阶段直接上报给原生端，延迟到页面首次打开时才执行组件加载函数；均未传时仍兼容 `withNavigationItem`。详见 [设置样式 - 页面样式](./style.md#页面样式)。
+
 > 0.23.0 开始支持 queryString，queryString 不能注册在 path 中
 
 ## 激活
 
 需要在应用内稳定时机激活 DeepLink（例如根布局设置完成后），并在根布局被替换时反激活。
 
-**方式一（推荐）**：在 `Navigation.setRoot` 之前通过 `setRootLayoutUpdateListener` 统一处理，避免在页面生命周期里重复激活/反激活。
+**方式一（推荐）**：在 `Navigation.setRoot` 之前通过 `addRootLayoutUpdateListener` 统一处理，避免在页面生命周期里重复激活/反激活。
 
 ```javascript
 import Navigation, { DeepLink } from 'hybrid-navigation';
 
 // 在 setRoot 之前注册：willSetRoot 时反激活，didSetRoot 时激活
-Navigation.setRootLayoutUpdateListener(
-  () => DeepLink.deactivate(),
-  () => DeepLink.activate('hbd://'),
+const subscription = Navigation.addRootLayoutUpdateListener(
+  () => {
+    DeepLink.deactivate();
+  },
+  () => {
+    DeepLink.activate('hbd://');
+  },
 );
 
 Navigation.setRoot(rootLayout);
 ```
+
+`DeepLink.activate` 同时支持传入多个前缀数组（例如同时兼容自定义 Scheme 与 Universal Links / App Links）：
+
+```javascript
+DeepLink.activate(['hbd://', 'https://example.com']);
+```
+
+冷启动和热启动都会校验 URL 是否命中已注册前缀，未命中的 URL 会被忽略。
 
 **方式二（不推荐）**：在入口页面的生命周期中激活。该方式在多入口或根布局替换时容易重复注册监听；当前 example 已改为方式一。若沿用此方式，需确保只在一处调用，且与 setRoot 时机协调。
 
@@ -59,14 +73,14 @@ Navigation.setRoot(rootLayout);
 
 router 对象为我们提供了注册和移除拦截器的一对方法
 
-`router.addInterceptor(interceptor): void`
+`router.addInterceptor(interceptor): NavigationSubscription`
 
 `router.removeInterceptor(interceptor): void`
 
 ```javascript
 import { router } from 'hybrid-navigation';
-router.addInterceptor(func);
-router.removeInterceptor(func);
+const sub = router.addInterceptor(func);
+sub.remove(); // 也可使用 router.removeInterceptor(func)
 ```
 
 func 是一个接收 path 为参数，返回 `boolean | Promise<boolean>` 的函数，返回 true 表示拦截。

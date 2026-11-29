@@ -1,7 +1,7 @@
 #import "HBDStackNavigator.h"
 
-#import "HBDReactBridgeManager.h"
 #import "HBDNavigationController.h"
+#import "HBDReactBridgeManager.h"
 #import "UINavigationController+HBD.h"
 
 #import <React/RCTLog.h>
@@ -23,7 +23,13 @@
     }
 
     NSArray *children = model[@"children"];
+    if (![children isKindOfClass:[NSArray class]] || children.count == 0) {
+        return nil;
+    }
     UIViewController *vc = [[HBDReactBridgeManager get] viewControllerWithLayout:children.firstObject];
+    if (!vc) {
+        return nil;
+    }
     return [[HBDNavigationController alloc] initWithRootViewController:vc];
 }
 
@@ -32,18 +38,20 @@
         return nil;
     }
 
-    HBDNavigationController *nav = (HBDNavigationController *) vc;
+    HBDNavigationController *nav = (HBDNavigationController *)vc;
 
     NSMutableArray *children = [[NSMutableArray alloc] init];
     for (NSUInteger i = 0; i < nav.childViewControllers.count; i++) {
         UIViewController *child = nav.childViewControllers[i];
         NSDictionary *graph = [[HBDReactBridgeManager get] routeGraphWithViewController:child];
-        [children addObject:graph];
+        if (graph) {
+            [children addObject:graph];
+        }
     }
 
     return @{
         @"layout": @"stack",
-        @"sceneId": nav.sceneId,
+        @"sceneId": nav.hbd_sceneId,
         @"children": children,
         @"mode": [nav hbd_mode],
     };
@@ -57,102 +65,112 @@
     return [[HBDReactBridgeManager get] primaryViewControllerWithViewController:nav.topViewController];
 }
 
-- (void)handleNavigationWithViewController:(UIViewController *)vc action:(NSString *)action extras:(NSDictionary *)extras callback:(RCTResponseSenderBlock)callback {
+- (void)handleNavigationWithViewController:(UIViewController *)vc action:(NSString *)action extras:(NSDictionary *)extras completion:(HBDDispatchCompletion)completion {
     UINavigationController *nav = [self navigationControllerForViewController:vc];
     if (!nav) {
         RCTLogInfo(@"[Navigation] 找不到对应的 UINavigationController from:%@", extras[@"from"]);
-        callback(@[NSNull.null, @NO]);
+        completion(HBDDispatchResultFail(HBDDispatchCodeInvalidAction, @"Target scene is not inside a navigation stack."));
         return;
     }
 
     if (nav.transitionCoordinator) {
         RCTLogInfo(@"[Navigation] 等待上个 action 执行完成 from:%@ %@ to:%@", extras[@"from"], action, extras[@"to"]);
+        HBDReactBridgeManager *manager = [HBDReactBridgeManager get];
+        NSUInteger commandId = manager.activeCommandId;
         [nav.transitionCoordinator animateAlongsideTransition:^(id<UIViewControllerTransitionCoordinatorContext> _Nonnull context) {
             // empty
         } completion:^(id<UIViewControllerTransitionCoordinatorContext> _Nonnull context) {
-            // 确保最后执行
             dispatch_async(dispatch_get_main_queue(), ^{
-                [self handleNavigationWithViewController:vc action:action extras:extras callback:callback];
+                if (commandId != 0 && manager.activeCommandId != commandId) {
+                    return;
+                }
+                [self handleNavigationWithViewController:vc action:action extras:extras completion:completion];
             });
         }];
         return;
     }
 
     if ([action isEqualToString:@"push"]) {
-        [self handlePushWithNavigationController:nav extras:extras callback:callback];
+        [self handlePushWithNavigationController:nav extras:extras completion:completion];
         return;
     }
 
     if ([action isEqualToString:@"pop"]) {
-        [self handlePopWithNavigationController:nav viewController:vc callback:callback];
+        [self handlePopWithNavigationController:nav viewController:vc completion:completion];
         return;
     }
 
     if ([action isEqualToString:@"popTo"]) {
-        [self handlePopToWithNavigationController:nav extras:extras callback:callback];
+        [self handlePopToWithNavigationController:nav extras:extras completion:completion];
         return;
     }
 
     if ([action isEqualToString:@"popToRoot"]) {
-        [self handlePopToRootWithNavigationController:nav extras:extras callback:callback];
+        [self handlePopToRootWithNavigationController:nav extras:extras completion:completion];
         return;
     }
 
     if ([action isEqualToString:@"redirectTo"]) {
-        [self handleRedirectToWithNavigationController:nav target:vc extras:extras callback:callback];
+        [self handleRedirectToWithNavigationController:nav target:vc extras:extras completion:completion];
         return;
     }
 
     if ([action isEqualToString:@"pushLayout"]) {
-        [self handlePushLayoutWithNavigationController:nav extras:extras callback:callback];
+        [self handlePushLayoutWithNavigationController:nav extras:extras completion:completion];
         return;
     }
+
+    completion(HBDDispatchResultFail(HBDDispatchCodeInvalidAction, [NSString stringWithFormat:@"Unsupported stack action: %@", action]));
 }
 
-- (void)handlePushWithNavigationController:(UINavigationController *)nav extras:(NSDictionary *)extras callback:(RCTResponseSenderBlock)callback {
+- (void)handlePushWithNavigationController:(UINavigationController *)nav extras:(NSDictionary *)extras completion:(HBDDispatchCompletion)completion {
     UIViewController *vc = [self viewControllerWithExtras:extras];
     if (!vc) {
         RCTLogInfo(@"[Navigation] 无法创建对应的页面 %@", extras[@"moduleName"]);
-        callback(@[NSNull.null, @NO]);
+        completion(HBDDispatchResultFail(HBDDispatchCodeInvalidAction, @"Unable to create target screen for push."));
         return;
+    }
+    NSInteger requestCode = [extras[@"requestCode"] integerValue];
+    if (requestCode != 0) {
+        [vc setHbd_requestCode:requestCode];
     }
 
     BOOL animated = YES;
     if ([vc isKindOfClass:[HBDViewController class]]) {
-        HBDViewController *hdbvc = (HBDViewController *)vc;
-		animated = hdbvc.animatedTransition || hdbvc.forceScreenLandscape;
+        HBDViewController *hbdvc = (HBDViewController *)vc;
+        animated = hbdvc.animatedTransition || hbdvc.screenOrientation == HBDScreenOrientationLandscape;
     }
 
     if (animated) {
         [nav pushViewController:vc animated:YES];
-        [self animateAlongsideTransition:nav callback:callback];
+        [self animateAlongsideTransition:nav completion:completion];
     } else {
         [nav pushViewController:vc animated:NO];
-        callback(@[NSNull.null, @YES]);
+        completion(HBDDispatchResultOk());
     }
 }
 
-- (void)handlePopWithNavigationController:(UINavigationController *)nav viewController:(UIViewController *)vc callback:(RCTResponseSenderBlock)callback {
+- (void)handlePopWithNavigationController:(UINavigationController *)nav viewController:(UIViewController *)vc completion:(HBDDispatchCompletion)completion {
     BOOL animated = YES;
     if ([vc isKindOfClass:[HBDViewController class]]) {
-        HBDViewController *hdbvc = (HBDViewController *)vc;
-		animated = hdbvc.animatedTransition || hdbvc.forceScreenLandscape;
+        HBDViewController *hbdvc = (HBDViewController *)vc;
+        animated = hbdvc.animatedTransition || hbdvc.screenOrientation == HBDScreenOrientationLandscape;
     }
 
     if (animated) {
         [nav popViewControllerAnimated:YES];
-        [self animateAlongsideTransition:nav callback:callback];
+        [self animateAlongsideTransition:nav completion:completion];
     } else {
         [nav popViewControllerAnimated:NO];
-        callback(@[NSNull.null, @YES]);
+        completion(HBDDispatchResultOk());
     }
 }
 
-- (void)handlePopToWithNavigationController:(UINavigationController *)nav extras:(NSDictionary *)extras callback:(RCTResponseSenderBlock)callback {
+- (void)handlePopToWithNavigationController:(UINavigationController *)nav extras:(NSDictionary *)extras completion:(HBDDispatchCompletion)completion {
     UIViewController *vc = [self findViewControllerWithNavigationController:nav extras:extras];
     if (!vc) {
         RCTLogInfo(@"[Navigation] 找不到要 popTo 的页面 %@", extras[@"moduleName"]);
-        callback(@[NSNull.null, @NO]);
+        completion(HBDDispatchResultFail(HBDDispatchCodeSceneNotFound, [NSString stringWithFormat:@"Can't find target scene to popTo: %@", extras[@"moduleName"]]));
         return;
     }
 
@@ -161,17 +179,16 @@
     BOOL animated = YES;
     if ([from_vc isKindOfClass:[HBDViewController class]]) {
         HBDViewController *hbdvc = (HBDViewController *)from_vc;
-        animated = hbdvc.animatedTransition || hbdvc.forceScreenLandscape;
+        animated = hbdvc.animatedTransition || hbdvc.screenOrientation == HBDScreenOrientationLandscape;
     }
 
     if (animated) {
         [nav popToViewController:vc animated:YES];
-        [self animateAlongsideTransition:nav callback:callback];
-    }else {
+        [self animateAlongsideTransition:nav completion:completion];
+    } else {
         [nav popToViewController:vc animated:NO];
-        callback(@[NSNull.null, @YES]);
+        completion(HBDDispatchResultOk());
     }
-
 }
 
 - (UIViewController *)findFromViewControllerWithNavigationController:(UINavigationController *)nav extras:(NSDictionary *)extras {
@@ -181,8 +198,9 @@
 
     for (NSUInteger i = children.count; i > 0; i--) {
         NSUInteger index = i - 1;
-        HBDViewController *vc = children[index];
-        if ([moduleName isEqualToString:vc.moduleName] || [moduleName isEqualToString:vc.sceneId]) {
+        UIViewController *vc = children[index];
+        NSString *vcModuleName = [vc isKindOfClass:[HBDViewController class]] ? ((HBDViewController *)vc).moduleName : nil;
+        if ([moduleName isEqualToString:vcModuleName] || [moduleName isEqualToString:vc.hbd_sceneId]) {
             if (inclusive && index > 0) {
                 return children[index - 1];
             }
@@ -200,8 +218,9 @@
 
     for (NSUInteger i = children.count; i > 0; i--) {
         NSUInteger index = i - 1;
-        HBDViewController *vc = children[index];
-        if ([moduleName isEqualToString:vc.moduleName] || [moduleName isEqualToString:vc.sceneId]) {
+        UIViewController *vc = children[index];
+        NSString *vcModuleName = [vc isKindOfClass:[HBDViewController class]] ? ((HBDViewController *)vc).moduleName : nil;
+        if ([moduleName isEqualToString:vcModuleName] || [moduleName isEqualToString:vc.hbd_sceneId]) {
             if (inclusive && index > 0) {
                 return children[index - 1];
             }
@@ -212,73 +231,77 @@
     return nil;
 }
 
-- (void)handlePopToRootWithNavigationController:(UINavigationController *)nav extras:(NSDictionary *)extras callback:(RCTResponseSenderBlock)callback {
-
+- (void)handlePopToRootWithNavigationController:(UINavigationController *)nav extras:(NSDictionary *)extras completion:(HBDDispatchCompletion)completion {
     UIViewController *from_vc = [self findFromViewControllerWithNavigationController:nav extras:extras];
 
     BOOL animated = YES;
-
     if ([from_vc isKindOfClass:[HBDViewController class]]) {
         HBDViewController *hbdvc = (HBDViewController *)from_vc;
-        animated = hbdvc.animatedTransition || hbdvc.forceScreenLandscape;
+        animated = hbdvc.animatedTransition || hbdvc.screenOrientation == HBDScreenOrientationLandscape;
     }
 
     if (animated) {
         [nav popToRootViewControllerAnimated:YES];
-        [self animateAlongsideTransition:nav callback:callback];
-    }else {
+        [self animateAlongsideTransition:nav completion:completion];
+    } else {
         [nav popToRootViewControllerAnimated:NO];
-        callback(@[NSNull.null, @YES]);
+        completion(HBDDispatchResultOk());
     }
 }
 
-- (void)handleRedirectToWithNavigationController:(UINavigationController *)nav target:(UIViewController *)target extras:(NSDictionary *)extras callback:(RCTResponseSenderBlock)callback {
+- (void)handleRedirectToWithNavigationController:(UINavigationController *)nav target:(UIViewController *)target extras:(NSDictionary *)extras completion:(HBDDispatchCompletion)completion {
     UIViewController *vc = [self viewControllerWithExtras:extras];
     if (!vc) {
         RCTLogInfo(@"[Navigation] 无法创建对应的页面 %@", extras[@"moduleName"]);
-        callback(@[NSNull.null, @NO]);
+        completion(HBDDispatchResultFail(HBDDispatchCodeInvalidAction, @"Unable to create target screen for redirectTo."));
         return;
     }
-    BOOL animated = YES;
+    if (vc.hbd_requestCode == 0 && target.hbd_requestCode != 0) {
+        [vc setHbd_requestCode:target.hbd_requestCode];
+    }
 
+    BOOL animated = YES;
     if ([vc isKindOfClass:[HBDViewController class]]) {
         HBDViewController *hbdvc = (HBDViewController *)vc;
-        animated = hbdvc.animatedTransition || hbdvc.forceScreenLandscape;
+        animated = hbdvc.animatedTransition || hbdvc.screenOrientation == HBDScreenOrientationLandscape;
     }
 
     if (animated) {
-        [nav redirectToViewController:vc target:target animated:YES];
-        [self animateAlongsideTransition:nav callback:callback];
-    }else {
-        [nav redirectToViewController:vc target:target animated:NO];
-        callback(@[NSNull.null, @YES]);
+        [nav hbd_redirectToViewController:vc target:target animated:YES];
+        [self animateAlongsideTransition:nav completion:completion];
+    } else {
+        [nav hbd_redirectToViewController:vc target:target animated:NO];
+        completion(HBDDispatchResultOk());
     }
-
 }
 
-- (void)handlePushLayoutWithNavigationController:(UINavigationController *)nav extras:(NSDictionary *)extras callback:(RCTResponseSenderBlock)callback {
+- (void)handlePushLayoutWithNavigationController:(UINavigationController *)nav extras:(NSDictionary *)extras completion:(HBDDispatchCompletion)completion {
     NSDictionary *layout = extras[@"layout"];
     UIViewController *vc = [[HBDReactBridgeManager get] viewControllerWithLayout:layout];
     if (!vc) {
         RCTLogInfo(@"[Navigation] 无法创建对应的 vc");
-        callback(@[NSNull.null, @NO]);
+        completion(HBDDispatchResultFail(HBDDispatchCodeInvalidAction, @"Unable to create layout for pushLayout."));
         return;
+    }
+    NSInteger requestCode = [extras[@"requestCode"] integerValue];
+    if (requestCode != 0) {
+        [vc setHbd_requestCode:requestCode];
     }
 
     [nav pushViewController:vc animated:YES];
-    [self animateAlongsideTransition:nav callback:callback];
+    [self animateAlongsideTransition:nav completion:completion];
 }
 
-- (void)animateAlongsideTransition:(UINavigationController *)nav callback:(RCTResponseSenderBlock)callback {
+- (void)animateAlongsideTransition:(UINavigationController *)nav completion:(HBDDispatchCompletion)completion {
     if (!nav.transitionCoordinator) {
-        callback(@[NSNull.null, @YES]);
+        completion(HBDDispatchResultOk());
         return;
     }
 
     [nav.transitionCoordinator animateAlongsideTransition:^(id<UIViewControllerTransitionCoordinatorContext> _Nonnull context) {
         // empty
     } completion:^(id<UIViewControllerTransitionCoordinatorContext> _Nonnull context) {
-        callback(@[NSNull.null, @YES]);
+        completion(HBDDispatchResultOk());
     }];
 }
 
@@ -294,11 +317,36 @@
         return (UINavigationController *)vc;
     }
 
-    return vc.navigationController;
+    if (vc.navigationController) {
+        return vc.navigationController;
+    }
+
+    return [self navigationControllerFromDrawerIfExist:vc];
+}
+
+- (nullable UINavigationController *)navigationControllerFromDrawerIfExist:(UIViewController *)vc {
+    HBDDrawerController *drawer = [vc hbd_drawerController];
+    if (!drawer) {
+        return nil;
+    }
+
+    UIViewController *content = drawer.contentController;
+    if ([content isKindOfClass:[UITabBarController class]]) {
+        UIViewController *selected = ((UITabBarController *)content).selectedViewController;
+        if ([selected isKindOfClass:[UINavigationController class]]) {
+            return (UINavigationController *)selected;
+        }
+        return selected.navigationController;
+    }
+
+    if ([content isKindOfClass:[UINavigationController class]]) {
+        return (UINavigationController *)content;
+    }
+    return content.navigationController;
 }
 
 - (void)invalidate {
-     //
+    //
 }
 
 @end

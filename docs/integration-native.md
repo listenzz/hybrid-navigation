@@ -1,6 +1,6 @@
 # 为原生项目添加 RN 模块
 
-> 本文档适用于 hybrid-navigation 3.x（React Native >= 0.83，新架构）。
+> 本文档适用于 hybrid-navigation 5.x（React Native >= 0.83，新架构）。从 4.x 升级请先查看 [v4 -> v5 迁移指南](./migration-v5.md)。
 
 你的大部分业务已经用原生代码实现，你想添加一些 RN 业务模块。
 
@@ -374,9 +374,6 @@ MyApp
 假设你使用 CocoaPods 来管理依赖，在 Podfile 文件中添加如下设置
 
 ```ruby
-# Disable New Architecture (optional)
-# ENV['RCT_NEW_ARCH_ENABLED'] = '0'
-
 # Resolve react_native_pods.rb with node to allow for hoisting
 require Pod::Executable.execute_command('node', ['-p',
     'require.resolve(
@@ -517,6 +514,7 @@ end
 
 	[self.rootViewFactory initializeReactHostWithLaunchOptions:launchOptions bundleConfiguration:[RCTBundleConfiguration defaultConfiguration] devMenuConfiguration:[RCTDevMenuConfiguration defaultConfiguration]];
 	[[HBDReactBridgeManager get] installWithReactHost:self.rootViewFactory.reactHost];
+	[HBDReactBridgeManager get].delegate = self;
 
     // register native modules
     [[HBDReactBridgeManager get] registerNativeModule:@"NativeModule" forViewController:[ExampleHybridViewController class]];
@@ -549,7 +547,7 @@ end
 }
 
 - (UIInterfaceOrientationMask)application:(UIApplication *)application supportedInterfaceOrientationsForWindow:(UIWindow *)window {
-    return [GlobalStyle globalStyle].interfaceOrientation;
+    return [[HBDOrientationCoordinator shared] supportedInterfaceOrientationsForWindow:window];
 }
 
 @end

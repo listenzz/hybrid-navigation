@@ -1,8 +1,13 @@
 package com.navigation.androidx;
 
+import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
 import android.content.ContextWrapper;
+import android.content.res.TypedArray;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.Rect;
 import android.os.Build;
 import android.util.AttributeSet;
@@ -18,21 +23,91 @@ import android.window.OnBackAnimationCallback;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
+import androidx.activity.ComponentActivity;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.core.view.GravityCompat;
+import androidx.customview.widget.ViewDragHelper;
+
 import com.facebook.react.uimanager.RootView;
 import com.facebook.react.uimanager.events.NativeGestureUtil;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
-import androidx.core.view.GravityCompat;
-import androidx.customview.widget.ViewDragHelper;
-import androidx.drawerlayout.widget.DrawerLayout;
-import androidx.appcompat.app.AppCompatActivity;
+public class HybridDrawerLayout extends ViewGroup {
 
-public class HybridDrawerLayout extends DrawerLayout {
+    public static final int STATE_IDLE = 0;
+    public static final int STATE_DRAGGING = 1;
+    public static final int STATE_SETTLING = 2;
+
+    public static final int LOCK_MODE_UNLOCKED = 0;
+    public static final int LOCK_MODE_LOCKED_CLOSED = 1;
+    public static final int LOCK_MODE_LOCKED_OPEN = 2;
+
+    public interface DrawerListener {
+        void onDrawerSlide(@NonNull View drawerView, float slideOffset);
+        void onDrawerOpened(@NonNull View drawerView);
+        void onDrawerClosed(@NonNull View drawerView);
+        void onDrawerStateChanged(int newState);
+    }
+
+    public static abstract class SimpleDrawerListener implements DrawerListener {
+        @Override
+        public void onDrawerSlide(@NonNull View drawerView, float slideOffset) {
+        }
+
+        @Override
+        public void onDrawerOpened(@NonNull View drawerView) {
+        }
+
+        @Override
+        public void onDrawerClosed(@NonNull View drawerView) {
+        }
+
+        @Override
+        public void onDrawerStateChanged(int newState) {
+        }
+    }
+
+    public static class LayoutParams extends MarginLayoutParams {
+        private static final int[] LAYOUT_ATTRS = new int[]{android.R.attr.layout_gravity};
+        public int gravity = Gravity.NO_GRAVITY;
+
+        public LayoutParams(@NonNull Context context, @Nullable AttributeSet attrs) {
+            super(context, attrs);
+            TypedArray typedArray = context.obtainStyledAttributes(attrs, LAYOUT_ATTRS);
+            try {
+                gravity = typedArray.getInt(0, Gravity.NO_GRAVITY);
+            } finally {
+                typedArray.recycle();
+            }
+        }
+
+        public LayoutParams(int width, int height) {
+            super(width, height);
+        }
+
+        public LayoutParams(int width, int height, int gravity) {
+            super(width, height);
+            this.gravity = gravity;
+        }
+
+        public LayoutParams(@NonNull LayoutParams source) {
+            super(source);
+            this.gravity = source.gravity;
+        }
+
+        public LayoutParams(@NonNull MarginLayoutParams source) {
+            super(source);
+        }
+
+        public LayoutParams(@NonNull ViewGroup.LayoutParams source) {
+            super(source);
+        }
+    }
 
     private static final int DRAG_NONE = 0;
     private static final int DRAG_OPEN = 1;
@@ -45,39 +120,52 @@ public class HybridDrawerLayout extends DrawerLayout {
     private static final float OPEN_SETTLE_THRESHOLD = 0.22f;
     private static final float CLOSE_SETTLE_THRESHOLD = 0.78f;
     private static final float DRAWER_CLOSED_EPSILON = 0.01f;
+    private static final float DRAWER_OPEN_EPSILON = 0.99f;
 
     private final int openEdgeWidth;
     private final int systemGestureExclusionWidth;
     private final int openGestureTriggerDistance;
     private final int settleVelocity;
     private final int touchSlop;
+    private final ViewDragHelper dragHelper;
+    private final Paint scrimPaint = new Paint();
+    private final List<DrawerListener> listeners = new CopyOnWriteArrayList<>();
+
+    private int scrimColor = Color.TRANSPARENT;
+    private float drawerElevation = 0f;
+    private int lockMode = LOCK_MODE_UNLOCKED;
+    private int drawerState = STATE_IDLE;
+    private float drawerProgress = 0f;
+    private boolean drawerOpened = false;
+    private boolean pendingOpenNotify = false;
+    private boolean pendingCloseNotify = false;
+
     private float downX;
     private float downY;
     private float dragStartProgress;
     private boolean closeDragCandidate;
     private boolean openDragCandidate;
+    private boolean tapOutsideDrawerCandidate;
     private boolean openGestureEnabled;
     private boolean nativeGestureStarted;
     private int activeDragMode = DRAG_NONE;
     private View activeDrawerChild;
     private View activeNativeGestureView;
     private VelocityTracker velocityTracker;
+
     private OnBackInvokedCallback backGestureCallback;
     private boolean backGestureCallbackRegistered;
     private boolean backGestureActive;
-    private float backGestureProgress;
-    private Method getDrawerViewOffsetMethod;
-    private Method moveDrawerToOffsetMethod;
 
-    public HybridDrawerLayout(Context context) {
+    public HybridDrawerLayout(@NonNull Context context) {
         this(context, null);
     }
 
-    public HybridDrawerLayout(Context context, AttributeSet attrs) {
+    public HybridDrawerLayout(@NonNull Context context, @Nullable AttributeSet attrs) {
         this(context, attrs, 0);
     }
 
-    public HybridDrawerLayout(Context context, AttributeSet attrs, int defStyle) {
+    public HybridDrawerLayout(@NonNull Context context, @Nullable AttributeSet attrs, int defStyle) {
         super(context, attrs, defStyle);
         float density = getResources().getDisplayMetrics().density;
         openEdgeWidth = Math.round(OPEN_EDGE_WIDTH_DP * density);
@@ -85,13 +173,275 @@ public class HybridDrawerLayout extends DrawerLayout {
         touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         openGestureTriggerDistance = Math.max(touchSlop * 2, Math.round(OPEN_GESTURE_ACTIVATION_DISTANCE_DP * density));
         settleVelocity = Math.round(SETTLE_VELOCITY_DP * density);
-        setupDrawerInternals();
+        dragHelper = ViewDragHelper.create(this, 1.0f, new ViewDragHelper.Callback() {
+            @Override
+            public boolean tryCaptureView(@NonNull View child, int pointerId) {
+                return isDrawerChild(child);
+            }
+
+            @Override
+            public int getViewHorizontalDragRange(@NonNull View child) {
+                return isDrawerChild(child) ? child.getWidth() : 0;
+            }
+
+            @Override
+            public int clampViewPositionHorizontal(@NonNull View child, int left, int dx) {
+                int width = child.getWidth();
+                if (isStartDrawerOnLeft(child)) {
+                    return Math.max(-width, Math.min(0, left));
+                }
+                int parentWidth = getWidth();
+                return Math.max(parentWidth - width, Math.min(parentWidth, left));
+            }
+
+            @Override
+            public int clampViewPositionVertical(@NonNull View child, int top, int dy) {
+                return child.getTop();
+            }
+
+            @Override
+            public void onViewPositionChanged(@NonNull View changedView, int left, int top, int dx, int dy) {
+                int drawerWidth = changedView.getWidth();
+                if (drawerWidth <= 0) {
+                    return;
+                }
+                float progress;
+                if (isStartDrawerOnLeft(changedView)) {
+                    progress = (left + drawerWidth) / (float) drawerWidth;
+                } else {
+                    progress = (getWidth() - left) / (float) drawerWidth;
+                }
+                updateDrawerProgressInternal(changedView, progress);
+            }
+
+            @Override
+            public void onViewDragStateChanged(int state) {
+                if (activeDragMode != DRAG_NONE || backGestureActive) {
+                    return;
+                }
+                int mappedState = switch (state) {
+                    case ViewDragHelper.STATE_DRAGGING -> STATE_DRAGGING;
+                    case ViewDragHelper.STATE_SETTLING -> STATE_SETTLING;
+                    default -> STATE_IDLE;
+                };
+                setDrawerState(mappedState);
+                if (mappedState == STATE_IDLE) {
+                    finalizeDrawerSettle();
+                }
+            }
+        });
+    }
+
+    public void addDrawerListener(@NonNull DrawerListener listener) {
+        if (!listeners.contains(listener)) {
+            listeners.add(listener);
+        }
+    }
+
+    public void removeDrawerListener(@NonNull DrawerListener listener) {
+        listeners.remove(listener);
+    }
+
+    public void setScrimColor(int color) {
+        scrimColor = color;
+        invalidate();
+    }
+
+    public void setDrawerElevation(float elevation) {
+        drawerElevation = elevation;
+        View drawer = findDrawerChild();
+        if (drawer != null) {
+            drawer.setElevation(elevation);
+        }
+    }
+
+    public void setDrawerLockMode(int lockMode, int edgeGravity) {
+        this.lockMode = lockMode;
+        if (lockMode == LOCK_MODE_LOCKED_CLOSED && isDrawerVisible(edgeGravity)) {
+            closeDrawer(edgeGravity);
+        } else if (lockMode == LOCK_MODE_LOCKED_OPEN && !isDrawerOpen(edgeGravity)) {
+            openDrawer(edgeGravity);
+        }
     }
 
     public void setOpenGestureEnabled(boolean enabled) {
         openGestureEnabled = enabled;
         updateSystemGestureExclusionRect();
         updateBackGestureCallback();
+    }
+
+    public boolean isDrawerOpen(int drawerGravity) {
+        return pendingOpenNotify || (!pendingCloseNotify && (drawerOpened || drawerProgress >= DRAWER_OPEN_EPSILON));
+    }
+
+    public boolean isDrawerVisible(int drawerGravity) {
+        return drawerProgress > DRAWER_CLOSED_EPSILON;
+    }
+
+    public void openDrawer(int gravity) {
+        View drawerChild = findDrawerChild();
+        if (drawerChild == null) {
+            return;
+        }
+
+        if (!isLaidOut() || drawerChild.getWidth() <= 0) {
+            drawerProgress = 1f;
+            pendingOpenNotify = true;
+            pendingCloseNotify = false;
+            drawerChild.setVisibility(VISIBLE);
+            requestLayout();
+            return;
+        }
+
+        drawerChild.setVisibility(VISIBLE);
+        int targetLeft = computeDrawerLeft(drawerChild, 1f);
+        if (drawerChild.getLeft() == targetLeft && drawerProgress >= DRAWER_OPEN_EPSILON) {
+            updateDrawerProgressInternal(drawerChild, 1f);
+            dispatchDrawerOpened(drawerChild);
+            return;
+        }
+
+        setDrawerState(STATE_SETTLING);
+        if (dragHelper.smoothSlideViewTo(drawerChild, targetLeft, drawerChild.getTop())) {
+            postInvalidateOnAnimation();
+        } else {
+            positionDrawerToProgress(drawerChild, 1f);
+            setDrawerState(STATE_IDLE);
+            dispatchDrawerOpened(drawerChild);
+        }
+    }
+
+    public void closeDrawer(int gravity) {
+        View drawerChild = findDrawerChild();
+        if (drawerChild == null) {
+            return;
+        }
+
+        if (!isLaidOut() || drawerChild.getWidth() <= 0) {
+            drawerProgress = 0f;
+            pendingCloseNotify = drawerOpened;
+            pendingOpenNotify = false;
+            drawerChild.setVisibility(INVISIBLE);
+            requestLayout();
+            return;
+        }
+
+        int targetLeft = computeDrawerLeft(drawerChild, 0f);
+        if (drawerChild.getLeft() == targetLeft && drawerProgress <= DRAWER_CLOSED_EPSILON) {
+            updateDrawerProgressInternal(drawerChild, 0f);
+            drawerChild.setVisibility(INVISIBLE);
+            dispatchDrawerClosed(drawerChild);
+            return;
+        }
+
+        setDrawerState(STATE_SETTLING);
+        if (dragHelper.smoothSlideViewTo(drawerChild, targetLeft, drawerChild.getTop())) {
+            postInvalidateOnAnimation();
+        } else {
+            positionDrawerToProgress(drawerChild, 0f);
+            drawerChild.setVisibility(INVISIBLE);
+            setDrawerState(STATE_IDLE);
+            dispatchDrawerClosed(drawerChild);
+        }
+    }
+
+    @Override
+    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        int widthSize = MeasureSpec.getSize(widthMeasureSpec);
+        int heightSize = MeasureSpec.getSize(heightMeasureSpec);
+        setMeasuredDimension(widthSize, heightSize);
+
+        int count = getChildCount();
+        for (int i = 0; i < count; i++) {
+            View child = getChildAt(i);
+            if (child.getVisibility() == GONE) {
+                continue;
+            }
+
+            LayoutParams lp = (LayoutParams) child.getLayoutParams();
+            if (isDrawerChild(child)) {
+                int horizontalMargins = lp.leftMargin + lp.rightMargin;
+                int verticalMargins = lp.topMargin + lp.bottomMargin;
+                int drawerWidthSpec = getChildMeasureSpec(widthMeasureSpec, Math.max(0, horizontalMargins), lp.width);
+                int drawerHeightSpec = getChildMeasureSpec(heightMeasureSpec, Math.max(0, verticalMargins), lp.height);
+                child.measure(drawerWidthSpec, drawerHeightSpec);
+                child.setElevation(drawerElevation);
+            } else {
+                int contentWidthSpec = MeasureSpec.makeMeasureSpec(
+                        Math.max(0, widthSize - lp.leftMargin - lp.rightMargin),
+                        MeasureSpec.EXACTLY
+                );
+                int contentHeightSpec = MeasureSpec.makeMeasureSpec(
+                        Math.max(0, heightSize - lp.topMargin - lp.bottomMargin),
+                        MeasureSpec.EXACTLY
+                );
+                child.measure(contentWidthSpec, contentHeightSpec);
+            }
+        }
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        int width = right - left;
+        int height = bottom - top;
+        int count = getChildCount();
+
+        for (int i = 0; i < count; i++) {
+            View child = getChildAt(i);
+            if (child.getVisibility() == GONE) {
+                continue;
+            }
+
+            LayoutParams lp = (LayoutParams) child.getLayoutParams();
+            if (isDrawerChild(child)) {
+                int childWidth = child.getMeasuredWidth();
+                int childHeight = child.getMeasuredHeight();
+                int childLeft = computeDrawerLeft(child, drawerProgress, width, childWidth);
+                int childTop = lp.topMargin;
+                child.layout(childLeft, childTop, childLeft + childWidth, childTop + Math.min(height, childHeight));
+                child.setVisibility(drawerProgress > 0f ? VISIBLE : INVISIBLE);
+            } else {
+                child.layout(
+                        lp.leftMargin,
+                        lp.topMargin,
+                        lp.leftMargin + child.getMeasuredWidth(),
+                        lp.topMargin + child.getMeasuredHeight()
+                );
+            }
+        }
+
+        View drawerChild = findDrawerChild();
+        if (drawerChild != null) {
+            if (pendingOpenNotify) {
+                pendingOpenNotify = false;
+                dispatchDrawerSlide(drawerChild, 1f);
+                dispatchDrawerOpened(drawerChild);
+            } else if (pendingCloseNotify) {
+                pendingCloseNotify = false;
+                dispatchDrawerSlide(drawerChild, 0f);
+                dispatchDrawerClosed(drawerChild);
+            }
+        }
+    }
+
+    @Override
+    protected boolean drawChild(@NonNull Canvas canvas, @NonNull View child, long drawingTime) {
+        boolean result = super.drawChild(canvas, child, drawingTime);
+        if (scrimColor != Color.TRANSPARENT && !isDrawerChild(child) && drawerProgress > 0f) {
+            int baseAlpha = (scrimColor & 0xff000000) >>> 24;
+            int alpha = (int) (baseAlpha * drawerProgress);
+            int color = (alpha << 24) | (scrimColor & 0x00ffffff);
+            scrimPaint.setColor(color);
+            canvas.drawRect(0, 0, getWidth(), getHeight(), scrimPaint);
+        }
+        return result;
+    }
+
+    @Override
+    public void computeScroll() {
+        if (dragHelper.continueSettling(true)) {
+            postInvalidateOnAnimation();
+        }
     }
 
     @Override
@@ -138,6 +488,15 @@ public class HybridDrawerLayout extends DrawerLayout {
                 return handleActiveDrawerDrag(event);
             }
         } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            if (tapOutsideDrawerCandidate && action == MotionEvent.ACTION_UP && isDrawerVisible(GravityCompat.START)) {
+                float dx = Math.abs(event.getX() - downX);
+                float dy = Math.abs(event.getY() - downY);
+                if (dx <= touchSlop && dy <= touchSlop && lockMode != LOCK_MODE_LOCKED_OPEN) {
+                    closeDrawer(GravityCompat.START);
+                    resetTouchTracking();
+                    return true;
+                }
+            }
             resetTouchTracking();
         }
 
@@ -146,20 +505,15 @@ public class HybridDrawerLayout extends DrawerLayout {
 
     @Override
     public boolean onInterceptTouchEvent(MotionEvent event) {
-        int action = event.getActionMasked();
-        if (activeDragMode != DRAG_NONE) {
+        if (activeDragMode != DRAG_NONE || tapOutsideDrawerCandidate) {
             return true;
         }
 
-        if (action == MotionEvent.ACTION_DOWN) {
-            return isDrawerVisible(GravityCompat.START) && super.onInterceptTouchEvent(event);
-        }
-
+        int action = event.getActionMasked();
         if (!isDrawerVisible(GravityCompat.START)) {
             if (!openGestureEnabled || !openDragCandidate) {
                 return false;
             }
-
             if (action == MotionEvent.ACTION_MOVE && isVerticalGesture(event)) {
                 openDragCandidate = false;
             } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
@@ -168,13 +522,39 @@ public class HybridDrawerLayout extends DrawerLayout {
             return false;
         }
 
-        return super.onInterceptTouchEvent(event);
+        return false;
     }
 
-    private void setupDrawerInternals() {
-        setDrawerEdgeSize(openEdgeWidth);
-        getDrawerViewOffsetMethod = findDrawerLayoutMethod("getDrawerViewOffset", View.class);
-        moveDrawerToOffsetMethod = findDrawerLayoutMethod("moveDrawerToOffset", View.class, float.class);
+    @SuppressLint("ClickableViewAccessibility")
+    @Override
+    public boolean onTouchEvent(MotionEvent event) {
+        return activeDragMode != DRAG_NONE || tapOutsideDrawerCandidate;
+    }
+
+    @Override
+    protected ViewGroup.LayoutParams generateDefaultLayoutParams() {
+        return new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT);
+    }
+
+    @Override
+    protected ViewGroup.LayoutParams generateLayoutParams(ViewGroup.LayoutParams p) {
+        if (p instanceof LayoutParams lp) {
+            return new LayoutParams(lp);
+        }
+        if (p instanceof MarginLayoutParams mlp) {
+            return new LayoutParams(mlp);
+        }
+        return new LayoutParams(p);
+    }
+
+    @Override
+    protected boolean checkLayoutParams(ViewGroup.LayoutParams p) {
+        return p instanceof LayoutParams && super.checkLayoutParams(p);
+    }
+
+    @Override
+    public ViewGroup.LayoutParams generateLayoutParams(AttributeSet attrs) {
+        return new LayoutParams(getContext(), attrs);
     }
 
     private void updateBackGestureCallback() {
@@ -216,18 +596,17 @@ public class HybridDrawerLayout extends DrawerLayout {
         backGestureCallbackRegistered = false;
         backGestureCallback = null;
         backGestureActive = false;
-        backGestureProgress = 0;
     }
 
     private OnBackAnimationCallback createBackGestureCallback() {
         return new OnBackAnimationCallback() {
             @Override
-            public void onBackStarted(BackEvent backEvent) {
+            public void onBackStarted(@NonNull BackEvent backEvent) {
                 beginBackGesture(backEvent);
             }
 
             @Override
-            public void onBackProgressed(BackEvent backEvent) {
+            public void onBackProgressed(@NonNull BackEvent backEvent) {
                 progressBackGesture(backEvent);
             }
 
@@ -245,9 +624,9 @@ public class HybridDrawerLayout extends DrawerLayout {
 
     private void beginBackGesture(BackEvent backEvent) {
         backGestureActive = openGestureEnabled
+                && lockMode != LOCK_MODE_LOCKED_CLOSED
                 && backEvent.getSwipeEdge() == BackEvent.EDGE_LEFT
                 && isDrawerClosed();
-        backGestureProgress = 0;
 
         if (backGestureActive) {
             activeDrawerChild = findDrawerChild();
@@ -255,8 +634,10 @@ public class HybridDrawerLayout extends DrawerLayout {
                 backGestureActive = false;
                 return;
             }
+            dragHelper.abort();
+            setDrawerState(STATE_DRAGGING);
             performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-            moveDrawerToProgress(activeDrawerChild, 0);
+            positionDrawerToProgress(activeDrawerChild, 0f);
         }
     }
 
@@ -264,17 +645,17 @@ public class HybridDrawerLayout extends DrawerLayout {
         if (!backGestureActive || activeDrawerChild == null) {
             return;
         }
-
-        backGestureProgress = backEvent.getProgress();
-        moveDrawerToProgress(activeDrawerChild, backGestureProgress);
+        positionDrawerToProgress(activeDrawerChild, backEvent.getProgress());
     }
 
     private void cancelBackGesture() {
         if (backGestureActive) {
+            backGestureActive = false;
+            activeDrawerChild = null;
             closeDrawer(GravityCompat.START);
+            return;
         }
         backGestureActive = false;
-        backGestureProgress = 0;
         activeDrawerChild = null;
     }
 
@@ -284,10 +665,9 @@ public class HybridDrawerLayout extends DrawerLayout {
             return;
         }
 
-        openDrawer(GravityCompat.START);
         backGestureActive = false;
-        backGestureProgress = 0;
         activeDrawerChild = null;
+        openDrawer(GravityCompat.START);
     }
 
     private void invokeFallbackBack() {
@@ -296,23 +676,11 @@ public class HybridDrawerLayout extends DrawerLayout {
         }
 
         Activity activity = findActivity();
-        if (activity instanceof AppCompatActivity) {
-            ((AppCompatActivity) activity).getOnBackPressedDispatcher().onBackPressed();
-        } else if (activity != null) {
-            activity.onBackPressed();
+        if (activity instanceof ComponentActivity componentActivity) {
+            componentActivity.getOnBackPressedDispatcher().onBackPressed();
         }
 
         post(this::updateBackGestureCallback);
-    }
-
-    private Method findDrawerLayoutMethod(String name, Class<?>... parameterTypes) {
-        try {
-            Method method = DrawerLayout.class.getDeclaredMethod(name, parameterTypes);
-            method.setAccessible(true);
-            return method;
-        } catch (NoSuchMethodException ignored) {
-            return null;
-        }
     }
 
     private void updateSystemGestureExclusionRect() {
@@ -326,48 +694,64 @@ public class HybridDrawerLayout extends DrawerLayout {
         }
     }
 
-    private void setDrawerEdgeSize(int edgeSize) {
-        try {
-            Field leftDraggerField = DrawerLayout.class.getDeclaredField("mLeftDragger");
-            leftDraggerField.setAccessible(true);
-            ViewDragHelper leftDragger = (ViewDragHelper) leftDraggerField.get(this);
-            Field edgeSizeField = leftDragger.getClass().getDeclaredField("mEdgeSize");
-            edgeSizeField.setAccessible(true);
-            edgeSizeField.setInt(leftDragger, edgeSize);
-        } catch (NoSuchFieldException | IllegalAccessException | ClassCastException ignored) {
-        }
-    }
-
     private void beginTouchTracking(MotionEvent event) {
         downX = event.getX();
         downY = event.getY();
-        dragStartProgress = 0;
+        dragStartProgress = 0f;
         activeDragMode = DRAG_NONE;
         activeDrawerChild = findDrawerChild();
-        float drawerProgress = getDrawerProgress(activeDrawerChild);
-        closeDragCandidate = drawerProgress > 0;
-        openDragCandidate = openGestureEnabled && drawerProgress <= DRAWER_CLOSED_EPSILON && downX <= openEdgeWidth;
+        float currentProgress = drawerProgress;
+        boolean drawerVisible = currentProgress > DRAWER_CLOSED_EPSILON;
+        closeDragCandidate = drawerVisible && lockMode != LOCK_MODE_LOCKED_OPEN;
+        openDragCandidate = openGestureEnabled
+                && lockMode != LOCK_MODE_LOCKED_CLOSED
+                && !drawerVisible
+                && isInsideOpenEdge(activeDrawerChild, downX);
+        tapOutsideDrawerCandidate = drawerVisible && isPointOutsideOpenDrawer(activeDrawerChild, downX);
         nativeGestureStarted = false;
         activeNativeGestureView = findNativeGestureView(this, downX, downY);
+
         recycleVelocityTracker();
         velocityTracker = VelocityTracker.obtain();
         velocityTracker.addMovement(event);
     }
 
+    private boolean isInsideOpenEdge(@Nullable View drawerChild, float x) {
+        if (drawerChild == null || isStartDrawerOnLeft(drawerChild)) {
+            return x <= openEdgeWidth;
+        }
+        return x >= getWidth() - openEdgeWidth;
+    }
+
+    private boolean isPointOutsideOpenDrawer(@Nullable View drawerChild, float x) {
+        if (drawerChild == null) {
+            return false;
+        }
+        int drawerWidth = drawerChild.getWidth();
+        if (drawerWidth <= 0) {
+            return false;
+        }
+        float visibleEdge = drawerWidth * drawerProgress;
+        if (isStartDrawerOnLeft(drawerChild)) {
+            return x > visibleEdge;
+        }
+        return x < getWidth() - visibleEdge;
+    }
+
     private boolean tryStartDrawerDrag(MotionEvent event) {
-        if (isVerticalGesture(event)) {
-            openDragCandidate = false;
-            closeDragCandidate = false;
+        if (!openDragCandidate && !closeDragCandidate) {
             return false;
         }
 
-        float dx = event.getX() - downX;
+        float rawDx = event.getX() - downX;
+        float directedDx = (activeDrawerChild == null || isStartDrawerOnLeft(activeDrawerChild)) ? rawDx : -rawDx;
         float dy = Math.abs(event.getY() - downY);
-        if (openDragCandidate && dx > openGestureTriggerDistance && dx > dy * HORIZONTAL_ACTIVATION_RATIO) {
+
+        if (openDragCandidate && directedDx > openGestureTriggerDistance && directedDx > dy * HORIZONTAL_ACTIVATION_RATIO) {
             return startDrawerDrag(DRAG_OPEN, event);
         }
 
-        if (closeDragCandidate && dx < -touchSlop && Math.abs(dx) > dy * HORIZONTAL_ACTIVATION_RATIO) {
+        if (closeDragCandidate && directedDx < -touchSlop && Math.abs(directedDx) > dy * HORIZONTAL_ACTIVATION_RATIO) {
             return startDrawerDrag(DRAG_CLOSE, event);
         }
 
@@ -387,10 +771,15 @@ public class HybridDrawerLayout extends DrawerLayout {
             return false;
         }
 
+        dragHelper.abort();
         activeDragMode = dragMode;
-        dragStartProgress = getDrawerProgress(activeDrawerChild);
+        tapOutsideDrawerCandidate = false;
+        dragStartProgress = drawerProgress;
+        setDrawerState(STATE_DRAGGING);
         notifyNativeGestureStarted(event);
-        getParent().requestDisallowInterceptTouchEvent(true);
+        if (getParent() != null) {
+            getParent().requestDisallowInterceptTouchEvent(true);
+        }
         performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
         return true;
     }
@@ -409,9 +798,14 @@ public class HybridDrawerLayout extends DrawerLayout {
 
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
             applyDrawerDragProgress(event);
-            settleDrawerDrag(action == MotionEvent.ACTION_CANCEL, getXVelocity());
+            float velocityX = getXVelocity();
+            if (!isStartDrawerOnLeft(activeDrawerChild)) {
+                velocityX = -velocityX;
+            }
+            int dragMode = activeDragMode;
             notifyNativeGestureEnded(event);
             resetTouchTracking();
+            settleDrawerDrag(dragMode, action == MotionEvent.ACTION_CANCEL, velocityX);
             return true;
         }
 
@@ -424,25 +818,22 @@ public class HybridDrawerLayout extends DrawerLayout {
             return;
         }
 
-        float progress = dragStartProgress + (event.getX() - downX) / drawerWidth;
-        moveDrawerToProgress(activeDrawerChild, progress);
+        float deltaX = event.getX() - downX;
+        if (!isStartDrawerOnLeft(activeDrawerChild)) {
+            deltaX = -deltaX;
+        }
+        float progress = dragStartProgress + deltaX / drawerWidth;
+        positionDrawerToProgress(activeDrawerChild, progress);
     }
 
-    private void settleDrawerDrag(boolean cancelled, float velocityX) {
-        if (activeDrawerChild == null) {
-            return;
-        }
-
+    private void settleDrawerDrag(int dragMode, boolean cancelled, float velocityX) {
         boolean shouldOpen;
         if (cancelled) {
-            shouldOpen = activeDragMode == DRAG_CLOSE;
+            shouldOpen = dragMode == DRAG_CLOSE;
+        } else if (dragMode == DRAG_OPEN) {
+            shouldOpen = drawerProgress >= OPEN_SETTLE_THRESHOLD || velocityX >= settleVelocity;
         } else {
-            float progress = getDrawerProgress(activeDrawerChild);
-            if (activeDragMode == DRAG_OPEN) {
-                shouldOpen = progress >= OPEN_SETTLE_THRESHOLD || velocityX >= settleVelocity;
-            } else {
-                shouldOpen = progress >= CLOSE_SETTLE_THRESHOLD && velocityX >= -settleVelocity;
-            }
+            shouldOpen = drawerProgress >= CLOSE_SETTLE_THRESHOLD && velocityX >= -settleVelocity;
         }
 
         if (shouldOpen) {
@@ -452,76 +843,105 @@ public class HybridDrawerLayout extends DrawerLayout {
         }
     }
 
-    private void moveDrawerToProgress(View drawerChild, float progress) {
-        progress = Math.max(0, Math.min(1, progress));
-        if (progress > 0) {
+    private void positionDrawerToProgress(@NonNull View drawerChild, float progress) {
+        float clamped = clampProgress(progress);
+        if (clamped > 0f) {
             drawerChild.setVisibility(VISIBLE);
         }
-
-        if (!invokeMoveDrawerToOffset(drawerChild, progress)) {
-            fallbackMoveDrawerToOffset(drawerChild, progress);
+        int targetLeft = computeDrawerLeft(drawerChild, clamped);
+        int dx = targetLeft - drawerChild.getLeft();
+        if (dx != 0) {
+            drawerChild.offsetLeftAndRight(dx);
         }
-
-        if (progress == 0) {
+        updateDrawerProgressInternal(drawerChild, clamped);
+        if (clamped == 0f) {
             drawerChild.setVisibility(INVISIBLE);
         }
         invalidate();
     }
 
-    private boolean invokeMoveDrawerToOffset(View drawerChild, float progress) {
-        if (moveDrawerToOffsetMethod == null) {
-            return false;
+    private void updateDrawerProgressInternal(@NonNull View drawerChild, float progress) {
+        float clamped = clampProgress(progress);
+        drawerProgress = clamped;
+        if (clamped > 0f && drawerChild.getVisibility() != VISIBLE) {
+            drawerChild.setVisibility(VISIBLE);
+        } else if (clamped == 0f && drawerChild.getVisibility() != INVISIBLE) {
+            drawerChild.setVisibility(INVISIBLE);
         }
-
-        try {
-            moveDrawerToOffsetMethod.invoke(this, drawerChild, progress);
-            return true;
-        } catch (IllegalAccessException | InvocationTargetException ignored) {
-            return false;
-        }
+        dispatchDrawerSlide(drawerChild, clamped);
+        invalidate();
     }
 
-    private void fallbackMoveDrawerToOffset(View drawerChild, float progress) {
-        float oldProgress = getDrawerProgress(drawerChild);
-        int drawerWidth = drawerChild.getWidth();
-        int oldPosition = (int) (drawerWidth * oldProgress);
-        int newPosition = (int) (drawerWidth * progress);
-        int dx = newPosition - oldPosition;
-        drawerChild.offsetLeftAndRight(isStartDrawerOnLeft(drawerChild) ? dx : -dx);
-    }
-
-    private float getDrawerProgress(View drawerChild) {
+    private void finalizeDrawerSettle() {
+        View drawerChild = findDrawerChild();
         if (drawerChild == null) {
-            return 0;
+            return;
         }
-
-        if (getDrawerViewOffsetMethod != null) {
-            try {
-                Object value = getDrawerViewOffsetMethod.invoke(this, drawerChild);
-                if (value instanceof Float) {
-                    return clampProgress((Float) value);
-                }
-            } catch (IllegalAccessException | InvocationTargetException ignored) {
-            }
+        if (drawerProgress >= DRAWER_OPEN_EPSILON) {
+            drawerProgress = 1f;
+            dispatchDrawerSlide(drawerChild, 1f);
+            dispatchDrawerOpened(drawerChild);
+        } else if (drawerProgress <= DRAWER_CLOSED_EPSILON) {
+            drawerProgress = 0f;
+            drawerChild.setVisibility(INVISIBLE);
+            dispatchDrawerSlide(drawerChild, 0f);
+            dispatchDrawerClosed(drawerChild);
         }
+    }
 
-        int drawerWidth = drawerChild.getWidth();
-        if (drawerWidth <= 0) {
-            return isDrawerOpen(drawerChild) ? 1 : 0;
+    private void setDrawerState(int newState) {
+        if (drawerState == newState) {
+            return;
         }
+        drawerState = newState;
+        for (DrawerListener listener : listeners) {
+            listener.onDrawerStateChanged(newState);
+        }
+    }
 
+    private void dispatchDrawerSlide(@NonNull View drawerView, float slideOffset) {
+        for (DrawerListener listener : listeners) {
+            listener.onDrawerSlide(drawerView, slideOffset);
+        }
+    }
+
+    private void dispatchDrawerOpened(@NonNull View drawerView) {
+        if (drawerOpened) {
+            return;
+        }
+        drawerOpened = true;
+        for (DrawerListener listener : listeners) {
+            listener.onDrawerOpened(drawerView);
+        }
+    }
+
+    private void dispatchDrawerClosed(@NonNull View drawerView) {
+        if (!drawerOpened) {
+            return;
+        }
+        drawerOpened = false;
+        for (DrawerListener listener : listeners) {
+            listener.onDrawerClosed(drawerView);
+        }
+    }
+
+    private int computeDrawerLeft(@NonNull View drawerChild, float progress) {
+        return computeDrawerLeft(drawerChild, progress, getWidth(), drawerChild.getWidth());
+    }
+
+    private int computeDrawerLeft(@NonNull View drawerChild, float progress, int parentWidth, int drawerWidth) {
         if (isStartDrawerOnLeft(drawerChild)) {
-            return clampProgress((drawerChild.getLeft() + drawerWidth) / (float) drawerWidth);
+            return Math.round((progress - 1f) * drawerWidth);
         }
-        return clampProgress((getWidth() - drawerChild.getLeft()) / (float) drawerWidth);
+        return Math.round(parentWidth - progress * drawerWidth);
     }
 
     private float clampProgress(float progress) {
-        return Math.max(0, Math.min(1, progress));
+        return Math.max(0f, Math.min(1f, progress));
     }
 
     private boolean isDrawerClosed() {
-        return getDrawerProgress(findDrawerChild()) <= DRAWER_CLOSED_EPSILON;
+        return drawerProgress <= DRAWER_CLOSED_EPSILON;
     }
 
     private void notifyNativeGestureStarted(MotionEvent event) {
@@ -548,18 +968,18 @@ public class HybridDrawerLayout extends DrawerLayout {
         recycleVelocityTracker();
         closeDragCandidate = false;
         openDragCandidate = false;
+        tapOutsideDrawerCandidate = false;
         activeDragMode = DRAG_NONE;
         activeDrawerChild = null;
         activeNativeGestureView = null;
-        dragStartProgress = 0;
+        dragStartProgress = 0f;
         nativeGestureStarted = false;
     }
 
     private float getXVelocity() {
         if (velocityTracker == null) {
-            return 0;
+            return 0f;
         }
-
         velocityTracker.computeCurrentVelocity(1000);
         return velocityTracker.getXVelocity();
     }
@@ -568,11 +988,11 @@ public class HybridDrawerLayout extends DrawerLayout {
         if (velocityTracker == null) {
             return;
         }
-
         velocityTracker.recycle();
         velocityTracker = null;
     }
 
+    @Nullable
     private View findDrawerChild() {
         for (int i = getChildCount() - 1; i >= 0; i--) {
             View child = getChildAt(i);
@@ -583,9 +1003,9 @@ public class HybridDrawerLayout extends DrawerLayout {
         return null;
     }
 
+    @Nullable
     private View findNativeGestureView(View view, float x, float y) {
-        if (view instanceof ViewGroup) {
-            ViewGroup group = (ViewGroup) view;
+        if (view instanceof ViewGroup group) {
             for (int i = group.getChildCount() - 1; i >= 0; i--) {
                 View child = group.getChildAt(i);
                 if (child.getVisibility() != VISIBLE || !isPointInsideChild(child, x, y)) {
@@ -600,7 +1020,6 @@ public class HybridDrawerLayout extends DrawerLayout {
                 }
             }
         }
-
         return view instanceof RootView ? view : null;
     }
 
@@ -611,13 +1030,14 @@ public class HybridDrawerLayout extends DrawerLayout {
                 && y >= top && y < top + child.getHeight();
     }
 
+    @Nullable
     private Activity findActivity() {
         Context context = getContext();
-        while (context instanceof ContextWrapper) {
-            if (context instanceof Activity) {
-                return (Activity) context;
+        while (context instanceof ContextWrapper wrapper) {
+            if (context instanceof Activity activity) {
+                return activity;
             }
-            context = ((ContextWrapper) context).getBaseContext();
+            context = wrapper.getBaseContext();
         }
         return null;
     }

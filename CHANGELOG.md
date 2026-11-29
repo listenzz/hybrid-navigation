@@ -1,5 +1,29 @@
 # Changelog
 
+## 5.0.0
+
+### 破坏性变更
+
+- **TurboModule 与单 Host 收敛**：移除独立 `NativeGarden` 模块（样式接口并入 `HBDNativeNavigation`，共 2 个 TurboModule）；聚焦单主窗口 / 单主 Activity 的单 Host 串行命令队列架构；移除 `onSwitchTab`、`navigator.state` / `setParams`、自定义 React TabBar 与旧版多 Host API。
+- **强类型 Promise 与结构化结果**：所有导航命令统一返回 `Promise<DispatchResult>`（`{ ok, code, message? }`）；`push` / `present` / `showModal` 及布局变体统一返回判别联合 `NavigationResult<T>`（`ok` / `cancel` / `blocked`）。
+- **多订阅制与 `setRoot` 选项化**：`Navigation.setInterceptor` / `setRootLayoutUpdateListener` 升级为 `addInterceptor` / `addRootLayoutUpdateListener` 并返回 `NavigationSubscription`；`router.addInterceptor` 同步返回 `NavigationSubscription`；`Navigation.setRoot` 第二个参数改为 `{ stickyAndroid?: boolean }`。
+- **三态屏幕方向**：移除 `forceScreenLandscape`，改为 `orientation: 'portrait' | 'landscape' | 'auto'`，支持运行时动态切换；iOS `AppDelegate` 旋转入口迁移至 `[[HBDOrientationCoordinator shared] supportedInterfaceOrientationsForWindow:window]`。
+- **强类型路由与布局**：支持通过声明合并 `NavigationParamList` 与 `CustomLayoutMap` 开启强类型路由和自定义容器校验；`Screen` 改为分布式联合，`Layout` 收紧为 `BuiltInLayout | CustomLayout`。
+- **iOS 公开符号前缀与头文件治理**：公开符号统一补齐 `HBD` / `hbd_` 前缀，移除遗留 `RCTBridge *bridge` 属性，并在 podspec 中隐藏内部头文件。
+
+### 新增
+
+- **Scene Lifecycle FSM**：双端原生基类（`HBDViewController` / `HybridFragment`）统一驱动六态生命周期（`created` / `mounted` / `first_rendered` / `visible` / `invisible` / `destroyed`），覆盖 React 与原生页面，新增 `useSceneState()`、`Navigation.getSceneState()`、`addLifecycleListener()` 与 `addGlobalLifecycleListener()`。
+- **Navigator 样式便捷方法**：新增 `navigator.updateOptions`、`navigator.updateTabBar`、`navigator.setTabItem` 与 `navigator.setMenuInteractive`。
+- **按需懒加载注册**：`Navigation.registerComponent` 支持 `{ options, lazy }` 跳过启动期组件求值。
+
+### 修复与现代化
+
+- **命令队列与 Reload 健壮性**：修复 Android 后台超时后命令幽灵执行、二次 Reload 未清理缓存布局、`ReactFragment` 进程恢复后未补挂载 Surface 的问题；修复 iOS Bridgeless 下 `RCTBridgeWillReloadNotification` 失效与 `invalidate` 取消语义；新 `setRoot` 入队自动 supersede 其前未执行的 `dispatch`。
+- **双端契约对齐**：修复 Android `popTo` 忽略容器 `sceneId` 导致 `stack > drawer > tabs` 下 DeepLink 失败的问题；对齐双端 `isStackRoot`、Drawer 内 `push`、Modal 禁止再 `present`、`dismiss`/`hideModal` 动画、`switchTab` 越界校验及容器化 `presentLayout`/`showModalLayout` 的 `currentRoute()` 字段。
+- **防御性与安全性**：修复 JS `LifecycleEventHandler` 页面销毁后状态回退为 `created`/`pending`、拦截器抛错泄漏结果监听、`useVisibleEffect` 误接 `async` 回调、`StackRouteHandler` 忽略 `target.mode` 与 `DeepLink` 前缀边界校验问题；收窄 iOS dismiss swizzle 避免误伤第三方原生弹窗；修复 iOS `updateOptions({ screenBackgroundColor })` 根视图同步与多处 `nil` 容器保护。
+- **Android `com.navigation.androidx` 现代化**：移除 `InternalFragment` 与 `DrawerLayout`/`ViewDragHelper` 反射，迁移至 `OnBackPressedCallback`，并在 `DrawerFragment` 动作被手势打断或销毁时保证回调收敛。
+
 ## 4.1.0
 
 ### 新增

@@ -4,6 +4,8 @@ import com.reactnative.hybridnavigation.R;
 
 import android.graphics.Color;
 import android.graphics.Outline;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.HapticFeedbackConstants;
@@ -16,12 +18,11 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.view.GravityCompat;
-import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.FragmentTransaction;
 import androidx.lifecycle.Lifecycle;
 
-public class DrawerFragment extends AwesomeFragment implements DrawerLayout.DrawerListener {
+public class DrawerFragment extends AwesomeFragment implements HybridDrawerLayout.DrawerListener {
 
     private static final String MIN_DRAWER_MARGIN_KEY = "MIN_DRAWER_MARGIN_KEY";
     private static final String MAX_DRAWER_WIDTH_KEY = "MAX_DRAWER_WIDTH_KEY";
@@ -29,7 +30,6 @@ public class DrawerFragment extends AwesomeFragment implements DrawerLayout.Draw
     private static final float DRAWER_ANIMATION_CONTENT_ELEVATION_DP = 16;
     private static final float DRAWER_ANIMATION_CONTENT_DIMMING_ALPHA = 0.08f;
     private static final float DRAWER_ANIMATION_MENU_OVERLAY_ALPHA = 0.34f;
-    private static final int DRAWER_MENU_BACKGROUND_COLOR = Color.rgb(245, 240, 230);
 
     private HybridDrawerLayout mDrawerLayout;
     private FrameLayout mContentLayout;
@@ -45,6 +45,10 @@ public class DrawerFragment extends AwesomeFragment implements DrawerLayout.Draw
     private boolean mDrawerUserDragging;
     private float mDrawerDragStartProgress;
     private boolean mMenuInteractive = true;
+    @Nullable
+    private Runnable mPendingDrawerActionCompletion;
+    @Nullable
+    private HybridDrawerLayout.DrawerListener mPendingDrawerActionListener;
 
     @Nullable
     @Override
@@ -56,11 +60,10 @@ public class DrawerFragment extends AwesomeFragment implements DrawerLayout.Draw
         mContentCornerRadius = AppUtils.dp2px(requireContext(), DRAWER_ANIMATION_CONTENT_CORNER_RADIUS_DP);
         mContentElevation = AppUtils.dp2px(requireContext(), DRAWER_ANIMATION_CONTENT_ELEVATION_DP);
 
-        mDrawerLayout.setBackgroundColor(DRAWER_MENU_BACKGROUND_COLOR);
         mDrawerLayout.setScrimColor(Color.TRANSPARENT);
         mDrawerLayout.setDrawerElevation(0);
         mDrawerLayout.addDrawerListener(this);
-        mMenuLayout.setBackgroundColor(DRAWER_MENU_BACKGROUND_COLOR);
+        syncMenuBackdropColor();
 
         if (savedInstanceState != null) {
             mMinDrawerMargin = savedInstanceState.getInt(MIN_DRAWER_MARGIN_KEY, 64);
@@ -81,7 +84,7 @@ public class DrawerFragment extends AwesomeFragment implements DrawerLayout.Draw
         }
         int margin2 = screenWidth - maxDrawerWidth;
         int margin = Math.max(margin1, margin2);
-        layoutParams.rightMargin = margin - AppUtils.dp2px(requireContext(), 64);
+        layoutParams.rightMargin = margin;
         mMenuLayout.setLayoutParams(layoutParams);
 
         setupDrawerChromeViews();
@@ -93,6 +96,7 @@ public class DrawerFragment extends AwesomeFragment implements DrawerLayout.Draw
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
         if (savedInstanceState != null) {
+            syncMenuBackdropColor();
             bringDrawerChromeToFront();
             return;
         }
@@ -106,6 +110,7 @@ public class DrawerFragment extends AwesomeFragment implements DrawerLayout.Draw
 
         addContentFragment();
         addMenuFragment();
+        syncMenuBackdropColor();
         bringDrawerChromeToFront();
         updateMenuGestureState();
     }
@@ -168,6 +173,7 @@ public class DrawerFragment extends AwesomeFragment implements DrawerLayout.Draw
 
     @Override
     public void onDestroyView() {
+        settlePendingDrawerAction();
         mDrawerLayout.removeDrawerListener(this);
         super.onDestroyView();
     }
@@ -195,6 +201,18 @@ public class DrawerFragment extends AwesomeFragment implements DrawerLayout.Draw
             return true;
         }
         return super.onBackPressed();
+    }
+
+    @Override
+    public boolean canConsumeBackPressed() {
+        if (!isAdded()) {
+            return false;
+        }
+        if (isMenuOpened()) {
+            return true;
+        }
+        AwesomeFragment content = getContentFragment();
+        return content != null && content.canConsumeBackPressed();
     }
 
     private boolean closed = true;
@@ -230,12 +248,14 @@ public class DrawerFragment extends AwesomeFragment implements DrawerLayout.Draw
             applyDrawerProgress(drawerView, 0);
             updateMenuGestureState();
             setNeedsStatusBarAppearanceUpdate();
+            setNeedsBackPressedCallbackUpdate();
         } else if (slideOffset == 1) {
             opened = true;
             closed = false;
             closing = false;
             applyDrawerProgress(drawerView, 1);
             updateMenuGestureState();
+            setNeedsBackPressedCallbackUpdate();
         }
     }
 
@@ -260,6 +280,7 @@ public class DrawerFragment extends AwesomeFragment implements DrawerLayout.Draw
             View menuView = menu.requireView();
             menuView.setClickable(true);
             updateMenuGestureState();
+            setNeedsBackPressedCallbackUpdate();
         });
     }
 
@@ -280,16 +301,17 @@ public class DrawerFragment extends AwesomeFragment implements DrawerLayout.Draw
                     .setMaxLifecycle(menu, Lifecycle.State.STARTED)
                     .commit();
             updateMenuGestureState();
+            setNeedsBackPressedCallbackUpdate();
         });
     }
 
     @Override
     public void onDrawerStateChanged(int newState) {
-        if (newState == DrawerLayout.STATE_DRAGGING) {
+        if (newState == HybridDrawerLayout.STATE_DRAGGING) {
             mDrawerUserDragging = true;
             mDrawerGestureHapticPerformed = false;
             mDrawerDragStartProgress = mDrawerProgress;
-        } else if (newState == DrawerLayout.STATE_IDLE) {
+        } else if (newState == HybridDrawerLayout.STATE_IDLE) {
             mDrawerUserDragging = false;
             mDrawerGestureHapticPerformed = false;
         }
@@ -356,6 +378,47 @@ public class DrawerFragment extends AwesomeFragment implements DrawerLayout.Draw
         });
     }
 
+    private void settlePendingDrawerAction() {
+        HybridDrawerLayout.DrawerListener listener = mPendingDrawerActionListener;
+        Runnable completion = mPendingDrawerActionCompletion;
+        mPendingDrawerActionListener = null;
+        mPendingDrawerActionCompletion = null;
+        if (listener != null && mDrawerLayout != null) {
+            mDrawerLayout.removeDrawerListener(listener);
+        }
+        if (completion != null) {
+            completion.run();
+        }
+    }
+
+    private void awaitDrawerSettle(@NonNull Runnable completion, boolean expectOpen) {
+        settlePendingDrawerAction();
+        mPendingDrawerActionCompletion = completion;
+        HybridDrawerLayout.DrawerListener listener = new HybridDrawerLayout.SimpleDrawerListener() {
+            @Override
+            public void onDrawerOpened(@NonNull View drawerView) {
+                settlePendingDrawerAction();
+            }
+
+            @Override
+            public void onDrawerClosed(@NonNull View drawerView) {
+                settlePendingDrawerAction();
+            }
+
+            @Override
+            public void onDrawerStateChanged(int newState) {
+                if (newState == HybridDrawerLayout.STATE_IDLE) {
+                    boolean openedNow = isMenuOpened();
+                    if (openedNow == expectOpen || mDrawerProgress == 0f || mDrawerProgress == 1f) {
+                        settlePendingDrawerAction();
+                    }
+                }
+            }
+        };
+        mPendingDrawerActionListener = listener;
+        mDrawerLayout.addDrawerListener(listener);
+    }
+
     public void openMenu(@NonNull Runnable completion) {
         if (isMenuOpened()) {
             completion.run();
@@ -366,17 +429,15 @@ public class DrawerFragment extends AwesomeFragment implements DrawerLayout.Draw
             throw new IllegalStateException("No drawer");
         }
 
-        mDrawerLayout.addDrawerListener(new DrawerLayout.SimpleDrawerListener() {
-            @Override
-            public void onDrawerOpened(View drawerView) {
-                mDrawerLayout.removeDrawerListener(this);
-                completion.run();
-            }
-        });
+        awaitDrawerSettle(completion, true);
 
         scheduleTaskAtStarted(() -> {
+            if (mDrawerLayout == null) {
+                settlePendingDrawerAction();
+                return;
+            }
             showMenuFragment();
-            mDrawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_UNLOCKED, GravityCompat.START);
+            mDrawerLayout.setDrawerLockMode(HybridDrawerLayout.LOCK_MODE_UNLOCKED, GravityCompat.START);
             mDrawerLayout.openDrawer(GravityCompat.START);
         });
     }
@@ -391,15 +452,13 @@ public class DrawerFragment extends AwesomeFragment implements DrawerLayout.Draw
             throw new IllegalStateException("No drawer");
         }
 
-        mDrawerLayout.addDrawerListener(new DrawerLayout.SimpleDrawerListener() {
-            @Override
-            public void onDrawerClosed(View drawerView) {
-                mDrawerLayout.removeDrawerListener(this);
-                completion.run();
-            }
-        });
+        awaitDrawerSettle(completion, false);
 
         scheduleTaskAtStarted(() -> {
+            if (mDrawerLayout == null) {
+                settlePendingDrawerAction();
+                return;
+            }
             mDrawerLayout.closeDrawer(GravityCompat.START);
         });
     }
@@ -416,6 +475,7 @@ public class DrawerFragment extends AwesomeFragment implements DrawerLayout.Draw
         fragmentManager.beginTransaction()
                 .show(menu)
                 .commitNow();
+        syncMenuBackdropColor();
         bringDrawerChromeToFront();
     }
 
@@ -491,6 +551,7 @@ public class DrawerFragment extends AwesomeFragment implements DrawerLayout.Draw
     private void applyDrawerProgress(@NonNull View drawerView, float progress) {
         progress = Math.max(0, Math.min(1, progress));
         mDrawerProgress = progress;
+        syncMenuBackdropColor();
 
         int drawerWidth = drawerView.getWidth();
         drawerView.setTranslationX(drawerWidth * (1 - progress));
@@ -501,6 +562,105 @@ public class DrawerFragment extends AwesomeFragment implements DrawerLayout.Draw
 
         mContentDimmingView.setAlpha(DRAWER_ANIMATION_CONTENT_DIMMING_ALPHA * progress);
         mMenuGradientOverlayView.setAlpha(1 - progress);
+    }
+
+    private void syncMenuBackdropColor() {
+        if (mDrawerLayout == null || mMenuLayout == null) {
+            return;
+        }
+        int backdropColor = resolveMenuBackgroundColor();
+        mDrawerLayout.setBackgroundColor(backdropColor);
+        mMenuLayout.setBackgroundColor(backdropColor);
+    }
+
+    private int resolveMenuBackgroundColor() {
+        AwesomeFragment menu = getPrimaryMenuFragmentForBackdrop();
+        if (menu != null) {
+            Integer viewColor = resolveOpaqueBackgroundColor(menu.getView());
+            if (viewColor != null) {
+                return viewColor;
+            }
+            if (menu.mStyle != null) {
+                return menu.mStyle.getScreenBackgroundColor();
+            }
+        }
+
+        if (mStyle != null) {
+            return mStyle.getScreenBackgroundColor();
+        }
+        return Color.WHITE;
+    }
+
+    @Nullable
+    private AwesomeFragment getPrimaryMenuFragmentForBackdrop() {
+        AwesomeFragment current = getMenuFragment();
+        for (int depth = 0; depth < 8 && current != null; depth++) {
+            if (current instanceof TabBarFragment) {
+                AwesomeFragment selected = ((TabBarFragment) current).getSelectedFragment();
+                if (selected == null) {
+                    break;
+                }
+                current = selected;
+            } else if (current instanceof StackFragment) {
+                AwesomeFragment top = ((StackFragment) current).getTopFragment();
+                if (top == null) {
+                    break;
+                }
+                current = top;
+            } else {
+                break;
+            }
+        }
+        return current;
+    }
+
+    @Nullable
+    private Integer resolveOpaqueBackgroundColor(@Nullable View rootView) {
+        if (rootView == null || rootView.getWidth() <= 0 || rootView.getHeight() <= 0) {
+            return null;
+        }
+        Integer resolved = extractOpaqueColor(rootView);
+        View current = rootView;
+        for (int depth = 0; depth < 8 && current instanceof ViewGroup; depth++) {
+            ViewGroup group = (ViewGroup) current;
+            View fullBoundsChild = null;
+            for (int index = group.getChildCount() - 1; index >= 0; index--) {
+                View child = group.getChildAt(index);
+                if (child.getVisibility() != View.VISIBLE || child.getAlpha() < 0.99f) {
+                    continue;
+                }
+                if (child.getLeft() <= 1 && child.getTop() <= 1 &&
+                        child.getRight() >= group.getWidth() - 1 &&
+                        child.getBottom() >= group.getHeight() - 1) {
+                    fullBoundsChild = child;
+                    break;
+                }
+            }
+            if (fullBoundsChild == null) {
+                break;
+            }
+            Integer childColor = extractOpaqueColor(fullBoundsChild);
+            if (childColor != null) {
+                resolved = childColor;
+            }
+            current = fullBoundsChild;
+        }
+        return resolved;
+    }
+
+    @Nullable
+    private Integer extractOpaqueColor(@Nullable View view) {
+        if (view == null || view.getVisibility() != View.VISIBLE || view.getAlpha() < 0.99f) {
+            return null;
+        }
+        Drawable background = view.getBackground();
+        if (background instanceof ColorDrawable) {
+            int color = ((ColorDrawable) background).getColor();
+            if (Color.alpha(color) >= 253) {
+                return color;
+            }
+        }
+        return null;
     }
 
     private void maybePerformDrawerGestureHaptic(float progress) {
@@ -542,8 +702,8 @@ public class DrawerFragment extends AwesomeFragment implements DrawerLayout.Draw
         boolean canOpenByGesture = isResumed() && isDrawerStackRoot() && mMenuInteractive && isContentStackRoot();
         mDrawerLayout.setOpenGestureEnabled(canOpenByGesture);
         mDrawerLayout.setDrawerLockMode(drawerVisible || canOpenByGesture
-                ? DrawerLayout.LOCK_MODE_UNLOCKED
-                : DrawerLayout.LOCK_MODE_LOCKED_CLOSED, GravityCompat.START);
+                ? HybridDrawerLayout.LOCK_MODE_UNLOCKED
+                : HybridDrawerLayout.LOCK_MODE_LOCKED_CLOSED, GravityCompat.START);
     }
 
     private void requestMenuGestureStateUpdate() {

@@ -1,9 +1,37 @@
-import NativeNavigation from '../NativeNavigation';
+import NativeNavigation, { DispatchResultWire } from '../NativeNavigation';
 import { NavigationItem } from '../Options';
-import { BuildInLayout, Layout } from '../Route';
+import type { BuildInLayout, DispatchResult, DispatchResultCode, Layout } from '../Route';
+
+const VALID_DISPATCH_CODES = new Set<DispatchResultCode>([
+	'ok',
+	'intercepted',
+	'scene_not_found',
+	'already_presenting',
+	'not_ready',
+	'superseded',
+	'invalid_action',
+	'host_unavailable',
+]);
+
+export function normalizeDispatchResult(
+	wire: DispatchResultWire | null | undefined,
+): DispatchResult {
+	if (!wire) {
+		return { ok: false, code: 'invalid_action' };
+	}
+	const code: DispatchResultCode = VALID_DISPATCH_CODES.has(wire.code as DispatchResultCode)
+		? (wire.code as DispatchResultCode)
+		: wire.ok
+			? 'ok'
+			: 'invalid_action';
+	return wire.message
+		? { ok: Boolean(wire.ok), code, message: wire.message }
+		: { ok: Boolean(wire.ok), code };
+}
 
 export interface DispatchParams {
 	animated?: boolean;
+	enabled?: boolean;
 	moduleName?: string;
 	from?: string | number;
 	to?: string | number;
@@ -15,7 +43,7 @@ export interface DispatchParams {
 	[index: string]: any;
 }
 
-interface InterceptParams {
+export interface InterceptParams {
 	sceneId: string;
 	from?: number | string;
 	to?: number | string;
@@ -28,9 +56,13 @@ export type NavigationInterceptor = (
 ) => boolean | Promise<boolean>;
 
 export default class DispatchCommandHandler {
-	private interceptor: NavigationInterceptor = () => false;
+	private interceptors: NavigationInterceptor[] = [];
 
-	async dispatch(sceneId: string, action: string, params: DispatchParams): Promise<boolean> {
+	async dispatch(
+		sceneId: string,
+		action: string,
+		params: DispatchParams,
+	): Promise<DispatchResult> {
 		const { from, to, props } = params;
 		const intercepted = await this.intercept(action, {
 			sceneId,
@@ -40,28 +72,30 @@ export default class DispatchCommandHandler {
 		});
 
 		if (intercepted) {
-			return false;
+			return { ok: false, code: 'intercepted' };
 		}
-		return new Promise<boolean>(resolve => {
-			NativeNavigation.dispatch(sceneId, action, params, (_, result) => {
-				resolve(result);
-			});
-		});
+		const wire = await NativeNavigation.dispatch(sceneId, action, params);
+		return normalizeDispatchResult(wire);
 	}
 
-	private intercept(action: string, params: InterceptParams) {
-		if (!this.interceptor) {
-			return Promise.resolve(false);
+	private async intercept(action: string, params: InterceptParams): Promise<boolean> {
+		for (const interceptor of this.interceptors.slice()) {
+			const result = interceptor(action, params);
+			const intercepted = result instanceof Promise ? await result : result;
+			if (intercepted) {
+				return true;
+			}
 		}
-
-		const result = this.interceptor(action, params);
-		if (result instanceof Promise) {
-			return result;
-		}
-		return Promise.resolve(result);
+		return false;
 	}
 
-	setInterceptor(interceptor: NavigationInterceptor) {
-		this.interceptor = interceptor;
+	addInterceptor(interceptor: NavigationInterceptor) {
+		this.interceptors.push(interceptor);
+	}
+
+	removeInterceptor(interceptor: NavigationInterceptor) {
+		this.interceptors = this.interceptors.filter(item => item !== interceptor);
 	}
 }
+
+export const dispatchHandler = new DispatchCommandHandler();

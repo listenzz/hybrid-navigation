@@ -28,6 +28,7 @@ interface DefaultOptions {
   statusBarStyle?: 'light-content' | 'dark-content';
   navigationBarColorAndroid?: string;
   displayCutoutWhenLandscapeAndroid?: boolean;
+  orientation?: 'portrait' | 'landscape' | 'auto';
 
   tabBarBackgroundColor?: string;
   tabBarShadowImage?: {
@@ -42,14 +43,43 @@ interface DefaultOptions {
 
 ## 页面样式
 
-页面级样式可通过两种方式设置：
+页面级样式可通过三种方式设置：
 
 1. 组件静态配置：`withNavigationItem(item)`
-2. 运行时更新：`Navigation.updateOptions(sceneId, options)`
+2. 注册期静态配置（支持懒加载）：`Navigation.registerComponent(appKey, provider, { options: item })`
+3. 运行时更新：`Navigation.updateOptions(sceneId, options)`
+
+### 按需懒加载注册
+
+当页面模块较多时，可以在 `Navigation.registerComponent` 的第三个参数中传入静态 `options` 或 `lazy: true`，这样注册阶段不会立即执行组件 provider，直到页面首次打开时才加载对应模块：
+
+```ts
+Navigation.registerComponent(
+  'Detail',
+  () => require('./Detail').default,
+  {
+    path: '/detail/:id',
+    options: {
+      statusBarStyle: 'light-content',
+    },
+  },
+);
+
+// 无静态页面配置时可直接声明 lazy: true
+Navigation.registerComponent(
+  'About',
+  () => require('./About').default,
+  { lazy: true },
+);
+```
+
+> 启用懒加载（传入 `options` 或 `lazy: true`）时，组件上的 `withNavigationItem` 静态配置会被忽略；两者均未传时保持原有 `withNavigationItem` 兼容行为（注册期会执行 provider 读取静态配置）。
 
 ### NavigationOption
 
 ```ts
+type ScreenOrientation = 'portrait' | 'landscape' | 'auto';
+
 interface NavigationOption {
   screenBackgroundColor?: string;
   statusBarHidden?: boolean;
@@ -59,6 +89,7 @@ interface NavigationOption {
   displayCutoutWhenLandscapeAndroid?: boolean;
   homeIndicatorAutoHiddenIOS?: boolean;
   backInteractive?: boolean;
+  orientation?: ScreenOrientation;
 }
 ```
 
@@ -67,7 +98,6 @@ interface NavigationOption {
 ```ts
 interface NavigationItem extends NavigationOption {
   animatedTransition?: boolean;
-  forceScreenLandscape?: boolean;
   tabItem?: {
     title: string;
     icon?: { uri: string; scale?: number; height?: number; width?: number };
@@ -75,6 +105,29 @@ interface NavigationItem extends NavigationOption {
   };
 }
 ```
+
+## 屏幕方向（三态方向）
+
+v5.0 移除了 `forceScreenLandscape`，改为统一的三态 `orientation` 配置：
+
+- `'portrait'`：锁定竖屏（默认）
+- `'landscape'`：锁定横屏
+- `'auto'`：跟随系统自由旋转（iOS 手机为除倒置外全方向，iPad 为全方向；Android 为 `SCREEN_ORIENTATION_FULL_USER`）
+
+支持页面静态声明与运行时动态切换：
+
+```ts
+// 静态进入横屏
+export default withNavigationItem({
+  orientation: 'landscape',
+})(PlayerScreen);
+
+// 运行时切换方向
+Navigation.updateOptions(sceneId, { orientation: 'auto' });
+```
+
+- 通过 `showModal` 打开的弹窗默认继承下层页面的已解析方向；如需强制指定方向，可在 `showModal` 的 `options` 中传入 `orientation`。
+- 调用 `Navigation.setDefaultOptions` 更新全局默认样式不会覆盖当前前台页面已生效的方向状态。
 
 ## 状态栏
 

@@ -4,11 +4,11 @@
 
 @implementation UINavigationController (HBD)
 
-- (void)redirectToViewController:(UIViewController *)controller animated:(BOOL)animated {
-    [self redirectToViewController:controller target:self.topViewController animated:animated];
+- (void)hbd_redirectToViewController:(UIViewController *)controller animated:(BOOL)animated {
+    [self hbd_redirectToViewController:controller target:self.topViewController animated:animated];
 }
 
-- (void)redirectToViewController:(UIViewController *)controller target:(UIViewController *)target animated:(BOOL)animated {
+- (void)hbd_redirectToViewController:(UIViewController *)controller target:(UIViewController *)target animated:(BOOL)animated {
     NSMutableArray *children = [self.childViewControllers mutableCopy];
     NSUInteger index = [children indexOfObject:target];
     if (index == NSNotFound) {

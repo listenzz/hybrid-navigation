@@ -5,11 +5,11 @@ import android.os.Bundle;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.facebook.react.bridge.Callback;
 import com.facebook.react.bridge.ReadableArray;
 import com.facebook.react.bridge.ReadableMap;
 import com.navigation.androidx.AwesomeFragment;
 import com.navigation.androidx.DrawerFragment;
+import com.reactnative.hybridnavigation.DispatchResult;
 import com.reactnative.hybridnavigation.HybridFragment;
 import com.reactnative.hybridnavigation.Navigator;
 import com.reactnative.hybridnavigation.ReactDrawerFragment;
@@ -21,7 +21,7 @@ import java.util.List;
 
 public class DrawerNavigator implements Navigator {
 
-    private final List<String> supportActions = Arrays.asList("toggleMenu", "openMenu", "closeMenu");
+    private final List<String> supportActions = Arrays.asList("toggleMenu", "openMenu", "closeMenu", "setMenuInteractive");
 
     @Override
     @NonNull
@@ -144,19 +144,27 @@ public class DrawerNavigator implements Navigator {
     public void handleNavigation(@NonNull AwesomeFragment target, @NonNull String action, @NonNull ReadableMap extras, @NonNull Callback callback) {
         DrawerFragment drawerFragment = target.getDrawerFragment();
         if (drawerFragment == null) {
-            callback.invoke(null, false);
+            callback.invoke(DispatchResult.fail(DispatchResult.CODE_INVALID_ACTION, "Target scene is not inside a drawer."));
             return;
         }
 
         switch (action) {
             case "toggleMenu":
-                drawerFragment.toggleMenu(() -> callback.invoke(null, true));
+                drawerFragment.toggleMenu(() -> callback.invoke(DispatchResult.ok()));
                 break;
             case "openMenu":
-                drawerFragment.openMenu(() -> callback.invoke(null, true));
+                drawerFragment.openMenu(() -> callback.invoke(DispatchResult.ok()));
                 break;
             case "closeMenu":
-                drawerFragment.closeMenu(() -> callback.invoke(null, true));
+                drawerFragment.closeMenu(() -> callback.invoke(DispatchResult.ok()));
+                break;
+            case "setMenuInteractive":
+                boolean enabled = extras.hasKey("enabled") && extras.getBoolean("enabled");
+                drawerFragment.setMenuInteractive(enabled);
+                callback.invoke(DispatchResult.ok());
+                break;
+            default:
+                callback.invoke(DispatchResult.fail(DispatchResult.CODE_INVALID_ACTION, "Unsupported drawer action: " + action));
                 break;
         }
     }

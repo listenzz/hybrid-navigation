@@ -1,11 +1,12 @@
 #import "HBDTabBarController.h"
 
+#import "HBDFadeAnimation.h"
+#import "HBDGlobalStyle.h"
 #import "HBDReactViewController.h"
 #import "HBDUtils.h"
-#import "HBDFadeAnimation.h"
+#import "UIViewController+HBD.h"
 
 #import <React/RCTLog.h>
-
 
 @interface HBDTabBarController () <UITabBarControllerDelegate>
 
@@ -29,35 +30,50 @@
     [super viewDidLoad];
     self.definesPresentationContext = NO;
     self.delegate = self;
+    [self applyGlobalStyle:[self hbd_globalStyle]];
+}
+
+- (void)applyGlobalStyle:(HBDGlobalStyle *)style {
+    if (!style) {
+        return;
+    }
+    [style applyToTabBar:self.tabBar];
+    for (UIViewController *tab in self.viewControllers) {
+        HBDViewController *hbdvc = [self tabViewController:tab];
+        [hbdvc applyTabBarOptions:hbdvc.options];
+    }
 }
 
 - (void)setTabItem:(NSArray<NSDictionary *> *)options {
     for (NSDictionary *option in options) {
-        NSUInteger index = (NSUInteger) (option[@"index"] ? [option[@"index"] integerValue] : 0);
-		UIViewController *tab = self.viewControllers[index];
-		HBDViewController *hbdvc = [self tabViewController:tab];
-		[hbdvc updateTabBarItem:option];
+        NSUInteger index = (NSUInteger)(option[@"index"] ? [option[@"index"] integerValue] : 0);
+        if (index >= self.viewControllers.count) {
+            continue;
+        }
+        UIViewController *tab = self.viewControllers[index];
+        HBDViewController *hbdvc = [self tabViewController:tab];
+        [hbdvc updateTabBarItem:option];
     }
 }
 
 - (HBDViewController *)tabViewController:(UIViewController *)vc {
-	if ([vc isKindOfClass:[UINavigationController class]]) {
-		UINavigationController *nav = (UINavigationController *)vc;
-		return [self tabViewController:[nav.viewControllers firstObject]];
-	} else if ([vc isKindOfClass:[HBDViewController class]]) {
-		return (HBDViewController *)vc;
-	}
+    if ([vc isKindOfClass:[UINavigationController class]]) {
+        UINavigationController *nav = (UINavigationController *)vc;
+        return [self tabViewController:[nav.viewControllers firstObject]];
+    } else if ([vc isKindOfClass:[HBDViewController class]]) {
+        return (HBDViewController *)vc;
+    }
 
-	return nil;
+    return nil;
 }
 
 - (void)updateTabBar:(NSDictionary *)options {
     UITabBar *tabBar = self.tabBar;
     NSString *tabBarBackgroundColor = options[@"tabBarBackgroundColor"];
     if (tabBarBackgroundColor) {
-		if (@available(iOS 26.0, *)) {
-			// [tabBar setBackgroundColor: [HBDUtils colorWithHexString:tabBarBackgroundColor]];
-		} else {
+        if (@available(iOS 26.0, *)) {
+            //
+        } else {
             [tabBar standardAppearance].backgroundImage = [HBDUtils imageWithColor:[HBDUtils colorWithHexString:tabBarBackgroundColor]];
             [tabBar scrollEdgeAppearance].backgroundImage = [HBDUtils imageWithColor:[HBDUtils colorWithHexString:tabBarBackgroundColor]];
         }
@@ -79,37 +95,37 @@
     NSString *tabBarItemSelectedColor = options[@"tabBarItemSelectedColor"];
     NSString *tabBarItemNormalColor = options[@"tabBarItemNormalColor"];
 
-	if (tabBarItemSelectedColor) {
-		if (!tabBarItemNormalColor) {
-			tabBarItemNormalColor = @"#666666";
-		}
-		UITabBarItemAppearance *tabBarItem = [UITabBarItemAppearance new];
-		tabBarItem.normal.titleTextAttributes = @{
-			NSForegroundColorAttributeName: [HBDUtils colorWithHexString:tabBarItemNormalColor],
-		};
-		tabBarItem.normal.iconColor = [HBDUtils colorWithHexString:tabBarItemNormalColor];
-		tabBarItem.selected.titleTextAttributes = @{
-			NSForegroundColorAttributeName: [HBDUtils colorWithHexString:tabBarItemSelectedColor],
-		};
-		tabBarItem.selected.iconColor =  [HBDUtils colorWithHexString:tabBarItemSelectedColor];
-		tabBar.standardAppearance.stackedLayoutAppearance = tabBarItem;
-		tabBar.scrollEdgeAppearance.stackedLayoutAppearance = tabBarItem;
-		[UITabBar appearance].standardAppearance.stackedLayoutAppearance = tabBarItem;
-		[UITabBar appearance].scrollEdgeAppearance.stackedLayoutAppearance = tabBarItem;
-	}
+    if (tabBarItemSelectedColor) {
+        if (!tabBarItemNormalColor) {
+            tabBarItemNormalColor = @"#666666";
+        }
+        UITabBarItemAppearance *tabBarItem = [UITabBarItemAppearance new];
+        tabBarItem.normal.titleTextAttributes = @{
+            NSForegroundColorAttributeName: [HBDUtils colorWithHexString:tabBarItemNormalColor],
+        };
+        tabBarItem.normal.iconColor = [HBDUtils colorWithHexString:tabBarItemNormalColor];
+        tabBarItem.selected.titleTextAttributes = @{
+            NSForegroundColorAttributeName: [HBDUtils colorWithHexString:tabBarItemSelectedColor],
+        };
+        tabBarItem.selected.iconColor = [HBDUtils colorWithHexString:tabBarItemSelectedColor];
+        tabBar.standardAppearance.stackedLayoutAppearance = tabBarItem;
+        tabBar.scrollEdgeAppearance.stackedLayoutAppearance = tabBarItem;
+    }
 
-	for (UIViewController *tab in self.childViewControllers) {
-		HBDViewController *hbdvc = [self tabViewController:tab];
-		[hbdvc updateTabBarItem:hbdvc.options];
-	}
+    for (UIViewController *tab in self.childViewControllers) {
+        HBDViewController *hbdvc = [self tabViewController:tab];
+        [hbdvc applyTabBarOptions:hbdvc.options];
+    }
 }
 
-- (void)didReceiveResultCode:(NSInteger)resultCode resultData:(NSDictionary *)data requestCode:(NSInteger)requestCode {
-    [super didReceiveResultCode:resultCode resultData:data requestCode:requestCode];
+- (void)hbd_didReceiveResultCode:(NSInteger)resultCode resultData:(NSDictionary *)data requestCode:(NSInteger)requestCode {
+    [super hbd_didReceiveResultCode:resultCode resultData:data requestCode:requestCode];
 }
 
 - (void)setSelectedIndex:(NSUInteger)selectedIndex {
-    [self setSelectedViewController:self.viewControllers[selectedIndex]];
+    if (selectedIndex < self.viewControllers.count) {
+        [self setSelectedViewController:self.viewControllers[selectedIndex]];
+    }
 }
 
 - (BOOL)tabBarController:(UITabBarController *)tabBarController shouldSelectViewController:(UIViewController *)viewController {
@@ -117,7 +133,6 @@
 }
 
 - (id<UIViewControllerAnimatedTransitioning>)tabBarController:(UITabBarController *)tabBarController animationControllerForTransitionFromViewController:(UIViewController *)fromVC toViewController:(UIViewController *)toVC {
-
     if (toVC.viewLoaded) {
         return nil;
     }

@@ -34,9 +34,18 @@ public class FragmentHelper {
         addFragmentToBackStack(fragmentManager, containerId, fragment, animation, topFragment);
     }
 
+    public static void markContainerId(@NonNull AwesomeFragment fragment, int containerId) {
+        Bundle args = getArguments(fragment);
+        args.putInt(AwesomeFragment.ARGS_CONTAINER_ID, containerId);
+        if (!fragment.isStateSaved()) {
+            fragment.setArguments(args);
+        }
+    }
+
     static void addFragmentToBackStack(@NonNull FragmentManager fragmentManager, int containerId,
                                        @NonNull AwesomeFragment fragment, @NonNull TransitionAnimation animation,
                                        @Nullable AwesomeFragment predecessor) {
+        markContainerId(fragment, containerId);
         FragmentTransaction transaction = fragmentManager.beginTransaction();
         transaction.setReorderingAllowed(true);
         transaction.setTransition(FragmentTransaction.TRANSIT_FRAGMENT_OPEN);
@@ -57,6 +66,7 @@ public class FragmentHelper {
     }
 
     public static void addFragment(@NonNull FragmentManager fragmentManager, int containerId, @NonNull AwesomeFragment fragment, @NonNull Lifecycle.State maxLifecycle, boolean primary) {
+        markContainerId(fragment, containerId);
         FragmentTransaction transaction = fragmentManager.beginTransaction();
         transaction.add(containerId, fragment, fragment.getSceneId());
         if (primary) {
@@ -220,6 +230,7 @@ public class FragmentHelper {
             return;
         }
 
+        markContainerId(fragment, containerId);
         FragmentTransaction transaction = fragmentManager.beginTransaction();
         transaction.setReorderingAllowed(true);
         transaction.setTransition(FragmentTransaction.TRANSIT_FRAGMENT_OPEN);

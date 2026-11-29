@@ -1,5 +1,6 @@
 #import "HBDDrawerController.h"
 
+#import "HBDGlobalStyle.h"
 #import "HBDUtils.h"
 #import "UIViewController+HBD.h"
 
@@ -115,9 +116,15 @@ static const CGFloat HBDDrawerMenuOverlayMaxAlpha = 0.34;
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
     [self.contentController beginAppearanceTransition:YES animated:animated];
-    [self.contentController endAppearanceTransition];
     if (self.isMenuOpened) {
         [self.menuController beginAppearanceTransition:YES animated:animated];
+    }
+}
+
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    [self.contentController endAppearanceTransition];
+    if (self.isMenuOpened) {
         [self.menuController endAppearanceTransition];
     }
 }
@@ -125,9 +132,15 @@ static const CGFloat HBDDrawerMenuOverlayMaxAlpha = 0.34;
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
     [self.contentController beginAppearanceTransition:NO animated:animated];
-    [self.contentController endAppearanceTransition];
     if (self.isMenuOpened) {
         [self.menuController beginAppearanceTransition:NO animated:animated];
+    }
+}
+
+- (void)viewDidDisappear:(BOOL)animated {
+    [super viewDidDisappear:animated];
+    [self.contentController endAppearanceTransition];
+    if (self.isMenuOpened) {
         [self.menuController endAppearanceTransition];
     }
 }
@@ -238,7 +251,7 @@ static const CGFloat HBDDrawerMenuOverlayMaxAlpha = 0.34;
 
     UIView *menuHolderView = [[UIView alloc] initWithFrame:self.view.bounds];
     menuHolderView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    menuHolderView.backgroundColor = [UIColor colorWithRed:0.96 green:0.94 blue:0.90 alpha:1.0];
+    menuHolderView.backgroundColor = [self hbd_globalStyle].screenBackgroundColor ?: UIColor.whiteColor;
     self.menuHolderView = menuHolderView;
 
     [self.view insertSubview:menuHolderView belowSubview:self.contentWrapperView];
@@ -256,6 +269,7 @@ static const CGFloat HBDDrawerMenuOverlayMaxAlpha = 0.34;
     if (shouldMoveToParent) {
         [menu didMoveToParentViewController:self];
     }
+    menuHolderView.backgroundColor = [self resolvedMenuBackgroundColor];
 
     UIView *menuGradientOverlayView = [[UIView alloc] initWithFrame:CGRectZero];
     menuGradientOverlayView.userInteractionEnabled = NO;
@@ -265,9 +279,10 @@ static const CGFloat HBDDrawerMenuOverlayMaxAlpha = 0.34;
     menuGradientOverlayLayer.colors = @[
         (__bridge id)[UIColor colorWithWhite:0 alpha:HBDDrawerMenuOverlayMaxAlpha * 0.32].CGColor,
         (__bridge id)[UIColor colorWithWhite:0 alpha:HBDDrawerMenuOverlayMaxAlpha * 0.6].CGColor,
+        (__bridge id)[UIColor colorWithWhite:0 alpha:HBDDrawerMenuOverlayMaxAlpha].CGColor,
         (__bridge id)[UIColor colorWithWhite:0 alpha:HBDDrawerMenuOverlayMaxAlpha].CGColor
     ];
-    menuGradientOverlayLayer.locations = @[@0, @0.55, @1];
+    menuGradientOverlayLayer.locations = @[@0, @0.55, @1, @1];
     [menuGradientOverlayView.layer addSublayer:menuGradientOverlayLayer];
     [menuHolderView addSubview:menuGradientOverlayView];
     self.menuGradientOverlayView = menuGradientOverlayView;
@@ -726,13 +741,20 @@ static const CGFloat HBDDrawerMenuOverlayMaxAlpha = 0.34;
     CGFloat height = CGRectGetHeight(self.view.bounds);
 
     if (self.menuHolderView) {
+        CGFloat totalWidth = CGRectGetWidth(self.view.bounds);
+        CGFloat menuRatio = totalWidth > 0 ? MIN(1.0, MAX(0.0, menuWidth / totalWidth)) : 1.0;
         self.menuHolderView.frame = self.view.bounds;
+        self.menuHolderView.backgroundColor = [self resolvedMenuBackgroundColor];
         self.menuController.view.frame = CGRectMake(0, 0, menuWidth, height);
         self.menuController.view.transform = CGAffineTransformIdentity;
         self.menuController.view.alpha = 1;
 
-        self.menuGradientOverlayView.frame = CGRectMake(0, 0, menuWidth, height);
+        self.menuGradientOverlayView.frame = self.view.bounds;
+        [CATransaction begin];
+        [CATransaction setDisableActions:YES];
         self.menuGradientOverlayLayer.frame = self.menuGradientOverlayView.bounds;
+        self.menuGradientOverlayLayer.locations = @[@0, @(menuRatio * 0.55), @(menuRatio), @1];
+        [CATransaction commit];
         self.menuGradientOverlayView.alpha = 1 - progress;
     }
 
@@ -775,6 +797,105 @@ static const CGFloat HBDDrawerMenuOverlayMaxAlpha = 0.34;
     }
 
     self.contentWrapperView.layer.shadowOpacity = HBDDrawerContentShadowOpacity * progress;
+}
+
+- (UIViewController *)primaryMenuControllerForBackdrop {
+    UIViewController *controller = self.menuController;
+    for (NSInteger depth = 0; depth < 8 && controller; depth++) {
+        if ([controller isKindOfClass:[UITabBarController class]]) {
+            UIViewController *selected = ((UITabBarController *)controller).selectedViewController;
+            if (!selected) {
+                break;
+            }
+            controller = selected;
+        } else if ([controller isKindOfClass:[UINavigationController class]]) {
+            UIViewController *top = ((UINavigationController *)controller).topViewController;
+            if (!top) {
+                break;
+            }
+            controller = top;
+        } else {
+            break;
+        }
+    }
+    return controller;
+}
+
+- (nullable UIColor *)opaqueBackgroundColorOfView:(UIView *)view {
+    if (!view || view.hidden || view.alpha < 0.99) {
+        return nil;
+    }
+
+    UIColor *color = view.backgroundColor;
+    if (!color && view.layer.backgroundColor) {
+        color = [UIColor colorWithCGColor:view.layer.backgroundColor];
+    }
+    if (!color) {
+        return nil;
+    }
+
+    UIColor *resolvedColor = color;
+    if (@available(iOS 13.0, *)) {
+        resolvedColor = [color resolvedColorWithTraitCollection:self.traitCollection];
+    }
+    return CGColorGetAlpha(resolvedColor.CGColor) >= 0.99 ? color : nil;
+}
+
+- (nullable UIColor *)resolvedOpaqueBackgroundColorInView:(UIView *)rootView {
+    if (!rootView || CGRectIsEmpty(rootView.bounds)) {
+        return nil;
+    }
+
+    CGRect targetBounds = rootView.bounds;
+    UIColor *resolved = [self opaqueBackgroundColorOfView:rootView];
+
+    UIView *current = rootView;
+    for (NSInteger depth = 0; depth < 8; depth++) {
+        UIView *fullBoundsChild = nil;
+        for (UIView *subview in current.subviews.reverseObjectEnumerator) {
+            if (subview.hidden || subview.alpha < 0.99) {
+                continue;
+            }
+            CGRect frameInRoot = [subview convertRect:subview.bounds toView:rootView];
+            BOOL coversRoot = CGRectGetMinX(frameInRoot) <= CGRectGetMinX(targetBounds) + 1.0 &&
+                              CGRectGetMinY(frameInRoot) <= CGRectGetMinY(targetBounds) + 1.0 &&
+                              CGRectGetMaxX(frameInRoot) >= CGRectGetMaxX(targetBounds) - 1.0 &&
+                              CGRectGetMaxY(frameInRoot) >= CGRectGetMaxY(targetBounds) - 1.0;
+            if (coversRoot) {
+                fullBoundsChild = subview;
+                break;
+            }
+        }
+        if (!fullBoundsChild) {
+            break;
+        }
+        UIColor *childColor = [self opaqueBackgroundColorOfView:fullBoundsChild];
+        if (childColor) {
+            resolved = childColor;
+        }
+        current = fullBoundsChild;
+    }
+
+    return resolved;
+}
+
+- (UIColor *)resolvedMenuBackgroundColor {
+    UIViewController *primaryMenu = [self primaryMenuControllerForBackdrop];
+    if (primaryMenu.isViewLoaded) {
+        UIColor *color = [self resolvedOpaqueBackgroundColorInView:primaryMenu.view];
+        if (color) {
+            return color;
+        }
+    }
+
+    if (self.menuController.isViewLoaded) {
+        UIColor *color = [self resolvedOpaqueBackgroundColorInView:self.menuController.view];
+        if (color) {
+            return color;
+        }
+    }
+
+    return [self hbd_globalStyle].screenBackgroundColor ?: UIColor.whiteColor;
 }
 
 - (CGFloat)contentCornerRadiusForDrawerProgress:(CGFloat)progress {

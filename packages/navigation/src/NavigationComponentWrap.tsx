@@ -1,12 +1,15 @@
 import React, { useEffect } from 'react';
 import type { NavigationItem } from './Options';
+import type { HasTypedRoutes, RouteName, RoutePropsOf } from './Route';
 import { Navigator, NavigationContext } from './Navigator';
-import Navigation from './Navigation';
+import NativeNavigation from './NativeNavigation';
 
-export interface NavigationProps {
-	navigator: Navigator;
+export type NavigationProps<Name extends RouteName = RouteName> = (HasTypedRoutes extends true
+	? RoutePropsOf<Name>
+	: Record<string, any>) & {
+	navigator: Navigator<Name>;
 	sceneId: string;
-}
+};
 
 interface NativeProps {
 	sceneId: string;
@@ -28,10 +31,7 @@ export function withNavigation(moduleName: string) {
 				}
 
 				useEffect(() => {
-					Navigation.signalFirstRenderComplete(sceneId);
-					return () => {
-						Navigator.unmount(sceneId);
-					};
+					NativeNavigation.signalFirstRenderComplete(sceneId);
 				}, [sceneId]);
 
 				const injected = {
@@ -53,7 +53,7 @@ export function withNavigation(moduleName: string) {
 
 export function withNavigationItem(item: NavigationItem) {
 	return function (WrappedComponent: React.ComponentType<any>): React.ComponentType<any> {
-		let navigationItem = (WrappedComponent as any).navigationItem;
+		const navigationItem = (WrappedComponent as any).navigationItem;
 		if (navigationItem) {
 			(WrappedComponent as any).navigationItem = {
 				...navigationItem,

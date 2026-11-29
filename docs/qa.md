@@ -4,8 +4,8 @@
 
 需要排查「当前在哪个页面」或「整棵 UI 层级」时，可使用：
 
-- `Navigation.currentRoute(): Promise<Route>` — 返回当前可见页面的路由信息（sceneId、moduleName、mode 等），见 [容器与导航 - currentRoute](./navigation.md#currentroute)。
-- `Navigation.routeGraph(): Promise<RouteGraph[]>` — 返回整棵路由树（drawer/tabs/stack/screen 结构），见 [容器与导航 - routeGraph](./navigation.md#routegraph)。
+- `Navigation.currentRoute(): Promise<Route | null>` — 返回当前可见页面的路由信息（`sceneId`、`moduleName`、`mode` 等），见 [容器与导航 - currentRoute](./navigation.md#currentroute)。
+- `Navigation.routeGraph(): Promise<RouteGraph[]>` — 返回整棵路由树（`drawer`/`tabs`/`stack`/`screen` 结构），见 [容器与导航 - routeGraph](./navigation.md#routegraph)。
 
 在控制台打印或配合开发工具即可用于调试。
 
@@ -65,6 +65,21 @@ useVisibleEffect(() => {
   return () => subscription.remove();
 });
 ```
+
+### Android 预测性返回（Predictive Back）
+
+`ReactAppCompatActivity` 默认在根页面保持返回回调启用，以确保根页面的 JS `BackHandler` 与覆写的 `handleBackPressed()`（例如 `moveTaskToBack(false)`）正常工作。
+
+如果应用不需要在根页面自定义返回行为，希望在 Android 13+ 上直接启用系统「预测性返回桌面」动画，可在 `MainActivity` 中覆写 `isPredictiveBackToHomeEnabled()` 返回 `true`：
+
+```java
+@Override
+protected boolean isPredictiveBackToHomeEnabled() {
+    return true;
+}
+```
+
+开启后，当存在子页面栈、模态页、展开的抽屉或当前页设置了 `backInteractive: false` 时，框架仍会自动接管返回；回到根节点时则交由系统展示预测性返回动画。
 
 ## 如何实现 HOC
 

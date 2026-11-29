@@ -1,12 +1,15 @@
-#import <React/RCTBridge.h>
 #import "HBDNavigator.h"
 #import <ReactCommon/RCTHost.h>
 
-extern NSString *const ReactModuleRegistryDidCompletedNotification;
-extern const NSInteger ResultOK;
-extern const NSInteger ResultCancel;
-extern const NSInteger ResultBlock;
+NS_ASSUME_NONNULL_BEGIN
 
+extern NSString *const HBDReactModuleRegistryDidCompletedNotification;
+extern NSString *const HBDReactBridgeWillReloadNotification;
+extern const NSInteger HBDResultOK;
+extern const NSInteger HBDResultCancel;
+extern const NSInteger HBDResultBlock;
+
+@class HBDGlobalStyle;
 @class HBDReactBridgeManager;
 @class HBDViewController;
 
@@ -20,13 +23,14 @@ extern const NSInteger ResultBlock;
 
 + (instancetype)get;
 
-@property(nonatomic, strong, readonly) RCTBridge *bridge;
-@property(nonatomic, strong, readonly) RCTHost *rctHost;
-@property(nonatomic, weak) id <HBDReactBridgeManagerDelegate> delegate;
+@property(nonatomic, strong, readonly, nullable) RCTHost *rctHost;
+@property(nonatomic, strong) HBDGlobalStyle *globalStyle;
+@property(nonatomic, weak, nullable) id<HBDReactBridgeManagerDelegate> delegate;
 @property(nonatomic, assign, readonly, getter=isReactModuleRegisterCompleted) BOOL reactModuleRegisterCompleted;
 @property(nonatomic, assign, getter=isViewHierarchyReady) BOOL viewHierarchyReady;
 @property(nonatomic, assign) BOOL hasRootLayout;
-@property(nonatomic, copy) RCTResponseSenderBlock didSetRoot;
+@property(nonatomic, copy, nullable) HBDDispatchCompletion didSetRoot;
+@property(nonatomic, assign, readonly) NSUInteger activeCommandId;
 
 - (void)installWithReactHost:(RCTHost *)rctHost;
 
@@ -34,11 +38,11 @@ extern const NSInteger ResultBlock;
 
 - (BOOL)hasNativeModule:(NSString *)moduleName;
 
-- (Class)nativeModuleClass:(NSString *)moduleName;
+- (nullable Class)nativeModuleClass:(NSString *)moduleName;
 
-- (void)registerReactModule:(NSString *)moduleName options:(NSDictionary *)options;
+- (void)registerReactModule:(NSString *)moduleName options:(nullable NSDictionary *)options;
 
-- (NSDictionary *)reactModuleOptions:(NSString *)moduleName;
+- (nullable NSDictionary *)reactModuleOptions:(NSString *)moduleName;
 
 - (BOOL)hasReactModule:(NSString *)moduleName;
 
@@ -46,28 +50,40 @@ extern const NSInteger ResultBlock;
 
 - (void)endRegisterReactModule;
 
-- (HBDViewController *)viewControllerWithModuleName:(NSString *)moduleName props:(NSDictionary *)props options:(NSDictionary *)options;
+- (nullable HBDViewController *)viewControllerWithModuleName:(NSString *)moduleName props:(nullable NSDictionary *)props options:(nullable NSDictionary *)options;
 
-- (UIViewController *)viewControllerWithLayout:(NSDictionary *)layout;
+- (nullable UIViewController *)viewControllerWithLayout:(NSDictionary *)layout;
 
-- (UIViewController *)viewControllerBySceneId:(NSString *)sceneId;
+- (nullable UIViewController *)viewControllerBySceneId:(NSString *)sceneId;
 
-- (UIWindow *)mainWindow;
+- (nullable UIWindow *)mainWindow;
 
 - (void)setRootViewController:(UIViewController *)rootViewController;
 
 - (NSArray *)routeGraph;
 
-- (NSDictionary *)routeGraphWithViewController:(UIViewController *)vc;
+- (nullable NSDictionary *)routeGraphWithViewController:(UIViewController *)vc;
 
-- (HBDViewController *)primaryViewController;
+- (nullable HBDViewController *)primaryViewController;
 
-- (HBDViewController *)primaryViewControllerWithViewController:(UIViewController *)vc;
+- (nullable HBDViewController *)primaryViewControllerWithViewController:(nullable UIViewController *)vc;
 
-- (void)handleNavigationWithViewController:(UIViewController *)vc action:(NSString *)action extras:(NSDictionary *)extras callback:(RCTResponseSenderBlock)callback;
+- (nullable NSString *)findSceneIdByModuleName:(NSString *)moduleName;
+
+- (void)handleNavigationWithViewController:(UIViewController *)vc action:(NSString *)action extras:(NSDictionary *)extras completion:(HBDDispatchCompletion)completion;
+
+- (void)enqueueNavigationWithSceneId:(NSString *)sceneId action:(NSString *)action extras:(NSDictionary *)extras completion:(nullable HBDDispatchCompletion)completion;
+
+- (void)enqueueSetRootWithLayout:(NSDictionary *)layout completion:(nullable HBDDispatchCompletion)completion;
+
+- (void)runWhenViewHierarchyReady:(dispatch_block_t)task;
+
+- (void)runWhenViewHierarchyReady:(dispatch_block_t)task onCancelled:(nullable dispatch_block_t)onCancelled;
 
 - (void)registerNavigator:(id<HBDNavigator>)navigator;
 
 - (void)invalidate;
 
 @end
+
+NS_ASSUME_NONNULL_END

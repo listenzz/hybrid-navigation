@@ -1,6 +1,7 @@
 package com.reactnative.hybridnavigation;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.facebook.react.bridge.ReactApplicationContext;
 import com.facebook.react.bridge.ReactContext;
@@ -21,10 +22,13 @@ public class NativeEvent extends NativeEventSpec {
 		return NAME;
 	}
 
+	@Nullable
 	public static NativeEvent getInstance() {
 		ReactManager reactManager = ReactManager.get();
 		ReactContext reactContext = reactManager.getCurrentReactContext();
-		assert reactContext != null;
+		if (reactContext == null) {
+			return null;
+		}
 		return reactContext.getNativeModule(NativeEvent.class);
 	}
 

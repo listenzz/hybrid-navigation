@@ -1,6 +1,6 @@
 # 集成到以 RN 为主的项目
 
-> 本文档适用于 hybrid-navigation 3.x（React Native >= 0.83，新架构）。
+> 本文档适用于 hybrid-navigation 5.x（React Native >= 0.83，新架构）。从 4.x 升级请先查看 [v4 -> v5 迁移指南](./migration-v5.md)。
 
 你想用 React Native 实现大部分业务，原生代码主要起到搭桥的作用。
 
@@ -199,7 +199,7 @@ cd ios && pod install
 @end
 
 
-@interface AppDelegate () <HBDReactBridgeManagerDelegate>
+@interface AppDelegate ()
 
 @property (strong, nonatomic) RCTRootViewFactory *rootViewFactory;
 @property (strong, nonatomic) id<RCTReactNativeFactoryDelegate> reactNativeDelegate;
@@ -233,12 +233,8 @@ cd ios && pod install
     return [[UISceneConfiguration alloc] initWithName:@"Default Configuration" sessionRole:connectingSceneSession.role];
 }
 
-- (void)reactModuleRegisterDidCompleted:(HBDReactBridgeManager *)manager {
-
-}
-
 - (UIInterfaceOrientationMask)application:(UIApplication *)application supportedInterfaceOrientationsForWindow:(UIWindow *)window {
-    return [GlobalStyle globalStyle].interfaceOrientation;
+    return [[HBDOrientationCoordinator shared] supportedInterfaceOrientationsForWindow:window];
 }
 
 @end

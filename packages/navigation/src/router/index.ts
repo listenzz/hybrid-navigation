@@ -1,5 +1,6 @@
-import { pathToRegexp, match } from 'path-to-regexp';
+import { pathToRegexp, match, MatchFunction } from 'path-to-regexp';
 import {
+	DispatchResult,
 	RouteConfig,
 	RouteData,
 	RouteGraph,
@@ -14,24 +15,36 @@ import { TabsRouteHandler } from './tabs';
 import { DrawerRouteHandler } from './drawer';
 
 import Navigation from '../Navigation';
+import type { NavigationSubscription } from '../Navigation';
+import { getRouteConfigs, getRouteConfigVersion } from '../routeConfigRegistry';
 
 interface IndexType {
 	[index: string]: any;
 }
 
-function pathParams(path: string) {
-	const pathMatch = match<IndexType>(path, {
-		decode: decodeURIComponent,
-	})(path);
-	return pathMatch ? pathMatch.params : {};
+interface CompiledRouteData extends RouteData {
+	matcher?: MatchFunction<IndexType>;
+}
+
+function safeDecodeURIComponent(value: string) {
+	try {
+		return decodeURIComponent(value);
+	} catch {
+		return value;
+	}
 }
 
 function queryParams(queryString: string) {
 	return (queryString || '').split('&').reduce((result: IndexType, item: string) => {
 		if (item !== '') {
 			const nextResult = result || {};
-			const [key, value] = item.split('=');
-			nextResult[key] = value;
+			const separatorIndex = item.indexOf('=');
+			const rawKey = separatorIndex >= 0 ? item.slice(0, separatorIndex) : item;
+			const rawValue = separatorIndex >= 0 ? item.slice(separatorIndex + 1) : '';
+			const key = safeDecodeURIComponent(rawKey);
+			if (key) {
+				nextResult[key] = safeDecodeURIComponent(rawValue);
+			}
 			return nextResult;
 		}
 		return result;
@@ -47,33 +60,41 @@ class Router {
 	}
 
 	private handlers = new Map<string, RouteHandler>();
+	private openQueue: Promise<unknown> = Promise.resolve();
 
 	registerRouteHandler(layout: string, handler: RouteHandler) {
 		this.handlers.set(layout, handler);
 	}
 
-	private convertConfigToData(moduleName: string, route: RouteConfig) {
+	private convertConfigToData(moduleName: string, route: RouteConfig): CompiledRouteData {
 		let { path, dependency, mode } = route;
 		let regexp: RegExp | undefined;
+		let matcher: MatchFunction<IndexType> | undefined;
 		if (path) {
 			if (!path.startsWith('/')) {
-				route.path = '/' + route.path;
+				path = '/' + path;
+				route.path = path;
 			}
 			regexp = pathToRegexp(path).regexp;
+			matcher = match<IndexType>(path, {
+				decode: safeDecodeURIComponent,
+			});
 		}
 		mode = mode || 'push';
-		return { moduleName, mode, path, regexp, dependency };
+		return { moduleName, mode, path, regexp, matcher, dependency };
 	}
 
-	private isRouteConfigInflated = false;
-	private routeDataSet = new Map<string, RouteData>();
+	private inflatedRouteConfigVersion = -1;
+	private routeDataSet = new Map<string, CompiledRouteData>();
 
 	private inflateRouteData() {
-		if (this.isRouteConfigInflated) {
+		const currentVersion = getRouteConfigVersion();
+		if (this.inflatedRouteConfigVersion === currentVersion) {
 			return;
 		}
-		this.isRouteConfigInflated = true;
-		const routeConfigs = Navigation.routeConfigs();
+		this.inflatedRouteConfigVersion = currentVersion;
+		this.routeDataSet.clear();
+		const routeConfigs = getRouteConfigs();
 		for (const [moduleName, config] of routeConfigs) {
 			const data = this.convertConfigToData(moduleName, config);
 			this.routeDataSet.set(moduleName, data);
@@ -82,8 +103,11 @@ class Router {
 
 	private interceptors: RouteInterceptor[] = [];
 
-	addInterceptor(interceptor: RouteInterceptor) {
+	addInterceptor(interceptor: RouteInterceptor): NavigationSubscription {
 		this.interceptors.push(interceptor);
+		return {
+			remove: () => this.removeInterceptor(interceptor),
+		};
 	}
 
 	removeInterceptor(interceptor: RouteInterceptor) {
@@ -91,9 +115,9 @@ class Router {
 	}
 
 	private async intercept(path: string) {
-		for (let interceptor of this.interceptors.values()) {
+		for (const interceptor of this.interceptors.slice()) {
 			const result = interceptor(path);
-			const intercepted = await this.resolveInterceptResult(result);
+			const intercepted = result instanceof Promise ? await result : result;
 			if (intercepted) {
 				return true;
 			}
@@ -101,101 +125,186 @@ class Router {
 		return false;
 	}
 
-	private resolveInterceptResult(result: boolean | Promise<boolean>) {
-		if (result instanceof Promise) {
-			return result;
-		}
-		return Promise.resolve(result);
-	}
-
 	private pathToRoute(
 		path: string,
 		props: object,
 		options: NavigationItem,
 	): RouteInfo | undefined {
+		const withoutHash = path.split('#')[0];
+		const queryIndex = withoutHash.indexOf('?');
+		const rawPathName = queryIndex >= 0 ? withoutHash.slice(0, queryIndex) : withoutHash;
+		const queryString = queryIndex >= 0 ? withoutHash.slice(queryIndex + 1) : '';
+		const pathName = rawPathName.startsWith('/') ? rawPathName : '/' + rawPathName;
+
 		for (const data of this.routeDataSet.values()) {
-			if (!data.regexp) {
+			if (!data.matcher) {
 				continue;
 			}
 
-			const [pathName, queryString] = path.split('?');
-
-			if (data.regexp.exec(pathName)) {
+			const matched = data.matcher(pathName);
+			if (matched) {
 				const moduleName = data.moduleName;
-				const params = pathParams(pathName);
+				const params = matched.params || {};
 				const query = queryParams(queryString);
-				props = { ...query, ...params, ...props };
+				const mergedProps = { ...query, ...params, ...props };
 				const dependencies = this.routeDependencies(data);
 				const mode = data.mode;
-				return { moduleName, props, dependencies, mode, options };
+				return { moduleName, props: mergedProps, dependencies, mode, options };
 			}
 		}
 	}
 
 	private routeDependencies(routeData: RouteData) {
-		let dependencies: string[] = [];
+		const dependencies: string[] = [];
+		const visited = new Set<string>([routeData.moduleName]);
 		let data: RouteData | undefined = routeData;
 		while (data && data.dependency) {
+			if (visited.has(data.dependency)) {
+				break;
+			}
+			visited.add(data.dependency);
 			dependencies.push(data.dependency);
 			data = this.routeDataSet.get(data.dependency);
 		}
 		return dependencies.reverse();
 	}
 
-	private async processRoute(graph: RouteGraph, target: RouteInfo): Promise<boolean> {
+	private async processRoute(
+		graph: RouteGraph,
+		target: RouteInfo,
+	): Promise<[boolean, DispatchResult]> {
 		const handler = this.handlers.get(graph.layout);
 		if (!handler) {
-			return false;
+			return [false, { ok: false, code: 'invalid_action' }];
 		}
 
-		const [consumed, childGraph] = await handler.process(graph, target);
+		const [consumed, childGraph, result] = await handler.process(graph, target);
 		if (consumed && childGraph) {
 			return await this.processRoute(childGraph, target);
 		}
-		return consumed;
+		return [consumed, result ?? { ok: true, code: 'ok' }];
 	}
 
-	async open(path: string, props: IndexType = {}, options: NavigationItem = {}) {
+	open(
+		path: string,
+		props: IndexType = {},
+		options: NavigationItem = {},
+	): Promise<DispatchResult> {
+		const task = this.openQueue.then(
+			() => this.performOpen(path, props, options),
+			() => this.performOpen(path, props, options),
+		);
+		this.openQueue = task.then(
+			() => undefined,
+			() => undefined,
+		);
+		return task;
+	}
+
+	private hasDrawerLayout(graph: RouteGraph): boolean {
+		if (graph.layout === 'drawer') {
+			return true;
+		}
+		if (!graph.children) {
+			return false;
+		}
+		return graph.children.some(child => this.hasDrawerLayout(child));
+	}
+
+	private async performOpen(
+		path: string,
+		props: IndexType,
+		options: NavigationItem,
+	): Promise<DispatchResult> {
 		this.inflateRouteData();
 
 		const intercepted = await this.intercept(path);
 		if (intercepted) {
-			return;
+			return { ok: false, code: 'intercepted' };
 		}
 
 		const route = this.pathToRoute(path, props, options);
 		if (!route) {
-			return;
+			return {
+				ok: false,
+				code: 'scene_not_found',
+				message: `No route matched path: ${path}`,
+			};
 		}
 
-		const graphArray = await Navigation.routeGraph();
+		let graphArray = await Navigation.routeGraph();
+		if (!graphArray || graphArray.length === 0) {
+			return {
+				ok: false,
+				code: 'not_ready',
+				message: 'Route graph is empty.',
+			};
+		}
+
 		if (graphArray.length > 1) {
 			for (let index = graphArray.length - 1; index > 0; index--) {
 				const { mode: layoutMode } = graphArray[index];
-				const { sceneId, moduleName } = await Navigation.currentRoute();
+				const currentRoute = await Navigation.currentRoute();
+				if (!currentRoute) {
+					return {
+						ok: false,
+						code: 'scene_not_found',
+						message: 'Unable to resolve current route while dismissing presented scenes.',
+					};
+				}
+				const { sceneId, moduleName } = currentRoute;
 				if (layoutMode === 'present') {
-					await Navigation.dispatch(sceneId, 'dismiss', {
+					const res = await Navigation.dispatch(sceneId, 'dismiss', {
 						from: moduleName,
 					});
+					if (!res.ok) {
+						return res;
+					}
 				} else if (layoutMode === 'modal') {
-					await Navigation.dispatch(sceneId, 'hideModal', {
+					const res = await Navigation.dispatch(sceneId, 'hideModal', {
 						from: moduleName,
 					});
+					if (!res.ok) {
+						return res;
+					}
 				} else {
 					console.warn('尚未处理的 layout mode:' + layoutMode);
 				}
 			}
+			graphArray = await Navigation.routeGraph();
 		}
 
 		const routeGraph = graphArray[0];
-
-		const consumed = await this.processRoute(routeGraph, route);
-		if (consumed) {
-			return;
+		if (!routeGraph) {
+			return {
+				ok: false,
+				code: 'not_ready',
+				message: 'Root route graph is missing.',
+			};
 		}
 
-		const { sceneId, moduleName: from } = await Navigation.currentRoute();
-		Navigation.dispatch(sceneId, 'closeMenu', { from });
+		const [consumed, routeResult] = await this.processRoute(routeGraph, route);
+		if (consumed) {
+			return routeResult;
+		}
+
+		const currentRoute = await Navigation.currentRoute();
+		if (!currentRoute) {
+			return {
+				ok: false,
+				code: 'scene_not_found',
+				message: 'Unable to resolve current route.',
+			};
+		}
+
+		const { sceneId, moduleName: from } = currentRoute;
+		if (this.hasDrawerLayout(routeGraph)) {
+			const closeMenuResult = await Navigation.dispatch(sceneId, 'closeMenu', { from });
+			if (closeMenuResult.code === 'intercepted') {
+				return closeMenuResult;
+			}
+		}
+
 		const { moduleName, mode: routeMode, props: initialProps } = route;
 		let action = 'push';
 		if (routeMode === 'present') {
@@ -203,9 +312,11 @@ class Router {
 		} else if (routeMode === 'modal') {
 			action = 'showModal';
 		}
-		Navigation.dispatch(sceneId, action, {
+
+		return await Navigation.dispatch(sceneId, action, {
 			moduleName,
 			props: initialProps,
+			options: route.options,
 			from,
 			to: moduleName,
 		});

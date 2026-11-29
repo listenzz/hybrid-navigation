@@ -7,6 +7,76 @@
 #import <React/RCTSurfaceView.h>
 #import <React/RCTUtils.h>
 
+@protocol HBDParagraphComponentViewProtocol <NSObject>
+
+@property (nonatomic, strong, readonly, nullable) UIView *contentView;
+@property (nonatomic, readonly, nullable) NSAttributedString *attributedText;
+
+@end
+
+@interface HBDParagraphViewState : NSObject
+
+@property (nonatomic, assign) UIViewContentMode contentMode;
+@property (nonatomic, assign) BOOL clipsToBounds;
+
+@end
+
+@implementation HBDParagraphViewState
+@end
+
+static Class HBDParagraphComponentViewClass(void) {
+	static Class paragraphClass = Nil;
+	static dispatch_once_t onceToken;
+	dispatch_once(&onceToken, ^{
+		paragraphClass = NSClassFromString(@"RCTParagraphComponentView");
+	});
+	return paragraphClass;
+}
+
+static UIViewContentMode HBDContentModeForParagraphView(UIView *paragraphView) {
+	NSAttributedString *attributedText = nil;
+	if ([paragraphView respondsToSelector:@selector(attributedText)]) {
+		attributedText = ((id<HBDParagraphComponentViewProtocol>)paragraphView).attributedText;
+	}
+	NSTextAlignment alignment = NSTextAlignmentNatural;
+	if (attributedText.length > 0) {
+		NSParagraphStyle *paragraphStyle = [attributedText attribute:NSParagraphStyleAttributeName atIndex:0 effectiveRange:NULL];
+		if (paragraphStyle) {
+			alignment = paragraphStyle.alignment;
+		}
+	}
+	switch (alignment) {
+		case NSTextAlignmentCenter:
+			return UIViewContentModeTop;
+		case NSTextAlignmentRight:
+			return UIViewContentModeTopRight;
+		case NSTextAlignmentLeft:
+		case NSTextAlignmentJustified:
+			return UIViewContentModeTopLeft;
+		case NSTextAlignmentNatural:
+		default:
+			return paragraphView.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft
+				? UIViewContentModeTopRight
+				: UIViewContentModeTopLeft;
+	}
+}
+
+static void HBDRestoreParagraphViewStates(NSMapTable<UIView *, HBDParagraphViewState *> *savedStates) {
+	if (savedStates.count == 0) {
+		return;
+	}
+	[UIView performWithoutAnimation:^{
+		for (UIView *textView in savedStates) {
+			HBDParagraphViewState *state = [savedStates objectForKey:textView];
+			if (state) {
+				textView.contentMode = state.contentMode;
+				textView.clipsToBounds = state.clipsToBounds;
+			}
+		}
+		[savedStates removeAllObjects];
+	}];
+}
+
 @interface HBDRootView ()
 
 @property (nonatomic, assign) BOOL isSurfaceViewVisible;
@@ -17,6 +87,8 @@
 @implementation HBDRootView {
 	UIView *_Nullable _surfaceView;
 	RCTSurfaceStage _stage;
+	NSUInteger _sizeTransitionDepth;
+	NSMapTable<UIView *, HBDParagraphViewState *> *_savedParagraphStates;
 }
 
 RCT_NOT_IMPLEMENTED(-(instancetype)init)
@@ -34,6 +106,7 @@ RCT_NOT_IMPLEMENTED(-(nullable instancetype)initWithCoder : (NSCoder *)coder)
 		_sizeMeasureMode = sizeMeasureMode;
 		_surface.delegate = self;
 		_stage = surface.stage;
+		_savedParagraphStates = [NSMapTable weakToStrongObjectsMapTable];
 		[self _updateViews];
 	}
 
@@ -41,6 +114,17 @@ RCT_NOT_IMPLEMENTED(-(nullable instancetype)initWithCoder : (NSCoder *)coder)
 }
 
 - (void)dealloc {
+	NSMapTable<UIView *, HBDParagraphViewState *> *savedStates = _savedParagraphStates;
+	_savedParagraphStates = nil;
+	if (savedStates.count > 0) {
+		if ([NSThread isMainThread]) {
+			HBDRestoreParagraphViewStates(savedStates);
+		} else {
+			dispatch_async(dispatch_get_main_queue(), ^{
+				HBDRestoreParagraphViewStates(savedStates);
+			});
+		}
+	}
 	[_surface stop];
 }
 
@@ -63,6 +147,70 @@ RCT_NOT_IMPLEMENTED(-(nullable instancetype)initWithCoder : (NSCoder *)coder)
 	CGRect windowFrame = [self.window convertRect:self.frame fromView:self.superview];
 
 	[_surface setMinimumSize:minimumSize maximumSize:maximumSize viewportOffset:windowFrame.origin];
+	if (_sizeTransitionDepth > 0) {
+		[self _prepareParagraphViewsForSizeTransition];
+	}
+}
+
+- (void)prepareForSizeTransitionWithCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator {
+	if (!coordinator || !coordinator.animated) {
+		return;
+	}
+
+	_sizeTransitionDepth += 1;
+	[self _prepareParagraphViewsForSizeTransition];
+
+	__weak HBDRootView *weakSelf = self;
+	[coordinator animateAlongsideTransition:^(__unused id<UIViewControllerTransitionCoordinatorContext> context) {
+		HBDRootView *strongSelf = weakSelf;
+		if (strongSelf) {
+			[strongSelf _prepareParagraphViewsForSizeTransition];
+		}
+	} completion:^(__unused id<UIViewControllerTransitionCoordinatorContext> context) {
+		HBDRootView *strongSelf = weakSelf;
+		if (!strongSelf) {
+			return;
+		}
+		if (strongSelf->_sizeTransitionDepth > 0) {
+			strongSelf->_sizeTransitionDepth -= 1;
+		}
+		if (strongSelf->_sizeTransitionDepth == 0) {
+			[strongSelf _restoreParagraphViewsAfterSizeTransition];
+		}
+	}];
+}
+
+- (void)_prepareParagraphViewsForSizeTransition {
+	Class paragraphClass = HBDParagraphComponentViewClass();
+	if (paragraphClass == Nil) {
+		return;
+	}
+	[UIView performWithoutAnimation:^{
+		[self _configureParagraphViewsInHierarchy:self paragraphClass:paragraphClass];
+	}];
+}
+
+- (void)_configureParagraphViewsInHierarchy:(UIView *)view paragraphClass:(Class)paragraphClass {
+	if ([view isKindOfClass:paragraphClass] && [view respondsToSelector:@selector(contentView)]) {
+		UIView *textView = ((id<HBDParagraphComponentViewProtocol>)view).contentView;
+		if ([textView isKindOfClass:[UIView class]]) {
+			if ([_savedParagraphStates objectForKey:textView] == nil) {
+				HBDParagraphViewState *state = [HBDParagraphViewState new];
+				state.contentMode = textView.contentMode;
+				state.clipsToBounds = textView.clipsToBounds;
+				[_savedParagraphStates setObject:state forKey:textView];
+			}
+			textView.contentMode = HBDContentModeForParagraphView(view);
+			textView.clipsToBounds = YES;
+		}
+	}
+	for (UIView *subview in view.subviews) {
+		[self _configureParagraphViewsInHierarchy:subview paragraphClass:paragraphClass];
+	}
+}
+
+- (void)_restoreParagraphViewsAfterSizeTransition {
+	HBDRestoreParagraphViewStates(_savedParagraphStates);
 }
 
 - (CGSize)intrinsicContentSize {

@@ -17,18 +17,13 @@ import com.navigation.androidx.Style;
 
 public class Garden {
 
-	private static GlobalStyle globalStyle;
-
 	static void createGlobalStyle(Bundle options) {
-		globalStyle = new GlobalStyle(options);
+		ReactManager.get().setGlobalStyle(new GlobalStyle(options != null ? options : new Bundle()));
 	}
 
 	@NonNull
 	static GlobalStyle getGlobalStyle() {
-		if (globalStyle == null) {
-			globalStyle = new GlobalStyle(new Bundle());
-		}
-		return globalStyle;
+		return ReactManager.get().getGlobalStyle();
 	}
 
 	private final HybridFragment fragment;
@@ -89,9 +84,14 @@ public class Garden {
 
 		if (readableMap.hasKey("screenBackgroundColor")) {
 			String color = readableMap.getString("screenBackgroundColor");
-			style.setScreenBackgroundColor(Color.parseColor(color));
-			View root = fragment.requireView();
-			root.setBackground(new ColorDrawable(Color.parseColor(color)));
+			if (!TextUtils.isEmpty(color)) {
+				int parsedColor = Color.parseColor(color);
+				style.setScreenBackgroundColor(parsedColor);
+				View root = fragment.getView();
+				if (root != null) {
+					root.setBackground(new ColorDrawable(parsedColor));
+				}
+			}
 		}
 
 		if (shouldUpdateStatusBar(readableMap)) {
@@ -102,8 +102,16 @@ public class Garden {
 			fragment.setNeedsNavigationBarAppearanceUpdate();
 		}
 
+		if (readableMap.hasKey("backInteractive")) {
+			fragment.setNeedsBackPressedCallbackUpdate();
+		}
+
 		Bundle options = mergeOptions(fragment.getOptions(), patches);
 		fragment.setOptions(options);
+
+		if (readableMap.hasKey("orientation")) {
+			fragment.notifyOrientationOptionsUpdated();
+		}
 	}
 
 	private boolean shouldUpdateStatusBar(@NonNull ReadableMap readableMap) {

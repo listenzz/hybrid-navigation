@@ -19,10 +19,7 @@ public class HybridNavigationPackage extends BaseReactPackage {
 	public NativeModule getModule(@NonNull String name, @NonNull ReactApplicationContext context) {
 		return switch (name) {
 			case NativeEvent.NAME -> new NativeEvent(context);
-			case NativeNavigation.NAME ->
-				new NativeNavigation(context, ReactManager.get());
-			case NativeGarden.NAME ->
-				new NativeGarden(context, ReactManager.get());
+			case NativeNavigation.NAME -> new NativeNavigation(context, ReactManager.get());
 			default -> null;
 		};
 	}
@@ -36,28 +33,20 @@ public class HybridNavigationPackage extends BaseReactPackage {
 			public Map<String, ReactModuleInfo> getReactModuleInfos() {
 				Map<String, ReactModuleInfo> map = new HashMap<>();
 				map.put(NativeNavigation.NAME, new ReactModuleInfo(
-					NativeNavigation.NAME,       // name
-					NativeNavigation.NAME,       // className
-					false, // canOverrideExistingModule
-					false, // needsEagerInit
-					false, // isCXXModule
-					true   // isTurboModule
-				));
-				map.put(NativeGarden.NAME, new ReactModuleInfo(
-					NativeGarden.NAME,       // name
-					NativeGarden.NAME,       // className
-					false, // canOverrideExistingModule
-					false, // needsEagerInit
-					false, // isCXXModule
-					true   // isTurboModule
+					NativeNavigation.NAME,
+					NativeNavigation.NAME,
+					false,
+					false,
+					false,
+					true
 				));
 				map.put(NativeEvent.NAME, new ReactModuleInfo(
-					NativeEvent.NAME,       // name
-					NativeEvent.NAME,       // className
-					false, // canOverrideExistingModule
-					false, // needsEagerInit
-					false, // isCXXModule
-					true   // isTurboModule
+					NativeEvent.NAME,
+					NativeEvent.NAME,
+					false,
+					false,
+					false,
+					true
 				));
 				return map;
 			}

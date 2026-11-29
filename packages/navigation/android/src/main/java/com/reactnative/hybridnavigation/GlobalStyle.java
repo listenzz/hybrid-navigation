@@ -23,9 +23,22 @@ public class GlobalStyle {
     private static final String TAG = "Navigation";
 
     private final Bundle options;
+    private final ScreenOrientation defaultOrientation;
 
-    public GlobalStyle(Bundle options) {
-        this.options = options;
+    public GlobalStyle(@Nullable Bundle options) {
+        this.options = options != null ? new Bundle(options) : new Bundle();
+        ScreenOrientation parsed = ScreenOrientation.fromString(this.options.getString("orientation"));
+        this.defaultOrientation = parsed != null ? parsed : ScreenOrientation.PORTRAIT;
+    }
+
+    @NonNull
+    public Bundle getOptions() {
+        return new Bundle(options);
+    }
+
+    @NonNull
+    public ScreenOrientation getDefaultOrientation() {
+        return defaultOrientation;
     }
 
     public void inflateStyle(Context context, Style style) {

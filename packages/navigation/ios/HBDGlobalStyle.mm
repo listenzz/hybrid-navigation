@@ -1,63 +1,60 @@
-#import "GlobalStyle.h"
+#import "HBDGlobalStyle.h"
 
+#import "HBDReactBridgeManager.h"
 #import "HBDUtils.h"
 
-@interface GlobalStyle ()
+@interface HBDGlobalStyle ()
 
 @property(nonatomic, copy, readonly) NSDictionary *options;
 @property(nonatomic, assign, readwrite) UIBarStyle statusBarStyle;
 
-@property(nonatomic, strong) UIColor *tabBarBackgroundColor;
-@property(nonatomic, strong) UIImage *tabBarShadowImage;
-@property(nonatomic, strong) UIColor *tabBarItemSelectedColor;
-@property(nonatomic, strong) UIColor *tabBarItemNormalColor;
+@property(nonatomic, strong, readwrite) UIColor *tabBarBackgroundColor;
+@property(nonatomic, strong, readwrite, nullable) UIImage *tabBarShadowImage;
+@property(nonatomic, strong, readwrite) UIColor *tabBarItemSelectedColor;
+@property(nonatomic, strong, readwrite) UIColor *tabBarItemNormalColor;
+@property(nonatomic, strong, readwrite) UIColor *tabBarBadgeColor;
+@property(nonatomic, assign, readwrite) HBDScreenOrientation defaultOrientation;
 
 @end
 
-@implementation GlobalStyle
-
-static GlobalStyle *globalStyle;
+@implementation HBDGlobalStyle
 
 + (void)createWithOptions:(NSDictionary *)options {
-    UIInterfaceOrientationMask interfaceOrientation = globalStyle ? globalStyle.interfaceOrientation : UIInterfaceOrientationMaskPortrait;
-    globalStyle = [[GlobalStyle alloc] initWithOptions:options];
-    globalStyle.interfaceOrientation = interfaceOrientation;
-    [globalStyle inflateTabBar:[UITabBar appearance]];
+    HBDGlobalStyle *style = [[HBDGlobalStyle alloc] initWithOptions:options];
+    [HBDReactBridgeManager get].globalStyle = style;
 }
 
-+ (GlobalStyle *)globalStyle {
-    if (!globalStyle) {
-        [self createWithOptions:@{}];
-    }
-    return globalStyle;
++ (HBDGlobalStyle *)globalStyle {
+    return [HBDReactBridgeManager get].globalStyle;
 }
 
 - (instancetype)initWithOptions:(NSDictionary *)options {
     if (self = [super init]) {
-        _options = options;
-        _interfaceOrientation = UIInterfaceOrientationMaskPortrait;
+        _options = options ? [options copy] : @{};
+        HBDScreenOrientation parsedOrientation = HBDScreenOrientationFromString(_options[@"orientation"]);
+        _defaultOrientation = parsedOrientation != HBDScreenOrientationUnspecified ? parsedOrientation : HBDScreenOrientationPortrait;
 
-        NSString *screenBackgroundColor = options[@"screenBackgroundColor"];
+        NSString *screenBackgroundColor = _options[@"screenBackgroundColor"];
         if (screenBackgroundColor) {
             _screenBackgroundColor = [HBDUtils colorWithHexString:screenBackgroundColor];
         } else {
             _screenBackgroundColor = UIColor.whiteColor;
         }
 
-        NSString *statusBarStyle = options[@"statusBarStyle"];
+        NSString *statusBarStyle = _options[@"statusBarStyle"];
         if (statusBarStyle && [statusBarStyle isEqualToString:@"light-content"]) {
             _statusBarStyle = UIBarStyleBlack;
         } else {
             _statusBarStyle = UIBarStyleDefault;
         }
 
-        NSString *tabBarBackgroundColor = options[@"tabBarBackgroundColor"];
+        NSString *tabBarBackgroundColor = _options[@"tabBarBackgroundColor"];
         if (!tabBarBackgroundColor) {
             tabBarBackgroundColor = @"#FFFFFF";
         }
         self.tabBarBackgroundColor = [HBDUtils colorWithHexString:tabBarBackgroundColor];
 
-        NSDictionary *tabBarShadowImage = options[@"tabBarShadowImage"];
+        NSDictionary *tabBarShadowImage = _options[@"tabBarShadowImage"];
         if ([tabBarShadowImage isKindOfClass:[NSDictionary class]]) {
             UIImage *image = [UIImage new];
             NSDictionary *imageItem = tabBarShadowImage[@"image"];
@@ -70,8 +67,8 @@ static GlobalStyle *globalStyle;
             self.tabBarShadowImage = image;
         }
 
-        NSString *tabBarItemSelectedColor = options[@"tabBarItemSelectedColor"];
-        NSString *tabBarItemNormalColor = options[@"tabBarItemNormalColor"];
+        NSString *tabBarItemSelectedColor = _options[@"tabBarItemSelectedColor"];
+        NSString *tabBarItemNormalColor = _options[@"tabBarItemNormalColor"];
         if (!tabBarItemSelectedColor) {
             tabBarItemSelectedColor = @"#FF5722";
         }
@@ -81,16 +78,19 @@ static GlobalStyle *globalStyle;
         self.tabBarItemSelectedColor = [HBDUtils colorWithHexString:tabBarItemSelectedColor];
         self.tabBarItemNormalColor = [HBDUtils colorWithHexString:tabBarItemNormalColor];
 
-        NSString *tabBarBadgeColor = options[@"tabBarBadgeColor"];
+        NSString *tabBarBadgeColor = _options[@"tabBarBadgeColor"];
         if (!tabBarBadgeColor) {
             tabBarBadgeColor = @"#FF3B30";
         }
-        [UITabBarItem appearance].badgeColor = [HBDUtils colorWithHexString:tabBarBadgeColor];
+        self.tabBarBadgeColor = [HBDUtils colorWithHexString:tabBarBadgeColor];
     }
     return self;
 }
 
-- (void)inflateTabBar:(UITabBar *)tabBar {
+- (void)applyToTabBar:(UITabBar *)tabBar {
+    if (!tabBar) {
+        return;
+    }
     UITabBarItemAppearance *tabBarItem = [UITabBarItemAppearance new];
     tabBarItem.normal.titleTextAttributes = @{
         NSForegroundColorAttributeName: self.tabBarItemNormalColor,
@@ -115,6 +115,7 @@ static GlobalStyle *globalStyle;
             //
         } else {
             tabBar.standardAppearance.backgroundImage = [HBDUtils imageWithColor:self.tabBarBackgroundColor];
+            tabBar.scrollEdgeAppearance.backgroundImage = [HBDUtils imageWithColor:self.tabBarBackgroundColor];
         }
     }
 

@@ -14,10 +14,8 @@ import androidx.annotation.Nullable;
 
 import com.facebook.react.interfaces.TaskInterface;
 import com.facebook.react.interfaces.fabric.ReactSurface;
+import com.facebook.react.runtime.ReactSurfaceImpl;
 import com.facebook.react.runtime.ReactSurfaceView;
-
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
 
 @SuppressLint("ClickableViewAccessibility")
 public class HBDRootView extends FrameLayout {
@@ -142,11 +140,8 @@ public class HBDRootView extends FrameLayout {
 			return;
 		}
 
-		try {
-			Method updateInitProps = surface.getClass().getMethod("updateInitProps", Bundle.class);
-			updateInitProps.invoke(surface, new Bundle(appProperties));
-		} catch (NoSuchMethodException | IllegalAccessException |
-				 InvocationTargetException ignored) {
+		if (surface instanceof ReactSurfaceImpl surfaceImpl) {
+			surfaceImpl.updateInitProps(new Bundle(appProperties));
 		}
 	}
 

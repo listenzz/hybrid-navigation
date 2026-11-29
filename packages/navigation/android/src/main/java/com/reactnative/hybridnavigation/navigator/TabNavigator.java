@@ -5,13 +5,13 @@ import android.os.Bundle;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.facebook.react.bridge.Callback;
 import com.facebook.react.bridge.ReadableArray;
 import com.facebook.react.bridge.ReadableMap;
 import com.navigation.androidx.AwesomeFragment;
 import com.navigation.androidx.StackFragment;
 import com.navigation.androidx.TabBarFragment;
 import com.navigation.androidx.TransitionAnimation;
+import com.reactnative.hybridnavigation.DispatchResult;
 import com.reactnative.hybridnavigation.HybridFragment;
 import com.reactnative.hybridnavigation.Navigator;
 import com.reactnative.hybridnavigation.ReactManager;
@@ -142,33 +142,36 @@ public class TabNavigator implements Navigator {
     public void handleNavigation(@NonNull AwesomeFragment target, @NonNull String action, @NonNull ReadableMap extras, @NonNull Callback callback) {
         TabBarFragment tabBarFragment = target.getTabBarFragment();
         if (tabBarFragment == null) {
-            callback.invoke(null, false);
+            callback.invoke(DispatchResult.fail(DispatchResult.CODE_INVALID_ACTION, "Target scene is not inside a tab bar."));
             return;
         }
 
         if ("switchTab".equals(action)) {
             handleSwitchTab(tabBarFragment, extras, callback);
+            return;
         }
+        callback.invoke(DispatchResult.fail(DispatchResult.CODE_INVALID_ACTION, "Unsupported tab action: " + action));
     }
 
     private void handleSwitchTab(@NonNull TabBarFragment tabBarFragment, @NonNull ReadableMap extras, @NonNull Callback callback) {
+        if (!extras.hasKey("to") || extras.isNull("to")) {
+            callback.invoke(DispatchResult.fail(DispatchResult.CODE_INVALID_ACTION, "Tab index is required for switchTab."));
+            return;
+        }
         int to = extras.getInt("to");
-        if (isSameTab(to, extras)) {
-            callback.invoke(null, true);
+        int tabCount = tabBarFragment.getChildAwesomeFragments().size();
+        if (to < 0 || to >= tabCount) {
+            callback.invoke(DispatchResult.fail(DispatchResult.CODE_INVALID_ACTION, "Tab index out of bounds: " + to));
+            return;
+        }
+        if (tabBarFragment.getSelectedIndex() == to) {
+            callback.invoke(DispatchResult.ok());
             return;
         }
 
         popToStackRootIfNeeded(extras, tabBarFragment);
 
-        tabBarFragment.setSelectedIndex(to, () -> callback.invoke(null, true));
-    }
-
-    private boolean isSameTab(int to, @NonNull ReadableMap extras) {
-        if (!extras.hasKey("from")) {
-            return false;
-        }
-        int from = extras.getInt("from");
-        return from == to;
+        tabBarFragment.setSelectedIndex(to, () -> callback.invoke(DispatchResult.ok()));
     }
 
     private void popToStackRootIfNeeded(@NonNull ReadableMap extras, TabBarFragment tabBarFragment) {

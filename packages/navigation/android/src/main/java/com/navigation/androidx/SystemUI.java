@@ -2,6 +2,9 @@ package com.navigation.androidx;
 
 import android.app.Activity;
 import android.content.ContentResolver;
+import android.content.Context;
+import android.content.ContextWrapper;
+import android.graphics.Color;
 import android.os.Build;
 import android.provider.Settings;
 import android.view.DisplayCutout;
@@ -11,25 +14,23 @@ import android.view.WindowInsets;
 import android.view.WindowManager;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
 public class SystemUI {
+    @SuppressWarnings("deprecation")
     public static void enableEdgeToEdge(@NonNull Window window) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            SystemUI30.enableEdgeToEdge(window);
-            return;
-        }
-
         WindowCompat.setDecorFitsSystemWindows(window, false);
+        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
+        controller.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
 
-        View decorView = window.getDecorView();
-        int systemUi = decorView.getSystemUiVisibility();
-        systemUi |= View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
-        systemUi |= View.SYSTEM_UI_FLAG_LAYOUT_STABLE;
-        decorView.setSystemUiVisibility(systemUi);
+        if (Build.VERSION.SDK_INT < 35) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+            window.setStatusBarColor(Color.TRANSPARENT);
+        }
     }
 
     public static void setRenderContentInShortEdgeCutoutAreas(@NonNull Window window, boolean shortEdges) {
@@ -38,39 +39,26 @@ public class SystemUI {
             if (shortEdges) {
                 layoutParams.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             } else {
-
                 layoutParams.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER;
             }
             window.setAttributes(layoutParams);
         }
     }
 
+    @SuppressWarnings("deprecation")
     public static void setStatusBarColor(@NonNull Window window, int color) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.setStatusBarContrastEnforced(false);
         }
-        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-        window.setStatusBarColor(color);
+        if (Build.VERSION.SDK_INT < 35) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+            window.setStatusBarColor(color);
+        }
     }
 
     public static void setStatusBarStyle(@NonNull Window window, boolean dark) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            SystemUI30.setStatusBarStyle(window, dark);
-            return;
-        }
-
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
-            return;
-        }
-
-        View decorView = window.getDecorView();
-        int systemUi = decorView.getSystemUiVisibility();
-        if (dark) {
-            systemUi |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-        } else {
-            systemUi &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-        }
-        decorView.setSystemUiVisibility(systemUi);
+        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
+        controller.setAppearanceLightStatusBars(dark);
     }
 
     public static BarStyle activityStatusBarStyle(@NonNull Activity activity) {
@@ -79,38 +67,25 @@ public class SystemUI {
     }
 
     public static boolean isStatusBarStyleDark(@NonNull Window window) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            return SystemUI30.isStatusBarStyleDark(window);
-        }
-
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
-            return false;
-        }
-
-        return (window.getDecorView().getSystemUiVisibility() & View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR) != 0;
+        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
+        return controller.isAppearanceLightStatusBars();
     }
 
     public static void setStatusBarHidden(@NonNull Window window, boolean hidden) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            SystemUI30.setStatusBarHidden(window, hidden);
-            return;
-        }
-
-        View decorView = window.getDecorView();
-        int systemUi = decorView.getSystemUiVisibility();
+        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
         if (hidden) {
-            systemUi |= View.SYSTEM_UI_FLAG_FULLSCREEN;
+            controller.hide(WindowInsetsCompat.Type.statusBars());
         } else {
-            systemUi &= ~View.SYSTEM_UI_FLAG_FULLSCREEN;
+            controller.show(WindowInsetsCompat.Type.statusBars());
         }
-        window.getDecorView().setSystemUiVisibility(systemUi);
     }
 
     public static boolean isStatusBarHidden(@NonNull Window window) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            return SystemUI30.isStatusBarHidden(window);
+        WindowInsetsCompat insetsCompat = ViewCompat.getRootWindowInsets(window.getDecorView());
+        if (insetsCompat == null) {
+            return false;
         }
-        return (window.getDecorView().getSystemUiVisibility() & View.SYSTEM_UI_FLAG_FULLSCREEN) != 0;
+        return !insetsCompat.isVisible(WindowInsetsCompat.Type.statusBars());
     }
 
     // 是否刘海屏
@@ -132,6 +107,7 @@ public class SystemUI {
         return Settings.Secure.getInt(contentResolver, "navigation_mode", 0) == 2;
     }
 
+    @SuppressWarnings("deprecation")
     public static void setNavigationBarColor(final Window window, int color) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
             return;
@@ -141,40 +117,26 @@ public class SystemUI {
             window.setNavigationBarContrastEnforced(false);
         }
 
-        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-        window.setNavigationBarColor(color);
+        if (Build.VERSION.SDK_INT < 35) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+            window.setNavigationBarColor(color);
+        }
     }
 
     public static void setNavigationBarStyle(Window window, boolean dark) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            SystemUI30.setNavigationBarStyle(window, dark);
-            return;
-        }
-
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
             return;
         }
-
-        View decorView = window.getDecorView();
-        int systemUi = decorView.getSystemUiVisibility();
-        if (dark) {
-            systemUi |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-        } else {
-            systemUi &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-        }
-        decorView.setSystemUiVisibility(systemUi);
+        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
+        controller.setAppearanceLightNavigationBars(dark);
     }
 
     public static boolean isNavigationBarStyleDark(Window window) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            return SystemUI30.isNavigationBarStyleDark(window);
-        }
-
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
             return false;
         }
-
-        return (window.getDecorView().getSystemUiVisibility() & View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR) != 0;
+        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
+        return controller.isAppearanceLightNavigationBars();
     }
 
     public static BarStyle activityNavigationBarStyle(Activity activity) {
@@ -183,26 +145,20 @@ public class SystemUI {
     }
 
     public static boolean isNavigationBarHidden(Window window) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            return SystemUI30.isNavigationBarHidden(window);
+        WindowInsetsCompat insetsCompat = ViewCompat.getRootWindowInsets(window.getDecorView());
+        if (insetsCompat == null) {
+            return false;
         }
-        return (window.getDecorView().getSystemUiVisibility() & View.SYSTEM_UI_FLAG_HIDE_NAVIGATION) != 0;
+        return !insetsCompat.isVisible(WindowInsetsCompat.Type.navigationBars());
     }
 
     public static void setNavigationBarHidden(Window window, boolean hidden) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            SystemUI30.setNavigationBarHidden(window, hidden);
-            return;
-        }
-
-        View decorView = window.getDecorView();
-        int systemUi = decorView.getSystemUiVisibility();
+        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
         if (hidden) {
-            systemUi |= View.SYSTEM_UI_FLAG_HIDE_NAVIGATION;
+            controller.hide(WindowInsetsCompat.Type.navigationBars());
         } else {
-            systemUi &= ~View.SYSTEM_UI_FLAG_HIDE_NAVIGATION;
+            controller.show(WindowInsetsCompat.Type.navigationBars());
         }
-        window.getDecorView().setSystemUiVisibility(systemUi);
     }
 
     public static boolean isImeVisible(@NonNull Window window) {
@@ -232,9 +188,22 @@ public class SystemUI {
     }
 
     public static void hideIme(@NonNull View view) {
-        WindowInsetsControllerCompat controller = ViewCompat.getWindowInsetsController(view.getRootView());
-        assert controller != null;
-        controller.hide(WindowInsetsCompat.Type.ime());
+        Window window = findWindow(view.getContext());
+        if (window != null) {
+            hideIme(window);
+        }
+    }
+
+    @Nullable
+    private static Window findWindow(@Nullable Context context) {
+        Context current = context;
+        while (current instanceof ContextWrapper wrapper) {
+            if (current instanceof Activity activity) {
+                return activity.getWindow();
+            }
+            current = wrapper.getBaseContext();
+        }
+        return null;
     }
 
 }

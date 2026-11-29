@@ -31,6 +31,7 @@ public class StackFragment extends AwesomeFragment {
                 if (drawerFragment != null) {
                     drawerFragment.updateMenuGestureState();
                 }
+                setNeedsBackPressedCallbackUpdate();
             }
         });
     }
@@ -42,8 +43,8 @@ public class StackFragment extends AwesomeFragment {
     }
 
     @Override
-    protected void performCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
-        super.performCreateView(inflater, container, savedInstanceState);
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
         if (savedInstanceState != null) {
             return;
         }
@@ -53,6 +54,7 @@ public class StackFragment extends AwesomeFragment {
         }
 
         FragmentHelper.addFragmentToBackStack(getChildFragmentManager(), R.id.navigation_content, mRootFragment, TransitionAnimation.None);
+        getChildFragmentManager().executePendingTransactions();
         mRootFragment = null;
     }
 
@@ -81,6 +83,21 @@ public class StackFragment extends AwesomeFragment {
             return true;
         }
         return super.onBackPressed();
+    }
+
+    @Override
+    public boolean canConsumeBackPressed() {
+        if (!isAdded()) {
+            return false;
+        }
+
+        FragmentManager fragmentManager = getChildFragmentManager();
+        if (fragmentManager.getBackStackEntryCount() > 1) {
+            return true;
+        }
+
+        AwesomeFragment topFragment = getTopFragment();
+        return topFragment != null && topFragment.canConsumeBackPressed();
     }
 
     private AwesomeFragment mRootFragment;
@@ -149,6 +166,8 @@ public class StackFragment extends AwesomeFragment {
             return;
         }
 
+        AwesomeFragment pushedFromTarget = FragmentHelper.getFragmentAfter(fragment);
+        int requestCode = pushedFromTarget != null ? pushedFromTarget.getRequestCode() : topFragment.getRequestCode();
         topFragment.setAnimation(animation);
         fragment.setAnimation(animation);
         FragmentManager fragmentManager = getChildFragmentManager();
@@ -159,7 +178,9 @@ public class StackFragment extends AwesomeFragment {
         fragmentManager.popBackStackImmediate(fragment.getSceneId(), 0);
 
         completion.run();
-        FragmentHelper.handleFragmentResult(fragment, topFragment);
+        if (fragment.isAdded()) {
+            fragment.onFragmentResult(requestCode, topFragment.getResultCode(), topFragment.getResultData());
+        }
     }
 
     public void popFragment() {
@@ -254,6 +275,10 @@ public class StackFragment extends AwesomeFragment {
             TransitionAnimation pushAnimation = animation == TransitionAnimation.Redirect ? TransitionAnimation.Push : animation;
             pushFragmentSync(fragment, completion, pushAnimation);
             return;
+        }
+
+        if (fragment.getRequestCode() == 0 && target.getRequestCode() != 0) {
+            fragment.setRequestCode(target.getRequestCode());
         }
 
         topFragment.setAnimation(animation);

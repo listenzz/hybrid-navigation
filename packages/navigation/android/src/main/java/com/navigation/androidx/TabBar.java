@@ -360,6 +360,7 @@ public class TabBar extends FrameLayout {
     static void bindTabWithData(TabBarItem tabBarItem, TabView tab, TabBar tabBar) {
 
         Context context = tabBar.getContext();
+        int loadGeneration = tab.nextIconLoadGeneration();
         tab.setLabel(tabBarItem.title);
 
         tab.setSelectedColor(tabBar.selectedItemColor);
@@ -368,13 +369,31 @@ public class TabBar extends FrameLayout {
         if (tabBarItem.iconRes > 0) {
             tab.setIcon(ContextCompat.getDrawable(context, tabBarItem.iconRes));
         } else if (tabBarItem.iconUri != null) {
-            tab.setIcon(DrawableUtils.fromUri(context, tabBarItem.iconUri));
+            Drawable syncIcon = DrawableUtils.fromUri(context, tabBarItem.iconUri);
+            tab.setIcon(syncIcon);
+            if (syncIcon == null && DrawableUtils.isRemoteUri(tabBarItem.iconUri)) {
+                DrawableUtils.loadFromUri(context, tabBarItem.iconUri, drawable -> {
+                    if (drawable != null && tab.getIconLoadGeneration() == loadGeneration) {
+                        tab.setIcon(drawable);
+                        tab.initialise();
+                    }
+                });
+            }
         }
 
         if (tabBarItem.unselectedIconRes > 0) {
             tab.setUnselectedIcon(ContextCompat.getDrawable(context, tabBarItem.unselectedIconRes));
         } else if (tabBarItem.unselectedIconUri != null) {
-            tab.setUnselectedIcon(DrawableUtils.fromUri(context, tabBarItem.unselectedIconUri));
+            Drawable syncUnselected = DrawableUtils.fromUri(context, tabBarItem.unselectedIconUri);
+            tab.setUnselectedIcon(syncUnselected);
+            if (syncUnselected == null && DrawableUtils.isRemoteUri(tabBarItem.unselectedIconUri)) {
+                DrawableUtils.loadFromUri(context, tabBarItem.unselectedIconUri, drawable -> {
+                    if (drawable != null && tab.getIconLoadGeneration() == loadGeneration) {
+                        tab.setUnselectedIcon(drawable);
+                        tab.initialise();
+                    }
+                });
+            }
         }
 
         tab.setBadgeColor(tabBar.badgeColor);

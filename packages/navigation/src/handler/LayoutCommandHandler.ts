@@ -1,32 +1,51 @@
-import { BuildInLayout, Layout } from '../Route';
+import type { BuildInLayout, DispatchResult, Layout, SetRootOptions } from '../Route';
 import NativeEvent from '../NativeEvent';
 import NativeNavigation from '../NativeNavigation';
+import { normalizeDispatchResult } from './DispatchCommandHandler';
+
+export type RootLayoutListener = () => void;
+
+type RootLayoutSubscriptionRecord = {
+	willSetRoot?: RootLayoutListener;
+	didSetRoot?: RootLayoutListener;
+};
 
 export default class LayoutCommandHandler {
-	private willSetRoot = () => {};
-	private didSetRoot = () => {};
+	private listeners: RootLayoutSubscriptionRecord[] = [];
 
-	constructor() {}
-
-	handleRootLayoutChange() {
+	handleRootLayoutChange(onWillSetRoot?: () => void) {
 		NativeEvent.willSetRoot(() => {
-			this.willSetRoot();
+			onWillSetRoot?.();
+			for (const listener of this.listeners.slice()) {
+				listener.willSetRoot?.();
+			}
 		});
 		NativeEvent.didSetRoot(() => {
-			this.didSetRoot();
+			for (const listener of this.listeners.slice()) {
+				listener.didSetRoot?.();
+			}
 		});
 	}
 
-	setRoot(layout: BuildInLayout | Layout, sticky = false) {
-		return new Promise<boolean>(resolve => {
-			NativeNavigation.setRoot(layout, sticky, (_, success) => {
-				resolve(success);
-			});
-		});
+	async setRoot(
+		layout: BuildInLayout | Layout,
+		options?: SetRootOptions,
+	): Promise<DispatchResult> {
+		const sticky = Boolean(options?.stickyAndroid);
+		const wire = await NativeNavigation.setRoot(layout, sticky);
+		return normalizeDispatchResult(wire);
 	}
 
-	setRootLayoutUpdateListener(willSetRoot = () => {}, didSetRoot = () => {}) {
-		this.willSetRoot = willSetRoot;
-		this.didSetRoot = didSetRoot;
+	addRootLayoutUpdateListener(
+		willSetRoot?: RootLayoutListener,
+		didSetRoot?: RootLayoutListener,
+	): () => void {
+		const record: RootLayoutSubscriptionRecord = { willSetRoot, didSetRoot };
+		this.listeners.push(record);
+		return () => {
+			this.listeners = this.listeners.filter(item => item !== record);
+		};
 	}
 }
+
+export const layoutHandler = new LayoutCommandHandler();

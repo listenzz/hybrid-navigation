@@ -3,7 +3,7 @@
 #import "HBDTabBarController.h"
 #import "HBDReactBridgeManager.h"
 #import "HBDUtils.h"
-#import "GlobalStyle.h"
+#import "HBDGlobalStyle.h"
 
 #import <React/RCTUtils.h>
 
@@ -27,7 +27,12 @@
     NSMutableArray *viewControllers = [[NSMutableArray alloc] initWithCapacity:4];
     for (NSDictionary *tab in children) {
         UIViewController *vc = [[HBDReactBridgeManager get] viewControllerWithLayout:tab];
-        [viewControllers addObject:vc];
+        if (vc) {
+            [viewControllers addObject:vc];
+        }
+    }
+    if (viewControllers.count == 0) {
+        return nil;
     }
     
     NSDictionary *options = model[@"options"];
@@ -54,12 +59,14 @@
     for (NSUInteger i = 0; i < tabBarController.childViewControllers.count; i++) {
         UIViewController *child = tabBarController.childViewControllers[i];
         NSDictionary *graph = [[HBDReactBridgeManager get] routeGraphWithViewController:child];
-        [children addObject:graph];
+        if (graph) {
+            [children addObject:graph];
+        }
     }
     
     return @{
         @"layout": self.name,
-        @"sceneId": tabBarController.sceneId,
+        @"sceneId": tabBarController.hbd_sceneId,
         @"children": children,
         @"mode": [tabBarController hbd_mode],
         @"selectedIndex": @(tabBarController.selectedIndex)
@@ -82,13 +89,22 @@
     }
 }
 
-- (void)handleSwitchTabWithTabBarController:(UITabBarController *)tabBarController extras:(NSDictionary *)extras callback:(RCTResponseSenderBlock)callback {
+- (void)handleSwitchTabWithTabBarController:(UITabBarController *)tabBarController extras:(NSDictionary *)extras completion:(HBDDispatchCompletion)completion {
     BOOL popToRoot = [extras[@"popToRoot"] boolValue];
-    NSNumber *from = extras[@"from"];
-    NSUInteger to = [extras[@"to"] integerValue];
-    
-    if (from && [from integerValue] == to) {
-        callback(@[NSNull.null, @YES]);
+    NSNumber *toNumber = extras[@"to"];
+    if (![toNumber isKindOfClass:[NSNumber class]]) {
+        completion(HBDDispatchResultFail(HBDDispatchCodeInvalidAction, @"Tab index is required for switchTab."));
+        return;
+    }
+    NSInteger toIndex = [toNumber integerValue];
+    if (toIndex < 0 || (NSUInteger)toIndex >= tabBarController.viewControllers.count) {
+        completion(HBDDispatchResultFail(HBDDispatchCodeInvalidAction, [NSString stringWithFormat:@"Tab index out of bounds: %ld", (long)toIndex]));
+        return;
+    }
+    NSUInteger to = (NSUInteger)toIndex;
+
+    if (tabBarController.selectedIndex == to) {
+        completion(HBDDispatchResultOk());
         return;
     }
     
@@ -108,21 +124,23 @@
     
     tabBarController.selectedIndex = to;
     
-    callback(@[NSNull.null, @YES]);
+    completion(HBDDispatchResultOk());
 }
 
-- (void)handleNavigationWithViewController:(UIViewController *)vc action:(NSString *)action extras:(NSDictionary *)extras callback:(RCTResponseSenderBlock)callback {
+- (void)handleNavigationWithViewController:(UIViewController *)vc action:(NSString *)action extras:(NSDictionary *)extras completion:(HBDDispatchCompletion)completion {
     UITabBarController *tabBarController = [self tabBarControllerForViewController:vc];
 
     if (!tabBarController) {
-        callback(@[NSNull.null, @NO]);
+        completion(HBDDispatchResultFail(HBDDispatchCodeInvalidAction, @"Target scene is not inside a tab bar."));
         return;
     }
 
     if ([action isEqualToString:@"switchTab"]) {
-        [self handleSwitchTabWithTabBarController:tabBarController extras:extras callback:callback];
+        [self handleSwitchTabWithTabBarController:tabBarController extras:extras completion:completion];
         return;
     }
+
+    completion(HBDDispatchResultFail(HBDDispatchCodeInvalidAction, [NSString stringWithFormat:@"Unsupported tab action: %@", action]));
 }
 
 - (void)invalidate {

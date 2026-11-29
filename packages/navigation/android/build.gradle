@@ -18,12 +18,12 @@ android {
 		}
 	}
 
-	compileSdkVersion safeExtGet('compileSdkVersion', 35)
-	buildToolsVersion safeExtGet('buildToolsVersion', '35.0.0')
+	compileSdkVersion safeExtGet('compileSdkVersion', 36)
+	buildToolsVersion safeExtGet('buildToolsVersion', '36.0.0')
 
 	defaultConfig {
 		minSdkVersion safeExtGet('minSdkVersion', 24)
-		targetSdkVersion safeExtGet('targetSdkVersion', 35)
+		targetSdkVersion safeExtGet('targetSdkVersion', 36)
 		consumerProguardFiles 'proguard-rules.pro'
 	}
 
@@ -44,5 +44,5 @@ repositories {
 
 dependencies {
 	implementation "com.facebook.react:react-android:+"
-	implementation "androidx.appcompat:appcompat:1.6.1"
+	implementation "androidx.appcompat:appcompat:1.7.0"
 }

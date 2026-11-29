@@ -24,6 +24,7 @@
 - (instancetype)init {
     if (self = [super init]) {
         _layouts = [NSMutableArray new];
+        _navigators = [NSMutableArray new];
         _actionNavigatorPairs = [NSMutableDictionary new];
         _layoutNavigatorPairs = [NSMutableDictionary new];
         _classLayoutPairs = [NSMutableDictionary new];

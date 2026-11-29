@@ -21,29 +21,32 @@ import androidx.annotation.CallSuper;
 import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.os.BundleCompat;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.FragmentTransaction;
-import androidx.fragment.app.InternalFragment;
 
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
-public abstract class AwesomeFragment extends InternalFragment {
+public abstract class AwesomeFragment extends Fragment {
 
     public static final String TAG = "Navigation";
 
     static final String ARGS_REQUEST_CODE = "nav_request_code";
+    static final String ARGS_CONTAINER_ID = "nav_args_container_id";
 
     private static final String SAVED_TAB_BAR_ITEM = "nav_tab_bar_item";
     private static final String SAVED_SCENE_ID = "nav_scene_id";
     private static final String SAVED_PRESENTATION_STYLE = "presentation_style";
+    private static final String SAVED_CONTAINER_ID = "nav_container_id";
 
     private PresentableActivity mPresentableActivity;
     private final LifecycleDelegate mLifecycleDelegate = new LifecycleDelegate(this);
     private final PresentationDelegate mPresentationDelegate = new PresentationDelegate(this);
     private final StackDelegate mStackDelegate = new StackDelegate(this);
+    private int mContainerId = View.NO_ID;
 
     protected Style mStyle;
 
@@ -53,12 +56,11 @@ public abstract class AwesomeFragment extends InternalFragment {
     public void onAttach(@NonNull Context context) {
         super.onAttach(context);
         Activity activity = getActivity();
-        if (!(activity instanceof PresentableActivity)) {
-            throw new IllegalArgumentException("Activity must implements PresentableActivity!");
+        if (activity instanceof PresentableActivity presentableActivity) {
+            mPresentableActivity = presentableActivity;
+            mPresentationDelegate.setPresentableActivity(mPresentableActivity);
+            inflateStyle();
         }
-        mPresentableActivity = (PresentableActivity) activity;
-        mPresentationDelegate.setPresentableActivity(mPresentableActivity);
-        inflateStyle();
     }
 
     @Override
@@ -73,9 +75,12 @@ public abstract class AwesomeFragment extends InternalFragment {
         super.onCreate(savedInstanceState);
         if (savedInstanceState != null) {
             mSceneId = savedInstanceState.getString(SAVED_SCENE_ID);
-            mTabBarItem = savedInstanceState.getParcelable(SAVED_TAB_BAR_ITEM);
+            mTabBarItem = BundleCompat.getParcelable(savedInstanceState, SAVED_TAB_BAR_ITEM, TabBarItem.class);
+            mContainerId = savedInstanceState.getInt(SAVED_CONTAINER_ID, View.NO_ID);
             String style = savedInstanceState.getString(SAVED_PRESENTATION_STYLE);
-            setPresentationStyle(PresentationStyle.valueOf(style));
+            if (style != null) {
+                setPresentationStyle(PresentationStyle.valueOf(style));
+            }
         }
 
         mPresentationDelegate.onCreate(savedInstanceState);
@@ -89,6 +94,7 @@ public abstract class AwesomeFragment extends InternalFragment {
         outState.putString(SAVED_SCENE_ID, mSceneId);
         outState.putParcelable(SAVED_TAB_BAR_ITEM, mTabBarItem);
         outState.putString(SAVED_PRESENTATION_STYLE, mPresentationStyle.name());
+        outState.putInt(SAVED_CONTAINER_ID, mContainerId);
         mPresentationDelegate.onSaveInstanceState(outState);
     }
 
@@ -109,6 +115,14 @@ public abstract class AwesomeFragment extends InternalFragment {
             return;
         }
 
+        if (mPresentableActivity == null) {
+            Activity activity = getActivity();
+            if (!(activity instanceof PresentableActivity presentableActivity)) {
+                throw new IllegalArgumentException("Activity must implement PresentableActivity!");
+            }
+            mPresentableActivity = presentableActivity;
+            mPresentationDelegate.setPresentableActivity(mPresentableActivity);
+        }
         if (mPresentableActivity == null || mPresentableActivity.getStyle() == null) {
             return;
         }
@@ -126,12 +140,45 @@ public abstract class AwesomeFragment extends InternalFragment {
 
     }
 
+    @CallSuper
     @Override
-    protected void performCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
-        super.performCreateView(inflater, container, savedInstanceState);
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
+        captureContainerId(view);
         if (isLeafAwesomeFragment()) {
             setBackgroundDrawable();
         }
+    }
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        captureContainerId(getView());
+    }
+
+    private void captureContainerId(@Nullable View view) {
+        if (view != null && view.getParent() instanceof ViewGroup parent && parent.getId() != View.NO_ID) {
+            mContainerId = parent.getId();
+        }
+    }
+
+    public int getContainerId() {
+        if (mContainerId != View.NO_ID) {
+            return mContainerId;
+        }
+        Bundle args = getArguments();
+        if (args != null) {
+            int argId = args.getInt(ARGS_CONTAINER_ID, View.NO_ID);
+            if (argId != View.NO_ID) {
+                mContainerId = argId;
+                return mContainerId;
+            }
+        }
+        captureContainerId(getView());
+        if (mContainerId != View.NO_ID) {
+            return mContainerId;
+        }
+        return getParentFragment() == null ? android.R.id.content : View.NO_ID;
     }
 
     public boolean isLeafAwesomeFragment() {
@@ -299,6 +346,10 @@ public abstract class AwesomeFragment extends InternalFragment {
         return onBackPressed();
     }
 
+    public boolean dispatchBackPressedFromHost() {
+        return dispatchBackPressed();
+    }
+
     private boolean onPresentationContextBackPressed(FragmentManager fragmentManager) {
         Fragment fragment = fragmentManager.getPrimaryNavigationFragment();
         if (!(fragment instanceof AwesomeFragment)) {
@@ -337,6 +388,45 @@ public abstract class AwesomeFragment extends InternalFragment {
         return false;
     }
 
+    public boolean canConsumeBackPressed() {
+        if (!isAdded()) {
+            return false;
+        }
+
+        FragmentManager fragmentManager = getChildFragmentManager();
+        Fragment primary = fragmentManager.getPrimaryNavigationFragment();
+        if (primary instanceof AwesomeFragment primaryAwesome) {
+            if (primaryAwesome.definesPresentationContext() && fragmentManager.getBackStackEntryCount() > 0) {
+                return true;
+            }
+            if (primaryAwesome.canConsumeBackPressed()) {
+                return true;
+            }
+        } else {
+            int count = fragmentManager.getBackStackEntryCount();
+            if (count > 0) {
+                FragmentManager.BackStackEntry backStackEntry = fragmentManager.getBackStackEntryAt(count - 1);
+                AwesomeFragment child = (AwesomeFragment) fragmentManager.findFragmentByTag(backStackEntry.getName());
+                if (child != null && child.canConsumeBackPressed()) {
+                    return true;
+                }
+            }
+        }
+
+        return !isBackInteractive();
+    }
+
+    public void setNeedsBackPressedCallbackUpdate() {
+        if (mPresentableActivity != null) {
+            mPresentableActivity.updateBackPressedCallbackState();
+            return;
+        }
+        Activity activity = getActivity();
+        if (activity instanceof PresentableActivity presentableActivity) {
+            presentableActivity.updateBackPressedCallbackState();
+        }
+    }
+
     // -------- result --------
 
     private int mRequestCode;
@@ -350,9 +440,22 @@ public abstract class AwesomeFragment extends InternalFragment {
             return;
         }
 
+        if (getPresentingFragment() == null) {
+            return;
+        }
+
         AwesomeFragment parent = getParentAwesomeFragment();
         if (parent != null) {
             parent.setResult(resultCode, data);
+        }
+    }
+
+    public void setRequestCode(int requestCode) {
+        mRequestCode = requestCode;
+        Bundle args = FragmentHelper.getArguments(this);
+        args.putInt(ARGS_REQUEST_CODE, requestCode);
+        if (!isStateSaved()) {
+            setArguments(args);
         }
     }
 
@@ -583,7 +686,7 @@ public abstract class AwesomeFragment extends InternalFragment {
     // ------ StackFragment -----
 
     /** The covered stack entry can resume while a redirect prepares its return state. */
-    protected final boolean isResumingForRedirect() {
+    public final boolean isResumingForRedirect() {
         AwesomeFragment parent = getParentAwesomeFragment();
         if (parent instanceof StackFragment stack && stack.isRedirectPrecursor(this)) {
             return true;

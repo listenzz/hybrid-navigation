@@ -1,7 +1,5 @@
 package com.reactnative.hybridnavigation;
 
-import android.annotation.SuppressLint;
-import android.content.pm.ActivityInfo;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -13,10 +11,7 @@ import androidx.annotation.Nullable;
 import com.facebook.common.logging.FLog;
 import com.facebook.react.ReactHost;
 import com.facebook.react.bridge.Arguments;
-import com.facebook.react.bridge.ReactContext;
-import com.facebook.react.common.LifecycleState;
 import com.facebook.react.interfaces.fabric.ReactSurface;
-import com.navigation.androidx.FragmentHelper;
 
 public class ReactFragment extends HybridFragment implements ReactManager.ReactBridgeReloadListener {
 
@@ -25,7 +20,14 @@ public class ReactFragment extends HybridFragment implements ReactManager.ReactB
 	private HBDRootView reactRootView;
 
 	private ReactSurface reactSurface;
-	private boolean firstRenderCompleted;
+
+	@Nullable
+	private ReactManager.ReactModuleRegisterListener pendingRegisterListener;
+
+	@Override
+	protected boolean isNativeManagedLifecycle() {
+		return false;
+	}
 
 	@Nullable
 	@Override
@@ -34,117 +36,79 @@ public class ReactFragment extends HybridFragment implements ReactManager.ReactB
 		reactRootView = view.findViewById(R.id.react_content);
 		if (isReactModuleRegisterCompleted()) {
 			mountReactView();
+		} else {
+			scheduleMountWhenRegistered();
 		}
 		return view;
+	}
+
+	private void scheduleMountWhenRegistered() {
+		clearPendingRegisterListener();
+		pendingRegisterListener = new ReactManager.ReactModuleRegisterListener() {
+			@Override
+			public void onReactModuleRegisterCompleted() {
+				clearPendingRegisterListener();
+				if (reactRootView == null || reactSurface != null || !isAdded()) {
+					return;
+				}
+				mountReactView();
+				if (isResumed() && !isResumingForRedirect()) {
+					getLifecycleStateMachine().onHostResume(canEmitReactVisibility());
+				}
+			}
+		};
+		getReactManager().addReactModuleRegisterListener(pendingRegisterListener);
+	}
+
+	private void clearPendingRegisterListener() {
+		if (pendingRegisterListener != null) {
+			getReactManager().removeReactModuleRegisterListener(pendingRegisterListener);
+			pendingRegisterListener = null;
+		}
 	}
 
 	@Override
 	public void onDestroyView() {
 		super.onDestroyView();
+		clearPendingRegisterListener();
 		unmountReactView();
 		reactRootView = null;
 	}
 
-	@SuppressLint("SourceLockedOrientationActivity")
-	@Override
-	public void onStop() {
-		super.onStop();
-		if (FragmentHelper.isRemoving(this) && forceScreenLandscape()) {
-			unmountReactView();
-		}
-	}
-
-	@SuppressLint("SourceLockedOrientationActivity")
 	@Override
 	public void onResume() {
 		super.onResume();
 		if (isResumingForRedirect()) {
 			return;
 		}
-		if (isViewReady()) {
-			sendViewAppearEvent(true);
-		}
-
-		if (!forceScreenLandscape() &&
-			!Navigator.MODE_MODAL.equals(Navigator.Util.getMode(this)) &&
-			requireActivity().getRequestedOrientation() != ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) {
-			requireView().clearAnimation();
-			requireActivity().setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
-		}
-
-		if (forceScreenLandscape()) {
-			if (!isRequestedOrientationLandscape()) {
-				requireActivity().setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
-			}
-		}
-	}
-
-	private boolean isRequestedOrientationLandscape() {
-		int requestedOrientation = requireActivity().getRequestedOrientation();
-		return requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE ||
-			requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE ||
-			requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE ||
-			requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE;
+		getLifecycleStateMachine().onHostResume(canEmitReactVisibility());
 	}
 
 	@Override
 	public void onPause() {
 		super.onPause();
-		if (isViewReady()) {
-			sendViewAppearEvent(false);
-		}
+		getLifecycleStateMachine().onHostPause(canEmitReactVisibility());
 	}
 
-	private boolean isViewReady() {
-		if (reactSurface == null) {
-			return false;
-		}
-		return firstRenderCompleted;
-	}
-
-	private boolean reactViewAppeared = false;
-
-	private void sendViewAppearEvent(boolean appear) {
-		if (!isReactModuleRegisterCompleted()) {
-			return;
-		}
-
-		// 当从前台进入后台时，不会触发 disappear, 这和 iOS 保持一致
-		ReactContext reactContext = getCurrentReactContext();
-		boolean isResumed = reactContext != null && reactContext.getLifecycleState() == LifecycleState.RESUMED;
-		if (!isResumed) {
-			return;
-		}
-
-		if (reactViewAppeared == appear) {
-			return;
-		}
-		reactViewAppeared = appear;
-
-		Bundle bundle = new Bundle();
-		bundle.putString("sceneId", getSceneId());
-		NativeEvent nativeEvent = NativeEvent.getInstance();
-		if (appear) {
-			nativeEvent.emitOnComponentAppear(Arguments.fromBundle(bundle));
-		} else {
-			nativeEvent.emitOnComponentDisappear(Arguments.fromBundle(bundle));
-		}
+	private boolean canEmitReactVisibility() {
+		return reactSurface != null && isReactModuleRegisterCompleted() && isReactContextResumed();
 	}
 
 	@Override
 	public void onReload() {
+		getLifecycleStateMachine().onReload();
 		unmountReactView();
 	}
 
 	private void mountReactView() {
 		initReactRootView();
 		getReactManager().addReactBridgeReloadListener(this);
+		getLifecycleStateMachine().onMount();
 	}
 
 	private void unmountReactView() {
 		getReactManager().removeReactBridgeReloadListener(this);
-		firstRenderCompleted = false;
-		reactViewAppeared = false;
+		getLifecycleStateMachine().onUnmount();
 
 		if (reactSurface != null) {
 			FLog.w(TAG, "销毁页面-：" + getModuleName());
@@ -163,18 +127,12 @@ public class ReactFragment extends HybridFragment implements ReactManager.ReactB
 	}
 
 	public void signalFirstRenderComplete() {
-		if (firstRenderCompleted) {
-			return;
-		}
-		firstRenderCompleted = true;
-
-		if (isViewReady() && isResumed() && !isResumingForRedirect()) {
-			sendViewAppearEvent(true);
-		}
+		boolean canEmit = canEmitReactVisibility() && isResumed() && !isResumingForRedirect();
+		getLifecycleStateMachine().onFirstRenderComplete(canEmit);
 	}
 
 	public boolean isFirstRenderCompleted() {
-		return firstRenderCompleted;
+		return getLifecycleStateMachine().isFirstRendered();
 	}
 
 	@Override
@@ -185,7 +143,10 @@ public class ReactFragment extends HybridFragment implements ReactManager.ReactB
 		result.putInt("resultCode", resultCode);
 		result.putBundle("resultData", data);
 		result.putString("sceneId", getSceneId());
-		NativeEvent.getInstance().emitOnResult(Arguments.fromBundle(result));
+		NativeEvent nativeEvent = NativeEvent.getInstance();
+		if (nativeEvent != null) {
+			nativeEvent.emitOnResult(Arguments.fromBundle(result));
+		}
 	}
 
 	private void initReactRootView() {
