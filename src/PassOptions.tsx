@@ -4,7 +4,7 @@ import { NavigationProps } from 'hybrid-navigation';
 
 import styles from './Styles';
 import TopBar from './TopBar';
-import { DemoNote, DemoSection } from './DemoUI';
+import { DemoHeroCard } from './DemoUI';
 
 export default function PassOptions({ navigator }: NavigationProps) {
 	return (
@@ -16,12 +16,16 @@ export default function PassOptions({ navigator }: NavigationProps) {
 				contentInset={{ top: 0, left: 0, bottom: 0, right: 0 }}
 			>
 				<View style={styles.container}>
-					<DemoSection title="Options">
-						<DemoNote
-							title="Shared RN TopBar"
-							body="This scene receives navigation options and renders with the shared React Native top bar."
-						/>
-					</DemoSection>
+					<DemoHeroCard
+						eyebrow="Navigation options"
+						title="Shared RN TopBar"
+						subtitle="This scene receives navigation options and renders seamlessly with the shared React Native top bar."
+						statusLabel="Configured"
+						chips={[
+							{ label: 'Bar', value: 'Custom RN' },
+							{ label: 'Safe area', value: 'Synced' },
+						]}
+					/>
 				</View>
 			</ScrollView>
 		</View>

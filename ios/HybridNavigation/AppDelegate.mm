@@ -28,7 +28,7 @@
 @end
 
 
-@interface AppDelegate () <HBDReactBridgeManagerDelegate>
+@interface AppDelegate ()
 
 @property (strong, nonatomic) RCTRootViewFactory *rootViewFactory;
 @property (strong, nonatomic) id<RCTReactNativeFactoryDelegate> reactNativeDelegate;
@@ -61,17 +61,13 @@
     return [[UISceneConfiguration alloc] initWithName:@"Default Configuration" sessionRole:connectingSceneSession.role];
 }
 
-- (void)reactModuleRegisterDidCompleted:(HBDReactBridgeManager *)manager {
-    
-}
-
 // iOS 9.x or newer
 - (BOOL)application:(UIApplication *)application openURL:(NSURL *)url options:(NSDictionary<UIApplicationOpenURLOptionsKey,id> *)options {
     return [RCTLinkingManager application:application openURL:url options:options];
 }
 
 - (UIInterfaceOrientationMask)application:(UIApplication *)application supportedInterfaceOrientationsForWindow:(UIWindow *)window {
-    return [GlobalStyle globalStyle].interfaceOrientation;
+    return [[HBDOrientationCoordinator shared] supportedInterfaceOrientationsForWindow:window];
 }
 
 

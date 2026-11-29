@@ -3,7 +3,7 @@ import { View, ScrollView } from 'react-native';
 import Navigation, { withNavigationItem, NavigationProps } from 'hybrid-navigation';
 import styles from './Styles';
 import TopBar from './TopBar';
-import { DemoActionRow, DemoSection } from './DemoUI';
+import { DemoActionRow, DemoHeroCard, DemoSection, DemoSegmentedControl } from './DemoUI';
 
 export default withNavigationItem({
 	backInteractive: false,
@@ -11,9 +11,9 @@ export default withNavigationItem({
 
 const icons = {
 	back: require('./images/action_back.png'),
-	lock: require('./images/action_lock.png'),
-	unlock: require('./images/action_unlock.png'),
 };
+
+type GestureState = 'locked' | 'enabled';
 
 function Noninteractive({ navigator, sceneId }: NavigationProps) {
 	const [backInteractive, setBackInteractive] = useState(false);
@@ -22,24 +22,18 @@ function Noninteractive({ navigator, sceneId }: NavigationProps) {
 		navigator.pop();
 	}
 
-	function enableBackInteractive() {
+	function handleGestureChange(mode: GestureState) {
+		const enabled = mode === 'enabled';
 		Navigation.updateOptions(sceneId, {
-			backInteractive: true,
+			backInteractive: enabled,
 		});
-		setBackInteractive(true);
-	}
-
-	function disableBackInteractive() {
-		Navigation.updateOptions(sceneId, {
-			backInteractive: false,
-		});
-		setBackInteractive(false);
+		setBackInteractive(enabled);
 	}
 
 	return (
 		<View style={styles.screen}>
 			<TopBar
-				title="Noninteractive"
+				title="Back Interactive"
 				navigator={navigator}
 				showBackWhenPossible={backInteractive}
 			/>
@@ -49,28 +43,37 @@ function Noninteractive({ navigator, sceneId }: NavigationProps) {
 				contentInset={{ top: 0, left: 0, bottom: 0, right: 0 }}
 			>
 				<View style={styles.container}>
-					<DemoSection title="Back gesture">
-						<DemoActionRow
-							icon={backInteractive ? icons.unlock : icons.lock}
-							title={backInteractive ? 'Disable back gesture' : 'Enable back gesture'}
-							description={
-								backInteractive
-									? 'Gesture navigation is enabled for this scene.'
-									: 'Gesture navigation is locked for this scene.'
-							}
-							onPress={
-								backInteractive ? disableBackInteractive : enableBackInteractive
-							}
+					<DemoHeroCard
+						eyebrow="Back gesture control"
+						title={backInteractive ? 'Gesture Enabled' : 'Gesture Locked'}
+						subtitle={
+							backInteractive
+								? 'Edge swipe back and top bar back button are active.'
+								: 'Edge swipe and hardware back are blocked; use the explicit action below.'
+						}
+						statusLabel={backInteractive ? 'Unlocked' : 'Locked'}
+						statusActive={backInteractive}
+					>
+						<DemoSegmentedControl<GestureState>
+							value={backInteractive ? 'enabled' : 'locked'}
+							onChange={handleGestureChange}
+							options={[
+								{ value: 'locked', label: 'Locked' },
+								{ value: 'enabled', label: 'Enabled' },
+							]}
 						/>
-						{backInteractive ? null : (
+					</DemoHeroCard>
+
+					{backInteractive ? null : (
+						<DemoSection title="Manual navigation">
 							<DemoActionRow
 								icon={icons.back}
 								title="Back"
 								description="Pop this scene using the explicit action."
 								onPress={handleBackClick}
 							/>
-						)}
-					</DemoSection>
+						</DemoSection>
+					)}
 				</View>
 			</ScrollView>
 		</View>

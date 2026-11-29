@@ -23,7 +23,7 @@ public class MainApplication extends Application implements ReactApplication {
         @Override
         public List<ReactPackage> getPackages() {
             List<ReactPackage> packages = new PackageList(this).getPackages();
-            // Packages that cannot be autolinked yet can be added manually here, for example:
+            // Packages that cannot be autolinked yet can be added manually here
             return packages;
         }
 

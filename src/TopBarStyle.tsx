@@ -10,17 +10,24 @@ import Navigation, {
 import styles from './Styles';
 import TopBar from './TopBar';
 import demoTheme from './Theme';
-import { DemoActionRow, DemoNote, DemoSection } from './DemoUI';
+import {
+	DemoActionTile,
+	DemoHeroCard,
+	DemoSection,
+	DemoSegmentedControl,
+	DemoTileRow,
+} from './DemoUI';
 
 export default withNavigationItem({
 	statusBarStyle: BarStyleLightContent,
 })(TopBarStyle);
 
 const icons = {
-	status: require('./images/action_status.png'),
 	push: require('./images/action_push.png'),
 	modal: require('./images/action_modal.png'),
 };
+
+type BarMode = 'light' | 'dark';
 
 function TopBarStyle({ navigator, sceneId }: NavigationProps) {
 	const [options, setOptions] = useState<NavigationOption>();
@@ -31,16 +38,19 @@ function TopBarStyle({ navigator, sceneId }: NavigationProps) {
 		}
 	}, [options, sceneId]);
 
-	function switchStatusBarStyle() {
-		if (options && options.statusBarStyle === BarStyleDarkContent) {
-			setOptions({
-				statusBarStyle: BarStyleLightContent,
-				screenBackgroundColor: demoTheme.colors.background,
-			});
-		} else {
+	const darkContent = options?.statusBarStyle === BarStyleDarkContent;
+	const barMode: BarMode = darkContent ? 'dark' : 'light';
+
+	function handleModeChange(mode: BarMode) {
+		if (mode === 'dark') {
 			setOptions({
 				statusBarStyle: BarStyleDarkContent,
 				screenBackgroundColor: demoTheme.colors.surfaceSoft,
+			});
+		} else {
+			setOptions({
+				statusBarStyle: BarStyleLightContent,
+				screenBackgroundColor: demoTheme.colors.background,
 			});
 		}
 	}
@@ -53,16 +63,15 @@ function TopBarStyle({ navigator, sceneId }: NavigationProps) {
 		await navigator.showModal('ReactModal');
 	}
 
-	const darkContent = options?.statusBarStyle === BarStyleDarkContent;
-
 	return (
 		<View style={styles.screen}>
 			<TopBar
 				title="StatusBar Style"
 				navigator={navigator}
-				backgroundColor={darkContent ? demoTheme.colors.background : demoTheme.colors.dark}
+				backgroundColor={darkContent ? demoTheme.colors.surface : demoTheme.colors.dark}
 				titleColor={darkContent ? demoTheme.colors.text : demoTheme.colors.textOnDark}
-				tintColor={darkContent ? demoTheme.colors.accent : demoTheme.colors.textOnDark}
+				tintColor={darkContent ? demoTheme.colors.primary : demoTheme.colors.textOnDark}
+				shadowHidden={!darkContent}
 			/>
 			<ScrollView
 				contentInsetAdjustmentBehavior="never"
@@ -70,29 +79,38 @@ function TopBarStyle({ navigator, sceneId }: NavigationProps) {
 				contentInset={{ top: 0, left: 0, bottom: 0, right: 0 }}
 			>
 				<View style={styles.container}>
-					<DemoSection title="Status bar">
-						<DemoNote
-							title="Android compatibility"
-							body="Status bar text can only be white on Android below 6.0."
+					<DemoHeroCard
+						eyebrow="Status bar appearance"
+						title={darkContent ? 'Dark Content' : 'Light Content'}
+						subtitle="Switch system status bar foreground and matching top bar surface. Android below 6.0 always uses light content."
+						statusLabel={darkContent ? 'Light bar' : 'Dark bar'}
+						statusActive={!darkContent}
+					>
+						<DemoSegmentedControl<BarMode>
+							value={barMode}
+							onChange={handleModeChange}
+							options={[
+								{ value: 'light', label: 'Light content' },
+								{ value: 'dark', label: 'Dark content' },
+							]}
 						/>
-						<DemoActionRow
-							icon={icons.status}
-							title={`Switch to ${darkContent ? 'light content' : 'dark content'}`}
-							description="Toggle statusBarStyle and the matching top bar colors."
-							onPress={switchStatusBarStyle}
-						/>
-						<DemoActionRow
-							icon={icons.push}
-							title="Push TopBarStyle"
-							description="Open another copy of this style demo."
-							onPress={topBarStyle}
-						/>
-						<DemoActionRow
-							icon={icons.modal}
-							title="Show react modal"
-							description="Open the custom React bottom modal."
-							onPress={showModal}
-						/>
+					</DemoHeroCard>
+
+					<DemoSection title="Try with transitions" plain>
+						<DemoTileRow>
+							<DemoActionTile
+								icon={icons.push}
+								title="Push TopBarStyle"
+								description="Stack another style demo"
+								onPress={topBarStyle}
+							/>
+							<DemoActionTile
+								icon={icons.modal}
+								title="Show modal"
+								description="Test over current bar"
+								onPress={showModal}
+							/>
+						</DemoTileRow>
 					</DemoSection>
 				</View>
 			</ScrollView>

@@ -16,7 +16,7 @@ export default StyleSheet.create({
 		alignItems: 'stretch',
 		backgroundColor: colors.background,
 		paddingHorizontal: 16,
-		paddingTop: 18,
+		paddingTop: 16,
 		paddingBottom: 24,
 	},
 
@@ -25,19 +25,23 @@ export default StyleSheet.create({
 	},
 
 	result: {
-		marginTop: 12,
-		marginHorizontal: 4,
-		paddingLeft: 10,
+		marginBottom: 16,
+		paddingHorizontal: 12,
+		paddingVertical: 10,
+		borderRadius: radius.md,
 		borderLeftWidth: 3,
-		borderLeftColor: colors.primaryMuted,
-		color: colors.textBody,
+		borderLeftColor: colors.primary,
+		backgroundColor: colors.primaryMuted,
+		color: colors.text,
 		fontSize: 13,
+		fontWeight: '500',
 		lineHeight: 18,
 	},
 
 	resultError: {
 		borderLeftColor: colors.danger,
-		color: colors.textMuted,
+		backgroundColor: colors.dangerSoft,
+		color: colors.danger,
 	},
 
 	input: {
@@ -57,7 +61,7 @@ export default StyleSheet.create({
 		minHeight: 48,
 		justifyContent: 'center',
 		borderRadius: radius.md,
-		borderWidth: StyleSheet.hairlineWidth,
+		borderWidth: 1,
 		borderColor: colors.border,
 		backgroundColor: colors.background,
 	},
@@ -80,15 +84,18 @@ export default StyleSheet.create({
 		minHeight: 44,
 		flexDirection: 'row',
 		alignItems: 'center',
-		marginTop: 8,
+		marginTop: 2,
 		marginHorizontal: 16,
-		paddingHorizontal: 10,
-		borderRadius: radius.sm,
+		paddingHorizontal: 12,
+		borderRadius: radius.md,
+		borderWidth: 1,
+		borderColor: 'transparent',
 		backgroundColor: colors.surfaceSoft,
 	},
 
 	bottomInputFrameFocused: {
-		backgroundColor: colors.surfaceSoft,
+		borderColor: colors.primary,
+		backgroundColor: colors.surface,
 	},
 
 	bottomInputMarker: {
@@ -107,10 +114,13 @@ export default StyleSheet.create({
 		left: 0,
 		right: 0,
 		bottom: 0,
-		backgroundColor: colors.background,
+		paddingTop: 8,
+		borderTopWidth: StyleSheet.hairlineWidth,
+		borderTopColor: colors.border,
+		backgroundColor: colors.surface,
 	},
 
 	keyboardFocused: {
-		paddingTop: 40,
+		paddingTop: 32,
 	},
 });

@@ -3,7 +3,7 @@ PODS:
   - hermes-engine (250829098.0.10):
     - hermes-engine/Pre-built (= 250829098.0.10)
   - hermes-engine/Pre-built (250829098.0.10)
-  - HybridNavigation (4.0.0):
+  - HybridNavigation (5.0.0):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -2147,7 +2147,7 @@ EXTERNAL SOURCES:
 SPEC CHECKSUMS:
   FBLazyVector: 26fd21c75314e101f280d401e97f27d54f3f7064
   hermes-engine: dea07a27ae439ea78412c9062387fa1f9ae03367
-  HybridNavigation: 4750da7ebb719251e9641e26a9ad22c56b357c7b
+  HybridNavigation: 9b25af13432fb877a0a7bcc460e843fdbe42853b
   RCTDeprecation: c7a2768f905d76ca6d2cfefb26e4349eacbdfca3
   RCTRequired: 5e502c3553cfbed090a991c444448da452fb752e
   RCTSwiftUI: 5ce3ccbdc58b78cc4ebbaace01709ec22d58e131
@@ -2225,4 +2225,4 @@ SPEC CHECKSUMS:
 
 PODFILE CHECKSUM: fd1b4fc6780806f69eb9d985148da56aca296f98
 
-COCOAPODS: 1.15.2
+COCOAPODS: 1.16.2

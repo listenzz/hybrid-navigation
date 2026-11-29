@@ -16,7 +16,7 @@ type Action = {
 
 interface Props {
 	title: string;
-	navigator: Navigator;
+	navigator: Navigator<any>;
 	titleNode?: React.ReactNode;
 	leftAction?: Action;
 	rightAction?: Action;
@@ -40,7 +40,7 @@ export default function TopBar({
 	leftAction,
 	rightAction,
 	showBackWhenPossible = true,
-	backgroundColor = colors.background,
+	backgroundColor = colors.surface,
 	alpha = 1,
 	shadowHidden = false,
 	tintColor,
@@ -191,6 +191,7 @@ const styles = StyleSheet.create({
 	title: {
 		fontSize: 17,
 		fontWeight: '600',
+		letterSpacing: -0.2,
 		textAlign: 'center',
 	},
 	titleContainer: {

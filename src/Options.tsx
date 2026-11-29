@@ -12,7 +12,7 @@ import Navigation, {
 import styles from './Styles';
 import TopBar from './TopBar';
 import demoTheme from './Theme';
-import { DemoActionRow, DemoSection } from './DemoUI';
+import { DemoActionRow, DemoActionTile, DemoSection, DemoTileRow } from './DemoUI';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default withNavigationItem({
@@ -33,8 +33,9 @@ const icons = {
 	palette: require('./images/action_palette.png'),
 };
 
-function Options({ sceneId, navigator }: NavigationProps) {
+function Options({ sceneId, navigator }: NavigationProps<'Options'>) {
 	const insets = useSafeAreaInsets();
+	const [menuInteractive, setMenuInteractive] = useState(true);
 
 	useVisibleEffect(() => {
 		console.info('Page Options is visible');
@@ -96,6 +97,14 @@ function Options({ sceneId, navigator }: NavigationProps) {
 		navigator.push('Landscape');
 	}
 
+	async function toggleMenuInteractive() {
+		const next = !menuInteractive;
+		const res = await navigator.setMenuInteractive(next);
+		if (res.ok) {
+			setMenuInteractive(next);
+		}
+	}
+
 	const [icon, setIcon] = useState<ImageSource>();
 
 	function replaceTabIcon() {
@@ -142,16 +151,16 @@ function Options({ sceneId, navigator }: NavigationProps) {
 	const [tabBarColor, setTabBarColor] = useState<TabBarStyle>();
 
 	function updateTabBarColor() {
-		if (tabBarColor && tabBarColor.tabBarBackgroundColor === demoTheme.colors.surfaceSoft) {
+		if (tabBarColor && tabBarColor.tabBarBackgroundColor === demoTheme.colors.surfaceTint) {
 			setTabBarColor({
-				tabBarBackgroundColor: demoTheme.colors.background,
+				tabBarBackgroundColor: demoTheme.colors.surface,
 				tabBarShadowImage: {
 					color: demoTheme.colors.border,
 				},
 			});
 		} else {
 			setTabBarColor({
-				tabBarBackgroundColor: demoTheme.colors.surfaceSoft,
+				tabBarBackgroundColor: demoTheme.colors.surfaceTint,
 				tabBarShadowImage: {
 					color: demoTheme.colors.border,
 				},
@@ -164,6 +173,11 @@ function Options({ sceneId, navigator }: NavigationProps) {
 			Navigation.updateTabBar(sceneId, tabBarColor);
 		}
 	}, [tabBarColor, sceneId]);
+
+	const badgeShown = Boolean(badges && badges[0].badge?.dot);
+	const usingFlowerIcon = icon?.uri === 'flower';
+	const activeItemColor = tabItemColor?.tabBarItemSelectedColor ?? demoTheme.colors.tabSelected;
+	const activeBarColor = tabBarColor?.tabBarBackgroundColor ?? demoTheme.colors.surface;
 
 	return (
 		<View style={styles.screen}>
@@ -189,71 +203,101 @@ function Options({ sceneId, navigator }: NavigationProps) {
 				]}
 			>
 				<View style={styles.container}>
-					<DemoSection title="Screens">
+					<DemoSection title="Appearance & Screens" plain>
+						<DemoTileRow>
+							<DemoActionTile
+								icon={icons.status}
+								title="Status bar style"
+								description="Light & dark bars"
+								onPress={statusBarStyle}
+							/>
+							<DemoActionTile
+								icon={icons.status}
+								title="Status bar hidden"
+								description="Edge-to-edge toggle"
+								onPress={statusBarHidden}
+							/>
+						</DemoTileRow>
+						<DemoTileRow>
+							<DemoActionTile
+								icon={icons.rotate}
+								title="Landscape"
+								description="Orientation studio"
+								onPress={landscape}
+							/>
+							<DemoActionTile
+								icon={icons.screen}
+								title="Pass options"
+								description="Shared RN TopBar"
+								onPress={passOptions}
+							/>
+						</DemoTileRow>
+					</DemoSection>
+
+					<DemoSection title="Interaction">
 						<DemoActionRow
-							icon={icons.screen}
-							title="Pass options"
-							description="Push a scene that receives navigation options."
-							onPress={passOptions}
-						/>
-						<DemoActionRow
-							icon={icons.status}
-							title="Status bar style"
-							description="Toggle between dark and light status bar content."
-							onPress={statusBarStyle}
-						/>
-						<DemoActionRow
-							icon={icons.status}
-							title="Status bar hidden"
-							description="Open a scene that can hide and show the status bar."
-							onPress={statusBarHidden}
+							icon={icons.lock}
+							title={
+								menuInteractive ? 'Disable drawer gesture' : 'Enable drawer gesture'
+							}
+							description="Toggle drawer swipe via setMenuInteractive."
+							badge={menuInteractive ? 'On' : 'Off'}
+							badgeActive={menuInteractive}
+							onPress={toggleMenuInteractive}
 						/>
 						<DemoActionRow
 							icon={icons.lock}
 							title="Back interactive"
-							description="Test enabling and disabling the back gesture."
+							description="Test locking and unlocking the back gesture."
 							onPress={backInteractive}
-						/>
-						<DemoActionRow
-							icon={icons.rotate}
-							title="Landscape"
-							description="Open a landscape-only scene."
-							onPress={landscape}
 						/>
 					</DemoSection>
 
-					<DemoSection title="Tab bar">
+					<DemoSection title="Tab bar" plain>
+						<DemoTileRow>
+							<DemoActionTile
+								icon={icons.badge}
+								title={badgeShown ? 'Hide tab badge' : 'Show tab badge'}
+								description="Dot & count badge"
+								badge={badgeShown ? 'On' : 'Off'}
+								active={badgeShown}
+								onPress={toggleTabBadge}
+							/>
+							<DemoActionTile
+								icon={icons.image}
+								title="Replace tab icon"
+								description="Switch active asset"
+								badge={usingFlowerIcon ? 'Flower' : 'Default'}
+								active={usingFlowerIcon}
+								onPress={replaceTabIcon}
+							/>
+						</DemoTileRow>
+						<DemoTileRow>
+							<DemoActionTile
+								icon={icons.palette}
+								title="Replace item color"
+								description="Cobalt ↔ Teal"
+								swatchColor={activeItemColor}
+								active={activeItemColor === demoTheme.colors.accent}
+								onPress={replaceTabItemColor}
+							/>
+							<DemoActionTile
+								icon={icons.palette}
+								title="Replace bar color"
+								description="White ↔ Soft tint"
+								swatchColor={activeBarColor}
+								active={activeBarColor === demoTheme.colors.surfaceTint}
+								onPress={updateTabBarColor}
+							/>
+						</DemoTileRow>
+					</DemoSection>
+
+					<DemoSection title="Navigation">
 						<DemoActionRow
 							icon={icons.tab}
 							title="Switch to Navigation"
 							description="Jump back to the Navigation tab."
 							onPress={switchTab}
-						/>
-						<DemoActionRow
-							icon={icons.badge}
-							title={
-								badges && badges[0].badge?.dot ? 'Hide tab badge' : 'Show tab badge'
-							}
-							description="Toggle a dot badge and a numeric badge."
-							onPress={toggleTabBadge}
-						/>
-						<DemoActionRow
-							icon={icons.image}
-							title="Replace tab icon"
-							description="Switch the Options tab icon source."
-							onPress={replaceTabIcon}
-						/>
-						<DemoActionRow
-							icon={icons.palette}
-							title="Replace item color"
-							description="Toggle selected and unselected tab item colors."
-							onPress={replaceTabItemColor}
-						/>
-						<DemoActionRow
-							icon={icons.palette}
-							title="Replace bar color"
-							description="Toggle the tab bar background treatment."
-							onPress={updateTabBarColor}
 						/>
 					</DemoSection>
 				</View>

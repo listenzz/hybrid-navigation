@@ -1,15 +1,16 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Text, View, ScrollView, Image, TextInput } from 'react-native';
 import { KeyboardInsetsView } from '@sdcx/keyboard-insets';
 
 import styles from './Styles';
-import { DemoActionRow, DemoSection } from './DemoUI';
+import { DemoActionRow, DemoActionTile, DemoHeroCard, DemoSection, DemoTileRow } from './DemoUI';
 import Navigation, {
 	RESULT_OK,
 	withNavigationItem,
 	NavigationProps,
+	NavigationResult,
+	useSceneState,
 	useVisibleEffect,
-	RESULT_BLOCK,
 } from 'hybrid-navigation';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import TopBar from './TopBar';
@@ -21,10 +22,6 @@ export default withNavigationItem({
 		icon: Image.resolveAssetSource(require('./images/navigation.png')),
 	},
 })(NavigationScreen);
-
-interface Props extends NavigationProps {
-	popToId?: string;
-}
 
 const icons = {
 	push: require('./images/action_push.png'),
@@ -38,8 +35,9 @@ const icons = {
 	graph: require('./images/action_graph.png'),
 };
 
-function NavigationScreen({ navigator, sceneId, popToId }: Props) {
+function NavigationScreen({ navigator, sceneId, popToId }: NavigationProps<'Navigation'>) {
 	const insets = useSafeAreaInsets();
+	const sceneState = useSceneState();
 	const [text, setText] = useState<string>();
 	const [error, setError] = useState<string>();
 	const [isRoot, setIsRoot] = useState(false);
@@ -62,11 +60,6 @@ function NavigationScreen({ navigator, sceneId, popToId }: Props) {
 		};
 	});
 
-	const inputRef = useRef<TextInput>(null);
-	useVisibleEffect(() => {
-		inputRef.current?.blur();
-	});
-
 	useVisibleEffect(() => {
 		console.info(`Page Navigation is visible [${sceneId}]`);
 		return () => console.info(`Page Navigation is invisible [${sceneId}]`);
@@ -84,7 +77,7 @@ function NavigationScreen({ navigator, sceneId, popToId }: Props) {
 	}, [navigator, sceneId]);
 
 	async function push() {
-		let props: Partial<Props> = {};
+		const props: { popToId?: string } = {};
 		if (!isRoot) {
 			if (popToId !== undefined) {
 				props.popToId = popToId;
@@ -133,41 +126,42 @@ function NavigationScreen({ navigator, sceneId, popToId }: Props) {
 		await navigator.switchTab(1);
 	}
 
-	function handleResult(resultCode: number, data: { text?: string }) {
-		if (resultCode === RESULT_OK) {
-			setText(data?.text);
+	function handleResult(result: NavigationResult<{ text?: string }>) {
+		if (result.status === 'ok') {
+			setText(result.data?.text);
 			setError(undefined);
+		} else if (result.status === 'blocked') {
+			setText(undefined);
+			setError(`Action blocked (${result.reason}).`);
 		} else {
 			setText(undefined);
-			setError('Action canceled.');
+			setError(`Action canceled (${result.reason}).`);
 		}
 	}
 
 	async function present() {
-		const [resultCode, data] = await navigator.present<{ text?: string }>('Result');
-		handleResult(resultCode, data);
+		const result = await navigator.present('Result');
+		handleResult(result);
 	}
 
 	function showModal() {
 		(async function show() {
-			const [resultCode, data] = await navigator.showModal<{
-				text?: string;
-			}>('ReactModal');
-			handleResult(resultCode, data);
+			const result = await navigator.showModal('ReactModal');
+			handleResult(result);
 		})();
 	}
 
 	async function testAwaitResult() {
 		while (true) {
-			const [resultCode, data] = await navigator.present<{ text?: string }>('Result');
-			if (resultCode === RESULT_BLOCK) {
+			const result = await navigator.present('Result');
+			if (result.status === 'blocked' && result.reason === 'already_presenting') {
 				const route = await Navigation.currentRoute();
-				if (route.mode === 'modal' && route.presentingId) {
+				if (route?.mode === 'modal' && route.presentingId) {
 					await Navigation.result(route.presentingId, route.requestCode);
 					continue;
 				}
 			}
-			handleResult(resultCode, data);
+			handleResult(result);
 			break;
 		}
 	}
@@ -189,6 +183,7 @@ function NavigationScreen({ navigator, sceneId, popToId }: Props) {
 	const [input, setInput] = useState<string>();
 	const [inputFocused, setInputFocused] = useState(false);
 	const bottomInputSpace = insets.bottom + 82;
+	const shortSceneId = sceneId.length > 10 ? `${sceneId.slice(0, 8)}…` : sceneId;
 
 	function handleTextChanged(txt: string) {
 		setInput(txt);
@@ -215,65 +210,93 @@ function NavigationScreen({ navigator, sceneId, popToId }: Props) {
 				contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomInputSpace }]}
 			>
 				<View style={styles.container}>
-					<DemoSection title="Stack">
-						<DemoActionRow
-							icon={icons.push}
-							title="Push scene"
-							description="Open another Navigation scene on the current stack."
-							onPress={push}
-						/>
-						<DemoActionRow
-							icon={icons.pop}
-							title="Pop scene"
-							description="Go back one scene when this is not the root."
-							onPress={pop}
-							disabled={isRoot}
-						/>
-						<DemoActionRow
-							icon={icons.pop}
-							title="Pop to first"
-							description="Return to the first pushed scene in this stack branch."
-							onPress={popTo}
-							disabled={popToId === undefined}
-						/>
-						<DemoActionRow
-							icon={icons.home}
-							title="Pop to root"
-							description="Collapse the stack back to the root scene."
-							onPress={popToRoot}
-							disabled={isRoot}
-						/>
-						<DemoActionRow
-							icon={icons.redirect}
-							title="Redirect"
-							description="Replace the current scene with a fresh Navigation scene."
-							onPress={redirectTo}
-							disabled={isRoot}
-						/>
+					<DemoHeroCard
+						eyebrow={isRoot ? 'Root scene' : 'Stack scene'}
+						title={isRoot ? 'Hybrid Navigation' : 'Pushed Navigation'}
+						subtitle={
+							isRoot
+								? 'Native stack, drawer, tabs, and modal transitions.'
+								: 'Use stack actions below to pop, redirect, or return to root.'
+						}
+						statusLabel={sceneState}
+						statusActive={sceneState === 'visible'}
+						chips={[
+							{ label: 'ID', value: shortSceneId },
+							...(popToId ? [{ label: 'Target', value: 'First pushed' }] : []),
+						]}
+					/>
+
+					{renderResult()}
+					{renderError()}
+
+					<DemoSection title="Stack" plain>
+						<DemoTileRow>
+							<DemoActionTile
+								icon={icons.push}
+								title="Push scene"
+								description="Push a new Navigation scene onto the current stack."
+								emphasis="primary"
+								onPress={push}
+							/>
+						</DemoTileRow>
+						<DemoTileRow>
+							<DemoActionTile
+								icon={icons.pop}
+								title="Pop scene"
+								description="Back one scene"
+								onPress={pop}
+								disabled={isRoot}
+							/>
+							<DemoActionTile
+								icon={icons.pop}
+								title="Pop to first"
+								description="Back to first pushed"
+								onPress={popTo}
+								disabled={popToId === undefined}
+							/>
+						</DemoTileRow>
+						<DemoTileRow>
+							<DemoActionTile
+								icon={icons.home}
+								title="Pop to root"
+								description="Collapse stack"
+								onPress={popToRoot}
+								disabled={isRoot}
+							/>
+							<DemoActionTile
+								icon={icons.redirect}
+								title="Redirect"
+								description="Replace current"
+								onPress={redirectTo}
+								disabled={isRoot}
+							/>
+						</DemoTileRow>
 					</DemoSection>
 
-					<DemoSection title="Presentation">
-						<DemoActionRow
-							icon={icons.present}
-							title="Present result"
-							description="Present a scene and wait for its returned text."
-							onPress={present}
-						/>
-						<DemoActionRow
-							icon={icons.modal}
-							title="Show modal"
-							description="Open the custom React bottom modal."
-							onPress={showModal}
-						/>
+					<DemoSection title="Presentation" plain>
+						<DemoTileRow>
+							<DemoActionTile
+								icon={icons.present}
+								title="Present result"
+								description="Open & await text"
+								onPress={present}
+							/>
+							<DemoActionTile
+								icon={icons.modal}
+								title="Show modal"
+								description="Bottom action sheet"
+								onPress={showModal}
+							/>
+						</DemoTileRow>
+					</DemoSection>
+
+					<DemoSection title="Flow & Debug">
 						<DemoActionRow
 							icon={icons.result}
 							title="Await modal result"
 							description="Exercise the blocked-result handoff flow."
 							onPress={testAwaitResult}
 						/>
-					</DemoSection>
-
-					<DemoSection title="Tabs & Debug">
 						<DemoActionRow
 							icon={icons.tab}
 							title="Switch to Options"
@@ -288,8 +311,6 @@ function NavigationScreen({ navigator, sceneId, popToId }: Props) {
 							onPress={printRouteGraph}
 						/>
 					</DemoSection>
-					{renderResult()}
-					{renderError()}
 				</View>
 			</ScrollView>
 			<KeyboardInsetsView
@@ -310,7 +331,6 @@ function NavigationScreen({ navigator, sceneId, popToId }: Props) {
 						]}
 					/>
 					<TextInput
-						ref={inputRef}
 						style={styles.input2}
 						onChangeText={handleTextChanged}
 						onFocus={() => {

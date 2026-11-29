@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { NavigationProps, useVisibleEffect } from 'hybrid-navigation';
 
 import demoTheme from './Theme';
@@ -14,6 +14,7 @@ const conversations = [
 	'Modal result handoff',
 ];
 
+const BRAND_MARK = require('./images/brand_mark.png');
 const { colors, radius } = demoTheme;
 
 export default function Menu({ navigator }: NavigationProps) {
@@ -28,13 +29,11 @@ export default function Menu({ navigator }: NavigationProps) {
 		<View
 			style={[
 				menuStyles.root,
-				{ paddingTop: inset.top + 12, paddingBottom: inset.bottom + 12 },
+				{ paddingTop: inset.top + 14, paddingBottom: inset.bottom + 14 },
 			]}
 		>
 			<View style={menuStyles.header}>
-				<View style={menuStyles.mark}>
-					<Text style={menuStyles.markText}>H</Text>
-				</View>
+				<Image source={BRAND_MARK} style={menuStyles.markImage} />
 				<View style={menuStyles.headerText}>
 					<Text style={menuStyles.title}>Hybrid</Text>
 					<Text style={menuStyles.subtitle}>Navigation demo</Text>
@@ -105,38 +104,32 @@ const menuStyles = StyleSheet.create({
 		minHeight: 52,
 		flexDirection: 'row',
 		alignItems: 'center',
+		paddingHorizontal: 2,
 	},
-	mark: {
-		width: 34,
-		height: 34,
-		borderRadius: radius.sm,
-		backgroundColor: colors.dark,
-		alignItems: 'center',
-		justifyContent: 'center',
-	},
-	markText: {
-		color: colors.textOnDark,
-		fontSize: 16,
-		fontWeight: '700',
+	markImage: {
+		width: 38,
+		height: 38,
+		borderRadius: 10,
 	},
 	headerText: {
 		flex: 1,
-		marginLeft: 10,
+		marginLeft: 12,
 	},
 	title: {
-		color: colors.text,
-		fontSize: 18,
+		color: colors.textStrong,
+		fontSize: 17,
 		fontWeight: '700',
+		letterSpacing: -0.2,
 	},
 	subtitle: {
 		color: colors.textMuted,
 		fontSize: 12,
-		marginTop: 2,
+		marginTop: 1,
 	},
 	primaryAction: {
 		height: 42,
 		borderRadius: radius.md,
-		marginTop: 12,
+		marginTop: 14,
 		paddingHorizontal: 14,
 		backgroundColor: colors.surface,
 		justifyContent: 'center',
@@ -144,7 +137,7 @@ const menuStyles = StyleSheet.create({
 		borderColor: colors.border,
 	},
 	primaryActionText: {
-		color: colors.dark,
+		color: colors.text,
 		fontSize: 15,
 		fontWeight: '600',
 	},
@@ -158,10 +151,11 @@ const menuStyles = StyleSheet.create({
 	},
 	sectionTitle: {
 		color: colors.textSubtle,
-		fontSize: 12,
+		fontSize: 11.5,
 		fontWeight: '600',
+		letterSpacing: 0.6,
 		marginBottom: 8,
-		paddingHorizontal: 8,
+		paddingHorizontal: 10,
 		textTransform: 'uppercase',
 	},
 	item: {
@@ -172,34 +166,36 @@ const menuStyles = StyleSheet.create({
 		marginBottom: 4,
 	},
 	itemActive: {
-		backgroundColor: colors.surfaceActive,
+		backgroundColor: colors.primaryMuted,
 	},
 	itemText: {
 		color: colors.textBody,
-		fontSize: 15,
+		fontSize: 14.5,
 	},
 	itemTextActive: {
-		color: colors.textStrong,
+		color: colors.primary,
 		fontWeight: '600',
 	},
 	footer: {
-		minHeight: 54,
+		minHeight: 56,
 		borderRadius: radius.lg,
 		flexDirection: 'row',
 		alignItems: 'center',
-		paddingHorizontal: 8,
-		backgroundColor: colors.surfaceSoft,
+		paddingHorizontal: 10,
+		backgroundColor: colors.surface,
+		borderWidth: StyleSheet.hairlineWidth,
+		borderColor: colors.border,
 	},
 	footerAvatar: {
 		width: 34,
 		height: 34,
 		borderRadius: 17,
-		backgroundColor: colors.accent,
+		backgroundColor: colors.primaryMuted,
 		alignItems: 'center',
 		justifyContent: 'center',
 	},
 	footerAvatarText: {
-		color: colors.surface,
+		color: colors.primary,
 		fontSize: 14,
 		fontWeight: '700',
 	},
@@ -208,13 +204,13 @@ const menuStyles = StyleSheet.create({
 		marginLeft: 10,
 	},
 	footerTitle: {
-		color: colors.dark,
+		color: colors.text,
 		fontSize: 14,
 		fontWeight: '600',
 	},
 	footerSubtitle: {
 		color: colors.textMuted,
 		fontSize: 12,
-		marginTop: 2,
+		marginTop: 1,
 	},
 });

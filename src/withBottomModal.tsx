@@ -8,20 +8,20 @@ import {
 	TouchableWithoutFeedback,
 } from 'react-native';
 import { useLayout, useBackHandler } from '@react-native-community/hooks';
-import { NavigationProps } from 'hybrid-navigation';
+import { DispatchResult, NavigationProps } from 'hybrid-navigation';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import demoTheme from './Theme';
 
 export default function withBottomModal({
 	cancelable = true,
-	backdropColor = 'rgba(31, 29, 26, 0.46)',
-	safeAreaColor = demoTheme.colors.background,
-	navigationBarColor = demoTheme.colors.background,
+	backdropColor = demoTheme.colors.backdrop,
+	safeAreaColor = demoTheme.colors.surface,
+	navigationBarColor = demoTheme.colors.surface,
 } = {}) {
 	return function (WrappedComponent: ComponentType<any>) {
-		function BottomModal(props: NavigationProps, ref: React.Ref<ComponentType<any>>) {
+			function BottomModal(props: NavigationProps, ref: React.Ref<ComponentType<any>>) {
 			const animationProgress = useRef(new Animated.Value(0));
-			const hideModalPromise = useRef<Promise<boolean> | null>(null);
+				const hideModalPromise = useRef<Promise<DispatchResult> | null>(null);
 			const { onLayout, height } = useLayout();
 
 			const realHideModal = useRef(props.navigator.hideModal);
@@ -31,7 +31,7 @@ export default function withBottomModal({
 					return hideModalPromise.current;
 				}
 
-				hideModalPromise.current = new Promise<boolean>(resolve => {
+					hideModalPromise.current = new Promise<DispatchResult>(resolve => {
 					Animated.timing(animationProgress.current, {
 						toValue: 0,
 						duration: 220,
@@ -42,7 +42,7 @@ export default function withBottomModal({
 							resolve(realHideModal.current());
 						} else {
 							hideModalPromise.current = null;
-							resolve(false);
+								resolve({ ok: false, code: 'intercepted' });
 						}
 					});
 				});
@@ -103,7 +103,7 @@ export default function withBottomModal({
 			);
 		}
 
-		const FC = React.forwardRef(BottomModal);
+			const FC = React.forwardRef<ComponentType<any>, NavigationProps>(BottomModal);
 		const name = WrappedComponent.displayName || WrappedComponent.name;
 		FC.displayName = `withBottomModal(${name})`;
 

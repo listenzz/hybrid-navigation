@@ -40,7 +40,7 @@ Navigation.setDefaultOptions({
 	statusBarStyle: BarStyleDarkContent,
 	navigationBarColorAndroid: demoTheme.colors.surface,
 
-	tabBarBackgroundColor: demoTheme.colors.background,
+	tabBarBackgroundColor: demoTheme.colors.surface,
 
 	tabBarShadowImage: {
 		color: demoTheme.colors.border,
@@ -125,7 +125,7 @@ function createDemoRoot(layout: DemoRootLayout): Stack | Drawer {
 }
 
 // 激活 DeepLink，在 Navigation.setRoot 之前
-Navigation.setRootLayoutUpdateListener(
+Navigation.addRootLayoutUpdateListener(
 	() => {
 		DeepLink.deactivate();
 		console.log('------------------------deactivate router');
@@ -141,7 +141,7 @@ Navigation.setRootLayoutUpdateListener(
 Navigation.setRoot(createDemoRoot(demoRootLayout));
 
 // 设置导航拦截器
-Navigation.setInterceptor(async (action, extras) => {
+Navigation.addInterceptor(async (action, extras) => {
 	console.info(`action:${action}`, extras);
 
 	// const current = await Navigation.currentRoute()

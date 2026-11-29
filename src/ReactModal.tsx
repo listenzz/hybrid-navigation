@@ -74,11 +74,11 @@ function ReactModal({ navigator, sceneId }: NavigationProps) {
 		},
 	];
 
-	const renderItem = (text: string, onPress: () => void) => {
+	const renderItem = (text: string, onPress: () => void, muted = false) => {
 		return (
-			<TouchableHighlight onPress={onPress} underlayColor={demoTheme.colors.surfaceActive}>
+			<TouchableHighlight onPress={onPress} underlayColor={demoTheme.colors.rowPressed}>
 				<View style={styles.item}>
-					<Text style={styles.itemText}>{text}</Text>
+					<Text style={[styles.itemText, muted && styles.itemTextMuted]}>{text}</Text>
 				</View>
 			</TouchableHighlight>
 		);
@@ -86,6 +86,9 @@ function ReactModal({ navigator, sceneId }: NavigationProps) {
 
 	return (
 		<View style={styles.container}>
+			<View style={styles.handleBar}>
+				<View style={styles.handle} />
+			</View>
 			{actionSheets.map(({ text, onPress }, index) => {
 				const isLast = index === actionSheets.length - 1;
 				return (
@@ -94,12 +97,12 @@ function ReactModal({ navigator, sceneId }: NavigationProps) {
 					</View>
 				);
 			})}
-			<View style={styles.itemCancel}>{renderItem('Cancel', handleCancel)}</View>
+			<View style={styles.itemCancel}>{renderItem('Cancel', handleCancel, true)}</View>
 		</View>
 	);
 }
 
-export default withBottomModal({ safeAreaColor: demoTheme.colors.background })(
+export default withBottomModal({ safeAreaColor: demoTheme.colors.surface })(
 	withNavigationItem({
 		// screenBackgroundColor: '#33000000',
 	})(ReactModal),
@@ -107,29 +110,44 @@ export default withBottomModal({ safeAreaColor: demoTheme.colors.background })(
 
 const styles = StyleSheet.create({
 	container: {
-		backgroundColor: demoTheme.colors.surfaceSoft,
-		paddingTop: 10,
-		borderTopLeftRadius: demoTheme.radius.lg,
-		borderTopRightRadius: demoTheme.radius.lg,
+		backgroundColor: demoTheme.colors.background,
+		borderTopLeftRadius: 20,
+		borderTopRightRadius: 20,
 		overflow: 'hidden',
+	},
+	handleBar: {
+		backgroundColor: demoTheme.colors.surface,
+		alignItems: 'center',
+		paddingTop: 10,
+		paddingBottom: 6,
+	},
+	handle: {
+		width: 36,
+		height: 4,
+		borderRadius: 2,
+		backgroundColor: demoTheme.colors.chevron,
 	},
 	item: {
 		height: 52,
 		justifyContent: 'center',
 		alignItems: 'center',
-		backgroundColor: demoTheme.colors.background,
+		backgroundColor: demoTheme.colors.surface,
 	},
 	divider: {
 		borderBottomWidth: StyleSheet.hairlineWidth,
 		borderBottomColor: demoTheme.colors.border,
 	},
 	itemCancel: {
-		marginTop: 10,
-		backgroundColor: demoTheme.colors.background,
+		marginTop: 8,
+		backgroundColor: demoTheme.colors.surface,
 	},
 	itemText: {
 		fontSize: 16,
 		fontWeight: '600',
-		color: demoTheme.colors.dark,
+		color: demoTheme.colors.text,
+	},
+	itemTextMuted: {
+		color: demoTheme.colors.textMuted,
+		fontWeight: '500',
 	},
 });

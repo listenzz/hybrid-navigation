@@ -1,30 +1,35 @@
-import React from 'react';
-import { View, ScrollView } from 'react-native';
+import React, { useState } from 'react';
+import { ScrollView } from 'react-native';
 import Navigation, { withNavigationItem, NavigationProps } from 'hybrid-navigation';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import styles from './Styles';
-import { DemoActionRow, DemoSection } from './DemoUI';
+import { DemoActionRow, DemoHeroCard, DemoSection, DemoSegmentedControl } from './DemoUI';
 
 export default withNavigationItem({
 	statusBarHidden: true,
 })(StatusBarHidden);
 
 const icons = {
-	status: require('./images/action_status.png'),
 	push: require('./images/action_push.png'),
+	back: require('./images/action_back.png'),
 };
 
+type VisibilityMode = 'hidden' | 'visible';
+
 function StatusBarHidden({ navigator, sceneId }: NavigationProps) {
+	const [mode, setMode] = useState<VisibilityMode>('hidden');
+
 	function statusBarHiddenPage() {
 		navigator.push('StatusBarHidden');
 	}
 
-	function showStatusBar() {
-		Navigation.updateOptions(sceneId, { statusBarHidden: false });
+	function handleVisibilityChange(next: VisibilityMode) {
+		setMode(next);
+		Navigation.updateOptions(sceneId, { statusBarHidden: next === 'hidden' });
 	}
 
-	function hideStatusBar() {
-		Navigation.updateOptions(sceneId, { statusBarHidden: true });
+	function goBack() {
+		navigator.pop();
 	}
 
 	return (
@@ -33,29 +38,39 @@ function StatusBarHidden({ navigator, sceneId }: NavigationProps) {
 				contentInsetAdjustmentBehavior="never"
 				automaticallyAdjustContentInsets={false}
 				contentInset={{ top: 0, left: 0, bottom: 0, right: 0 }}
+				contentContainerStyle={styles.container}
 			>
-				<View style={styles.container}>
-					<DemoSection title="Status bar">
-						<DemoActionRow
-							icon={icons.status}
-							title="Show status bar"
-							description="Update this scene to reveal the status bar."
-							onPress={showStatusBar}
-						/>
-						<DemoActionRow
-							icon={icons.status}
-							title="Hide status bar"
-							description="Update this scene to hide the status bar again."
-							onPress={hideStatusBar}
-						/>
-						<DemoActionRow
-							icon={icons.push}
-							title="Push hidden scene"
-							description="Open another StatusBarHidden scene."
-							onPress={statusBarHiddenPage}
-						/>
-					</DemoSection>
-				</View>
+				<DemoHeroCard
+					eyebrow="System chrome"
+					title={mode === 'hidden' ? 'Status Bar Hidden' : 'Status Bar Visible'}
+					subtitle="Toggle system status bar visibility dynamically without disturbing scene insets."
+					statusLabel={mode === 'hidden' ? 'Hidden' : 'Visible'}
+					statusActive={mode === 'visible'}
+				>
+					<DemoSegmentedControl<VisibilityMode>
+						value={mode}
+						onChange={handleVisibilityChange}
+						options={[
+							{ value: 'hidden', label: 'Hidden' },
+							{ value: 'visible', label: 'Visible' },
+						]}
+					/>
+				</DemoHeroCard>
+
+				<DemoSection title="Actions">
+					<DemoActionRow
+						icon={icons.push}
+						title="Push hidden scene"
+						description="Open another StatusBarHidden scene on this stack."
+						onPress={statusBarHiddenPage}
+					/>
+					<DemoActionRow
+						icon={icons.back}
+						title="Back"
+						description="Return to the previous scene."
+						onPress={goBack}
+					/>
+				</DemoSection>
 			</ScrollView>
 		</SafeAreaView>
 	);

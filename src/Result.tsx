@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { TextInput, ScrollView, View } from 'react-native';
+import { TextInput, ScrollView, View, TouchableOpacity, Text, StyleSheet } from 'react-native';
 import styles from './Styles';
-import { DemoActionRow, DemoSection } from './DemoUI';
+import { DemoActionRow, DemoActionTile, DemoSection, DemoTileRow } from './DemoUI';
 
 import Navigation, {
 	RESULT_OK,
@@ -21,7 +21,6 @@ export default withNavigationItem({
 const icons = {
 	push: require('./images/action_push.png'),
 	home: require('./images/action_home.png'),
-	send: require('./images/action_send.png'),
 	present: require('./images/action_present.png'),
 	modal: require('./images/action_modal.png'),
 	graph: require('./images/action_graph.png'),
@@ -114,48 +113,58 @@ function Result({ navigator, sceneId }: NavigationProps) {
 								onFocus={() => setInputFocused(true)}
 								onBlur={() => setInputFocused(false)}
 								value={text}
-								placeholder={'Enter your text'}
+								placeholder={'Enter text to return'}
 								placeholderTextColor={demoTheme.colors.textSubtle}
 								selectionColor={demoTheme.colors.primary}
 								textAlignVertical="center"
 								underlineColorAndroid="transparent"
 							/>
 						</View>
+						<TouchableOpacity
+							activeOpacity={0.82}
+							style={localStyles.sendButton}
+							onPress={sendResult}
+							accessibilityRole="button"
+							accessibilityLabel="Send data back"
+						>
+							<Text style={localStyles.sendButtonText}>Send data back</Text>
+						</TouchableOpacity>
 					</View>
 				</DemoSection>
 
-				<DemoSection title="Actions">
-					<DemoActionRow
-						icon={icons.push}
-						title="Push result scene"
-						description="Open another Result scene on this stack."
-						onPress={pushToReact}
-					/>
-					<DemoActionRow
-						icon={icons.home}
-						title="Pop to home"
-						description="Return to the root scene when possible."
-						onPress={popToRoot}
-						disabled={isRoot}
-					/>
-					<DemoActionRow
-						icon={icons.send}
-						title="Send data back"
-						description="Dismiss and return the current input text."
-						onPress={sendResult}
-					/>
-					<DemoActionRow
-						icon={icons.present}
-						title="Present"
-						description="Present another Result scene."
-						onPress={present}
-					/>
-					<DemoActionRow
-						icon={icons.modal}
-						title="Show modal"
-						description="Open the custom React bottom modal."
-						onPress={showModal}
-					/>
+				<DemoSection title="Scene actions" plain>
+					<DemoTileRow>
+						<DemoActionTile
+							icon={icons.push}
+							title="Push result"
+							description="Push on this stack"
+							onPress={pushToReact}
+						/>
+						<DemoActionTile
+							icon={icons.home}
+							title="Pop to home"
+							description="Return to root"
+							onPress={popToRoot}
+							disabled={isRoot}
+						/>
+					</DemoTileRow>
+					<DemoTileRow>
+						<DemoActionTile
+							icon={icons.present}
+							title="Present"
+							description="Nested Result scene"
+							onPress={present}
+						/>
+						<DemoActionTile
+							icon={icons.modal}
+							title="Show modal"
+							description="Bottom action sheet"
+							onPress={showModal}
+						/>
+					</DemoTileRow>
+				</DemoSection>
+
+				<DemoSection title="Debug">
 					<DemoActionRow
 						icon={icons.graph}
 						title="Print route graph"
@@ -167,3 +176,19 @@ function Result({ navigator, sceneId }: NavigationProps) {
 		</View>
 	);
 }
+
+const localStyles = StyleSheet.create({
+	sendButton: {
+		height: 46,
+		borderRadius: demoTheme.radius.md,
+		backgroundColor: demoTheme.colors.primary,
+		alignItems: 'center',
+		justifyContent: 'center',
+		marginTop: 10,
+	},
+	sendButtonText: {
+		color: demoTheme.colors.surface,
+		fontSize: 15,
+		fontWeight: '600',
+	},
+});
