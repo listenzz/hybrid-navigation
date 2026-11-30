@@ -102,15 +102,11 @@ type RouteInterceptor = (path: string) => boolean | Promise<boolean>;
 ```objc
 - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)connectionOptions {
   // ... 创建并展示 window 后处理冷启动传入的 URL
-  for (UIOpenURLContext *urlContext in connectionOptions.URLContexts) {
-    [RCTLinkingManager application:UIApplication.sharedApplication openURL:urlContext.URL options:@{}];
-  }
+  [RCTLinkingManager scene:scene openURLContexts:connectionOptions.URLContexts];
 }
 
 - (void)scene:(UIScene *)scene openURLContexts:(NSSet<UIOpenURLContext *> *)URLContexts {
-  for (UIOpenURLContext *urlContext in URLContexts) {
-    [RCTLinkingManager application:UIApplication.sharedApplication openURL:urlContext.URL options:@{}];
-  }
+  [RCTLinkingManager scene:scene openURLContexts:URLContexts];
 }
 ```
 
@@ -118,11 +114,11 @@ type RouteInterceptor = (path: string) => boolean | Promise<boolean>;
 
 ```objc
 - (void)scene:(UIScene *)scene continueUserActivity:(NSUserActivity *)userActivity {
-  [RCTLinkingManager application:UIApplication.sharedApplication
-            continueUserActivity:userActivity
-              restorationHandler:^(NSArray<id<UIUserActivityRestoring>> * _Nullable restorableObjects) {}];
+  [RCTLinkingManager scene:scene continueUserActivity:userActivity];
 }
 ```
+
+> 说明：React Native 0.88 起，`RCTLinkingManager` 提供了上述 `UIScene` 转发方法，并在启用 `UIApplicationSceneManifest` 时直接忽略 `application:openURL:options:` 与 `application:continueUserActivity:restorationHandler:`。若工程使用 React Native 0.87 及以下版本，可继续在 `SceneDelegate` 中调用对应的 `application:` 方法。
 
 如果工程仍使用旧版 `AppDelegate` 生命周期，则在 `ios/<AppName>/AppDelegate.mm` 中引入 `<React/RCTLinkingManager.h>` 并实现如下回调：
 

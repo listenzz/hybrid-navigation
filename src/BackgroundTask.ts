@@ -1,10 +1,12 @@
-import { NativeModules, NativeModule, NativeEventEmitter } from 'react-native';
+import { NativeModules, NativeEventEmitter } from 'react-native';
 
 interface Constants {
 	BACKGROUND_TASK_EVENT: string;
 }
 
-interface BackgroundTaskInterface extends NativeModule {
+interface BackgroundTaskInterface {
+	addListener(eventType: string): void;
+	removeListeners(count: number): void;
 	getConstants(): Constants;
 	scheduleTask(): void;
 }

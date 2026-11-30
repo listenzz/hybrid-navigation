@@ -20,7 +20,7 @@ index 80021f0..7492090 100644
    dependsOn(
        ":react-native-gradle-plugin:build",
 diff --git a/node_modules/@react-native/gradle-plugin/settings.gradle.kts b/node_modules/@react-native/gradle-plugin/settings.gradle.kts
-index b3c46a3..9e28413 100644
+index 14f1e9c..e04c79e 100644
 --- a/node_modules/@react-native/gradle-plugin/settings.gradle.kts
 +++ b/node_modules/@react-native/gradle-plugin/settings.gradle.kts
 @@ -7,6 +7,9 @@

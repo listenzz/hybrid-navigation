@@ -588,15 +588,11 @@ end
     self.window = window;
     [window makeKeyAndVisible];
 
-    for (UIOpenURLContext *urlContext in connectionOptions.URLContexts) {
-        [RCTLinkingManager application:UIApplication.sharedApplication openURL:urlContext.URL options:@{}];
-    }
+    [RCTLinkingManager scene:scene openURLContexts:connectionOptions.URLContexts];
 }
 
 - (void)scene:(UIScene *)scene openURLContexts:(NSSet<UIOpenURLContext *> *)URLContexts {
-    for (UIOpenURLContext *urlContext in URLContexts) {
-        [RCTLinkingManager application:UIApplication.sharedApplication openURL:urlContext.URL options:@{}];
-    }
+    [RCTLinkingManager scene:scene openURLContexts:URLContexts];
 }
 
 @end
