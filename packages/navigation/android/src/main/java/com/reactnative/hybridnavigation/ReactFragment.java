@@ -1,25 +1,50 @@
 package com.reactnative.hybridnavigation;
 
+import android.content.Context;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.view.Choreographer;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.fragment.app.FragmentActivity;
 
 import com.facebook.common.logging.FLog;
 import com.facebook.react.ReactHost;
 import com.facebook.react.bridge.Arguments;
+import com.facebook.react.interfaces.TaskInterface;
 import com.facebook.react.interfaces.fabric.ReactSurface;
+import com.navigation.androidx.AwesomeFragment;
+import com.navigation.androidx.DrawerFragment;
+import com.navigation.androidx.StackFragment;
+import com.navigation.androidx.SystemUI;
 
 public class ReactFragment extends HybridFragment implements ReactManager.ReactBridgeReloadListener {
 
 	protected static final String TAG = "Navigation";
+	private static final long DEFAULT_PUSH_PREWARM_TIMEOUT_MS = 250L;
+
+	private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
 	private HBDRootView reactRootView;
 
 	private ReactSurface reactSurface;
+
+	@Nullable
+	private TaskInterface<Void> prewarmedStartTask;
+	private boolean surfacePrewarmed = false;
+	@Nullable
+	private Runnable pushPrewarmOnReady;
+	@Nullable
+	private Runnable pushPrewarmTimeoutRunnable;
+	private int pushPrewarmGeneration = 0;
+	private long pushPrewarmStartUptimeMs = 0L;
 
 	@Nullable
 	private ReactManager.ReactModuleRegisterListener pendingRegisterListener;
@@ -27,6 +52,131 @@ public class ReactFragment extends HybridFragment implements ReactManager.ReactB
 	@Override
 	protected boolean isNativeManagedLifecycle() {
 		return false;
+	}
+
+	public boolean prepareForAnimatedPush(
+		@NonNull StackFragment stackFragment,
+		@NonNull View container,
+		long timeoutMs,
+		@NonNull Runnable onReady
+	) {
+		if (!getReactManager().getGlobalStyle().isPrewarmPush()
+			|| !isReactModuleRegisterCompleted()
+			|| !shouldAnimatedTransition()
+			|| reactSurface != null) {
+			return false;
+		}
+		FragmentActivity activity = stackFragment.getActivity();
+		if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
+			return false;
+		}
+		int width = container.getWidth();
+		int height = container.getHeight();
+		if (width <= 0 || height <= 0) {
+			return false;
+		}
+		Window window = activity.getWindow();
+		if (window == null) {
+			return false;
+		}
+		View contentView = window.getDecorView().findViewById(android.R.id.content);
+		if (contentView == null || contentView.getWidth() != width || contentView.getHeight() != height) {
+			return false;
+		}
+		if (stackFragment.getTabBarFragment() != null || isFragmentInsideDrawerMenu(stackFragment)) {
+			return false;
+		}
+		if (stackFragment.getPresentingFragment() != null) {
+			return false;
+		}
+		if (!canUseCurrentWindowGeometry(window, width, height)) {
+			return false;
+		}
+
+		ReactHost reactHost = getReactManager().getReactHost();
+		ReactSurface surface = reactHost.createSurface(activity, getModuleName(), getProps());
+		View surfaceView = surface.getView();
+		if (surfaceView == null) {
+			return false;
+		}
+
+		// 离屏先按真实容器尺寸测量，让 Fabric 立即使用精确约束执行首帧渲染与挂载，避免右滑前半段空白。
+		int widthSpec = View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY);
+		int heightSpec = View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY);
+		surfaceView.measure(widthSpec, heightSpec);
+		surfaceView.layout(0, 0, width, height);
+
+		pushPrewarmGeneration += 1;
+		int generation = pushPrewarmGeneration;
+		pushPrewarmOnReady = onReady;
+		pushPrewarmStartUptimeMs = SystemClock.uptimeMillis();
+		reactSurface = surface;
+		surfacePrewarmed = true;
+
+		getReactManager().registerPrewarmingFragment(this);
+		getReactManager().addReactBridgeReloadListener(this);
+		getLifecycleStateMachine().onMount();
+		prewarmedStartTask = surface.start();
+
+		long safeTimeout = timeoutMs > 0 ? timeoutMs : DEFAULT_PUSH_PREWARM_TIMEOUT_MS;
+		Runnable timeoutTask = () -> finishPushPrewarmWait(generation, "timeout");
+		pushPrewarmTimeoutRunnable = timeoutTask;
+		mainHandler.postDelayed(timeoutTask, safeTimeout);
+		return true;
+	}
+
+	public void cancelPushPrewarm(boolean stopUnattachedSurface) {
+		pushPrewarmGeneration += 1;
+		pushPrewarmOnReady = null;
+		if (pushPrewarmTimeoutRunnable != null) {
+			mainHandler.removeCallbacks(pushPrewarmTimeoutRunnable);
+			pushPrewarmTimeoutRunnable = null;
+		}
+		getReactManager().unregisterPrewarmingFragment(this);
+		if (stopUnattachedSurface && surfacePrewarmed && reactRootView == null) {
+			surfacePrewarmed = false;
+			ReactSurface oldSurface = reactSurface;
+			TaskInterface<Void> oldStartTask = prewarmedStartTask;
+			reactSurface = null;
+			prewarmedStartTask = null;
+			getReactManager().removeReactBridgeReloadListener(this);
+			getLifecycleStateMachine().onUnmount();
+			if (!isAdded()) {
+				// 预热期间已提前 onMount；未 attach 即取消时 Fragment 不会走 onDestroy，补发 destroyed 闭合生命周期。
+				getLifecycleStateMachine().onDestroy();
+			}
+			if (oldSurface != null) {
+				ReactSurfaceCleanup.stopThenRun(oldSurface, oldStartTask, null);
+			}
+		}
+	}
+
+	private void finishPushPrewarmWait(int generation, @NonNull String reason) {
+		if (generation != pushPrewarmGeneration) {
+			return;
+		}
+		Runnable onReady = pushPrewarmOnReady;
+		if (onReady == null) {
+			return;
+		}
+		pushPrewarmGeneration += 1;
+		pushPrewarmOnReady = null;
+		if (pushPrewarmTimeoutRunnable != null) {
+			mainHandler.removeCallbacks(pushPrewarmTimeoutRunnable);
+			pushPrewarmTimeoutRunnable = null;
+		}
+		long elapsedMs = SystemClock.uptimeMillis() - pushPrewarmStartUptimeMs;
+		FLog.i(TAG, "ReactFragment#pushPrewarm ready module=" + getModuleName() + " reason=" + reason + " elapsedMs=" + elapsedMs);
+		onReady.run();
+		if (isAdded()) {
+			getReactManager().unregisterPrewarmingFragment(this);
+		}
+	}
+
+	@Override
+	public void onAttach(@NonNull Context context) {
+		super.onAttach(context);
+		getReactManager().unregisterPrewarmingFragment(this);
 	}
 
 	@Nullable
@@ -69,10 +219,17 @@ public class ReactFragment extends HybridFragment implements ReactManager.ReactB
 
 	@Override
 	public void onDestroyView() {
+		cancelPushPrewarm(false);
 		super.onDestroyView();
 		clearPendingRegisterListener();
 		unmountReactView();
 		reactRootView = null;
+	}
+
+	@Override
+	public void onDestroy() {
+		cancelPushPrewarm(true);
+		super.onDestroy();
 	}
 
 	@Override
@@ -96,19 +253,24 @@ public class ReactFragment extends HybridFragment implements ReactManager.ReactB
 
 	@Override
 	public void onReload() {
+		cancelPushPrewarm(true);
 		getLifecycleStateMachine().onReload();
 		unmountReactView();
 	}
 
 	private void mountReactView() {
-		initReactRootView();
+		boolean reusedPrewarmed = initReactRootView();
 		getReactManager().addReactBridgeReloadListener(this);
-		getLifecycleStateMachine().onMount();
+		if (!reusedPrewarmed || !getLifecycleStateMachine().isMounted()) {
+			getLifecycleStateMachine().onMount();
+		}
 	}
 
 	private void unmountReactView() {
 		getReactManager().removeReactBridgeReloadListener(this);
 		getLifecycleStateMachine().onUnmount();
+		surfacePrewarmed = false;
+		prewarmedStartTask = null;
 
 		if (reactSurface != null) {
 			FLog.w(TAG, "销毁页面-：" + getModuleName());
@@ -129,6 +291,11 @@ public class ReactFragment extends HybridFragment implements ReactManager.ReactB
 	public void signalFirstRenderComplete() {
 		boolean canEmit = canEmitReactVisibility() && isResumed() && !isResumingForRedirect();
 		getLifecycleStateMachine().onFirstRenderComplete(canEmit);
+		if (pushPrewarmOnReady != null) {
+			int generation = pushPrewarmGeneration;
+			// 等一帧 Choreographer，让 Fabric MountingManager 将当前提交的挂载项同步执行进 ReactSurfaceView。
+			Choreographer.getInstance().postFrameCallback(frameTimeNanos -> finishPushPrewarmWait(generation, "firstRender"));
+		}
 	}
 
 	public boolean isFirstRenderCompleted() {
@@ -149,17 +316,94 @@ public class ReactFragment extends HybridFragment implements ReactManager.ReactB
 		}
 	}
 
-	private void initReactRootView() {
-		ReactHost reactHost = getReactManager().getReactHost();
-		ReactSurface reactSurface = reactHost.createSurface(requireContext(), getModuleName(), getProps());
-		this.reactSurface = reactSurface;
-
+	private boolean initReactRootView() {
 		HBDRootView rootView = reactRootView;
 		if (rootView == null) {
 			throw new IllegalStateException("[Navigation] HBDRootView 还没有创建。");
 		}
-		rootView.setAppProperties(getProps());
+		if (surfacePrewarmed && reactSurface != null) {
+			surfacePrewarmed = false;
+			TaskInterface<Void> startTask = prewarmedStartTask;
+			prewarmedStartTask = null;
+			rootView.attachPrewarmedSurface(reactSurface, startTask);
+			return true;
+		}
+		ReactHost reactHost = getReactManager().getReactHost();
+		Bundle initialProps = getProps();
+		ReactSurface reactSurface = reactHost.createSurface(requireContext(), getModuleName(), initialProps);
+		this.reactSurface = reactSurface;
+
+		rootView.setAppProperties(initialProps);
 		rootView.setSurface(reactSurface);
+		return false;
+	}
+
+	private boolean canUseCurrentWindowGeometry(@NonNull Window window, int width, int height) {
+		if (!window.getDecorView().isAttachedToWindow()) {
+			return false;
+		}
+		OrientationCoordinator coordinator = getOrientationCoordinator();
+		if (coordinator != null && coordinator.requiresOrientationChange(this)) {
+			return false;
+		}
+		ScreenOrientation targetOrientation = coordinator != null
+			? coordinator.resolveOrientation(this)
+			: getReactManager().getGlobalStyle().getDefaultOrientation();
+		boolean windowIsLandscape = width > height;
+		if (targetOrientation == ScreenOrientation.LANDSCAPE && !windowIsLandscape) {
+			return false;
+		}
+		if (targetOrientation == ScreenOrientation.PORTRAIT && windowIsLandscape) {
+			return false;
+		}
+		if (SystemUI.isStatusBarHidden(window) != resolvePreferredStatusBarHidden()) {
+			return false;
+		}
+		if (SystemUI.isNavigationBarHidden(window) != resolvePreferredNavigationBarHidden()) {
+			return false;
+		}
+		return true;
+	}
+
+	private boolean resolvePreferredStatusBarHidden() {
+		if (isAdded()) {
+			return preferredStatusBarHidden();
+		}
+		Bundle options = getOptions();
+		if (options.get("statusBarHidden") != null) {
+			return options.getBoolean("statusBarHidden");
+		}
+		return false;
+	}
+
+	private boolean resolvePreferredNavigationBarHidden() {
+		if (isAdded()) {
+			return preferredNavigationBarHidden();
+		}
+		Bundle options = getOptions();
+		if (options.get("navigationBarHiddenAndroid") != null) {
+			return options.getBoolean("navigationBarHiddenAndroid");
+		}
+		return false;
+	}
+
+	private boolean isFragmentInsideDrawerMenu(@NonNull AwesomeFragment fragment) {
+		DrawerFragment drawer = fragment.getDrawerFragment();
+		if (drawer == null) {
+			return false;
+		}
+		AwesomeFragment menu = drawer.getMenuFragment();
+		if (menu == null) {
+			return false;
+		}
+		AwesomeFragment current = fragment;
+		while (current != null) {
+			if (current == menu) {
+				return true;
+			}
+			current = current.getParentAwesomeFragment();
+		}
+		return false;
 	}
 
 	@Override

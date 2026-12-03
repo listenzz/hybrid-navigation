@@ -15,6 +15,7 @@ import androidx.annotation.Nullable;
 
 import com.facebook.react.bridge.Arguments;
 import com.facebook.react.bridge.ReactContext;
+import com.facebook.react.bridge.ReadableMap;
 import com.facebook.react.bridge.WritableMap;
 import com.facebook.react.common.LifecycleState;
 import com.navigation.androidx.AwesomeFragment;
@@ -201,6 +202,15 @@ public class HybridFragment extends AwesomeFragment {
 
     public Garden getGarden() {
         return garden;
+    }
+
+    public void updateOptions(@NonNull ReadableMap options) {
+        if (garden != null) {
+            garden.updateOptions(options);
+            return;
+        }
+        Bundle patches = Parameters.toBundle(options);
+        setOptions(Parameters.mergeOptions(getOptions(), patches));
     }
 
     @Override

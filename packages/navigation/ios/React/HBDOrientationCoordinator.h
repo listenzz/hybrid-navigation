@@ -19,6 +19,8 @@ FOUNDATION_EXPORT HBDScreenOrientation HBDScreenOrientationFromString(NSString *
 
 - (UIInterfaceOrientationMask)supportedInterfaceOrientationsForWindow:(nullable UIWindow *)window;
 - (HBDScreenOrientation)resolvedOrientationForViewController:(HBDViewController *)viewController;
+- (nullable UIWindow *)windowForViewController:(UIViewController *)viewController;
+- (BOOL)isWindowOrientationCompatibleForViewController:(HBDViewController *)viewController window:(UIWindow *)window;
 - (void)applyOrientationForViewController:(HBDViewController *)viewController;
 - (void)sceneOptionsDidUpdate:(HBDViewController *)viewController;
 

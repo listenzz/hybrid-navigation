@@ -1,7 +1,9 @@
 #import "HBDReactViewController.h"
 
+#import "HBDDrawerController.h"
 #import "HBDGlobalStyle.h"
 #import "HBDNativeEvent.h"
+#import "HBDOrientationCoordinator.h"
 #import "HBDReactBridgeManager.h"
 #import "HBDRootView.h"
 #import "HBDUtils.h"
@@ -11,6 +13,9 @@
 @interface HBDReactViewController ()
 
 @property(nonatomic, strong, readwrite) HBDRootView *rootView;
+@property(nonatomic, copy, nullable) dispatch_block_t pushPrewarmCompletion;
+@property(nonatomic, assign) NSUInteger pushPrewarmGeneration;
+@property(nonatomic, assign) BOOL hostingPrewarmedRoot;
 
 @end
 
@@ -26,6 +31,10 @@
 }
 
 - (void)dealloc {
+    if (_hostingPrewarmedRoot) {
+        [_rootView removeFromSuperview];
+    }
+    [[HBDReactBridgeManager get] unregisterPrewarmingViewController:self];
     [[NSNotificationCenter defaultCenter] removeObserver:self name:HBDReactBridgeWillReloadNotification object:nil];
     RCTLogInfo(@"[Navigation] 销毁页面 %@", self.moduleName);
 }
@@ -58,6 +67,7 @@
 }
 
 - (void)handleReload {
+    [self cancelPushPrewarm];
     [self.lifecycleStateMachine handleReload];
 }
 
@@ -74,6 +84,21 @@
     [self.view addSubview:rootView];
     [self.lifecycleStateMachine markMounted];
     RCTLogInfo(@"[Navigation] 加载页面 %@", self.moduleName);
+}
+
+- (void)viewIsAppearing:(BOOL)animated {
+    [super viewIsAppearing:animated];
+    [self restorePrewarmedRoot];
+}
+
+- (void)restorePrewarmedRoot {
+    if (!self.hostingPrewarmedRoot) {
+        return;
+    }
+    self.hostingPrewarmedRoot = NO;
+    [self.view addSubview:self.rootView];
+    self.rootView.frame = self.view.bounds;
+    self.rootView.hidden = NO;
 }
 
 - (void)viewDidLoad {
@@ -97,7 +122,7 @@
 
 - (void)updateReactViewFrame {
     if (self.isViewLoaded && self.rootView) {
-        CGRect targetFrame = self.view.bounds;
+        CGRect targetFrame = self.rootView.superview.bounds;
         if (!CGRectEqualToRect(self.rootView.frame, targetFrame)) {
             [self.rootView setFrame:targetFrame];
         }
@@ -115,6 +140,65 @@
     return props;
 }
 
+- (BOOL)isInsideDrawerMenu {
+    HBDDrawerController *drawer = [self hbd_drawerController];
+    if (!drawer || !drawer.menuController) {
+        return NO;
+    }
+    UIViewController *current = self;
+    while (current != nil) {
+        if (current == drawer.menuController) {
+            return YES;
+        }
+        current = current.parentViewController;
+    }
+    return NO;
+}
+
+- (BOOL)isFullscreenModalPresentationStyle:(UIModalPresentationStyle)style {
+    return style == UIModalPresentationFullScreen ||
+        style == UIModalPresentationOverFullScreen ||
+        style == UIModalPresentationCurrentContext ||
+        style == UIModalPresentationOverCurrentContext;
+}
+
+- (BOOL)canUseCurrentWindowGeometry {
+    // Tab 根页与 Drawer 侧栏容器不按全屏窗口几何预热，避免与 TabBar / 非全屏尺寸产生首帧偏差。
+    if (self.tabBarController != nil || self.options[@"tabItem"] != nil || [self isInsideDrawerMenu]) {
+        return NO;
+    }
+    BOOL isPresentedScene = self.presentingViewController != nil ||
+        self.navigationController.presentingViewController != nil ||
+        self.hbd_presentingSceneId.length > 0 ||
+        self.navigationController.hbd_presentingSceneId.length > 0;
+    if (isPresentedScene) {
+        UIViewController *host = self.navigationController ?: self;
+        if (![self isFullscreenModalPresentationStyle:host.modalPresentationStyle] &&
+            ![self isFullscreenModalPresentationStyle:self.modalPresentationStyle]) {
+            return NO;
+        }
+    }
+
+    HBDOrientationCoordinator *coordinator = [HBDOrientationCoordinator shared];
+    UIWindow *window = [coordinator windowForViewController:self];
+    if (!window || ![coordinator isWindowOrientationCompatibleForViewController:self window:window]) {
+        return NO;
+    }
+
+    UIWindowScene *windowScene = window.windowScene;
+    if (!windowScene) {
+        return NO;
+    }
+    BOOL currentStatusHidden = windowScene.statusBarManager.statusBarHidden;
+    BOOL inheritsStatusBar = (self.modalPresentationStyle == UIModalPresentationOverFullScreen &&
+        self.options[@"statusBarHidden"] == nil);
+    if (!inheritsStatusBar && currentStatusHidden != [self prefersStatusBarHidden]) {
+        return NO;
+    }
+
+    return YES;
+}
+
 - (void)setAppProperties:(NSDictionary *)props {
     [super setAppProperties:props];
     if ([HBDReactBridgeManager get].isReactModuleRegisterCompleted) {
@@ -122,8 +206,84 @@
     }
 }
 
+- (BOOL)prepareForAnimatedPushInView:(UIView *)hostView timeout:(NSTimeInterval)timeout completion:(dispatch_block_t)completion {
+    if (![self hbd_globalStyle].prewarmPush || !completion || !hostView.window || CGRectIsEmpty(hostView.bounds) || ![self canUseCurrentWindowGeometry]) {
+        return NO;
+    }
+
+    self.pushPrewarmGeneration += 1;
+    NSUInteger generation = self.pushPrewarmGeneration;
+    self.pushPrewarmCompletion = [completion copy];
+
+    [[HBDReactBridgeManager get] registerPrewarmingViewController:self];
+
+    // Keep UIKit's window geometry available to Fabric descendants during prewarm.
+    // The controller itself enters the hierarchy only when UIKit performs the push.
+    [self loadViewIfNeeded];
+    self.hostingPrewarmedRoot = YES;
+    self.rootView.hidden = YES;
+    [hostView insertSubview:self.rootView atIndex:0];
+    [self updateReactViewFrame];
+    [self.view layoutIfNeeded];
+    [self.rootView layoutIfNeeded];
+
+    if (self.lifecycleStateMachine.isFirstRendered) {
+        __weak HBDReactViewController *weakSelf = self;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            HBDReactViewController *strongSelf = weakSelf;
+            if (strongSelf && strongSelf.pushPrewarmGeneration == generation) {
+                [strongSelf finishPushPrewarmWait];
+            }
+        });
+        return YES;
+    }
+
+    NSTimeInterval safeTimeout = timeout > 0 ? timeout : 0.18;
+    __weak HBDReactViewController *weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(safeTimeout * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        HBDReactViewController *strongSelf = weakSelf;
+        if (strongSelf && strongSelf.pushPrewarmGeneration == generation) {
+            [strongSelf finishPushPrewarmWait];
+        }
+    });
+    return YES;
+}
+
+- (void)finishPushPrewarmWait {
+    dispatch_block_t completion = self.pushPrewarmCompletion;
+    if (!completion) {
+        return;
+    }
+    self.pushPrewarmCompletion = nil;
+    self.pushPrewarmGeneration += 1;
+    [[HBDReactBridgeManager get] unregisterPrewarmingViewController:self];
+    if (self.isViewLoaded && self.rootView) {
+        [self.view layoutIfNeeded];
+        [self.rootView layoutIfNeeded];
+    }
+    completion();
+}
+
+- (void)cancelPushPrewarm {
+    [self restorePrewarmedRoot];
+    self.pushPrewarmCompletion = nil;
+    self.pushPrewarmGeneration += 1;
+    [[HBDReactBridgeManager get] unregisterPrewarmingViewController:self];
+}
+
 - (void)signalFirstRenderComplete {
     [self.lifecycleStateMachine markFirstRenderComplete];
+    if (self.pushPrewarmCompletion) {
+        NSUInteger generation = self.pushPrewarmGeneration;
+        __weak HBDReactViewController *weakSelf = self;
+        // 等待当前主队列上的 Fabric 挂载与 HBDRootView surfaceView 挂载完成，再启动 push 动画。
+        dispatch_async(dispatch_get_main_queue(), ^{
+            HBDReactViewController *strongSelf = weakSelf;
+            if (strongSelf && strongSelf.pushPrewarmGeneration == generation) {
+                [strongSelf finishPushPrewarmWait];
+            }
+        });
+    }
 }
 
 - (void)updateOptions:(NSDictionary *)options {

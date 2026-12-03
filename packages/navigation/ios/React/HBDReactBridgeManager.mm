@@ -55,6 +55,7 @@ typedef NS_ENUM(NSInteger, HBDCommandType) {
 @property(nonatomic, strong) NSMutableArray<HBDReadyTask *> *viewHierarchyReadyTasks;
 @property(nonatomic, assign) BOOL flushingViewHierarchyReadyTasks;
 @property(nonatomic, strong) NSMutableArray<HBDNavigationCommand *> *commandQueue;
+@property(nonatomic, strong) NSMapTable<NSString *, UIViewController *> *prewarmingViewControllers;
 @property(nonatomic, assign) BOOL executingCommand;
 @property(nonatomic, assign) NSUInteger commandQueueGeneration;
 @property(nonatomic, assign, readwrite) NSUInteger rootGeneration;
@@ -84,6 +85,7 @@ typedef NS_ENUM(NSInteger, HBDCommandType) {
         _globalStyle = [[HBDGlobalStyle alloc] initWithOptions:@{}];
         _viewHierarchyReadyTasks = [NSMutableArray array];
         _commandQueue = [NSMutableArray array];
+        _prewarmingViewControllers = [NSMapTable strongToWeakObjectsMapTable];
     }
     return self;
 }
@@ -306,6 +308,7 @@ typedef NS_ENUM(NSInteger, HBDCommandType) {
             return;
         }
         self.viewHierarchyReady = NO;
+        [self.prewarmingViewControllers removeAllObjects];
         self.hasRootLayout = YES;
         if (self.didSetRoot) {
             self.didSetRoot(HBDDispatchResultFail(HBDDispatchCodeSuperseded, @"setRoot was superseded by a newer call."));
@@ -411,6 +414,7 @@ typedef NS_ENUM(NSInteger, HBDCommandType) {
     NSArray<HBDReadyTask *> *pendingReadyTasks = [self.viewHierarchyReadyTasks copy];
     [self.viewHierarchyReadyTasks removeAllObjects];
     self.viewHierarchyReady = NO;
+    [self.prewarmingViewControllers removeAllObjects];
 
     NSDictionary *unavailable = HBDDispatchResultFail(HBDDispatchCodeHostUnavailable, @"Navigation host was invalidated.");
     if (activeCommand) {
@@ -572,8 +576,33 @@ typedef NS_ENUM(NSInteger, HBDCommandType) {
 }
 
 - (nullable UIViewController *)viewControllerBySceneId:(NSString *)sceneId {
+    if (sceneId.length == 0) {
+        return nil;
+    }
     UIWindow *targetWindow = [self mainWindow];
-    return [self viewControllerWithSceneId:sceneId viewController:targetWindow.rootViewController];
+    UIViewController *vc = [self viewControllerWithSceneId:sceneId viewController:targetWindow.rootViewController];
+    if (vc) {
+        return vc;
+    }
+    return [self.prewarmingViewControllers objectForKey:sceneId];
+}
+
+- (void)registerPrewarmingViewController:(UIViewController *)vc {
+    NSString *sceneId = vc.hbd_sceneId;
+    if (sceneId.length == 0) {
+        return;
+    }
+    [self.prewarmingViewControllers setObject:vc forKey:sceneId];
+}
+
+- (void)unregisterPrewarmingViewController:(UIViewController *)vc {
+    NSString *sceneId = vc.hbd_sceneId;
+    if (sceneId.length == 0) {
+        return;
+    }
+    if ([self.prewarmingViewControllers objectForKey:sceneId] == vc) {
+        [self.prewarmingViewControllers removeObjectForKey:sceneId];
+    }
 }
 
 - (nullable UIViewController *)viewControllerWithSceneId:(NSString *)sceneId viewController:(nullable UIViewController *)vc {

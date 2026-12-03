@@ -150,6 +150,10 @@ final class NavigationCommandQueue {
 		return rootGeneration;
 	}
 
+	int getCommandGeneration() {
+		return commandGeneration;
+	}
+
 	void setViewHierarchyReady(boolean ready) {
 		viewHierarchyReady = ready;
 		if (ready) {

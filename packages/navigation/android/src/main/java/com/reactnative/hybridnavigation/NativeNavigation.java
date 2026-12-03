@@ -100,6 +100,9 @@ public class NativeNavigation extends NativeNavigationSpec {
 
 			activity.scheduleTaskAtStarted(() -> {
 				AwesomeFragment fragment = FragmentHelper.findAwesomeFragment(activity.getSupportFragmentManager(), sceneId);
+				if (fragment == null) {
+					fragment = reactManager.findPrewarmingFragmentBySceneId(sceneId);
+				}
 				if (fragment instanceof ReactFragment reactFragment) {
 					reactFragment.signalFirstRenderComplete();
 				}
@@ -244,7 +247,7 @@ public class NativeNavigation extends NativeNavigationSpec {
 		UiThreadUtil.runOnUiThread(() -> {
 			HybridFragment fragment = findHybridFragmentBySceneId(sceneId);
 			if (fragment != null) {
-				fragment.getGarden().updateOptions(options);
+				fragment.updateOptions(options);
 			}
 		});
 	}

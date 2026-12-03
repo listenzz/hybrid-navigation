@@ -36,6 +36,7 @@ graph();
 
 // 设置全局样式
 Navigation.setDefaultOptions({
+	prewarmPush: true,
 	screenBackgroundColor: demoTheme.colors.background,
 	statusBarStyle: BarStyleDarkContent,
 	navigationBarColorAndroid: demoTheme.colors.surface,

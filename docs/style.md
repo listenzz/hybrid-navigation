@@ -24,6 +24,7 @@ Navigation.setDefaultOptions({
 
 ```ts
 interface DefaultOptions {
+  prewarmPush?: boolean;
   screenBackgroundColor?: string;
   statusBarStyle?: 'light-content' | 'dark-content';
   navigationBarColorAndroid?: string;
@@ -40,6 +41,10 @@ interface DefaultOptions {
   tabBarBadgeColor?: string;
 }
 ```
+
+### Push 入场预热
+
+`prewarmPush` 默认为 `false`。通过 `Navigation.setDefaultOptions({ prewarmPush: true })` 开启后，主窗口中符合条件的同向全屏动画 `push` 会先离屏挂载目标 React 页，收到首帧完成信号后再开始入场动画。等待上限为 iOS 180 ms、Android 280 ms。超时继续入场，跨方向或容器尺寸不匹配时直接走常规入场流程。
 
 ## 页面样式
 

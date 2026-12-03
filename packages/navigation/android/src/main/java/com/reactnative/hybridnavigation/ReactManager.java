@@ -19,6 +19,7 @@ import com.facebook.react.devsupport.interfaces.DevSupportManager;
 import com.navigation.androidx.AwesomeFragment;
 import com.navigation.androidx.FragmentHelper;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -48,6 +49,7 @@ public class ReactManager {
 
 	private final HashMap<String, Class<? extends HybridFragment>> nativeModules = new HashMap<>();
 	private final HashMap<String, ReadableMap> reactModules = new HashMap<>();
+	private final HashMap<String, WeakReference<ReactFragment>> prewarmingFragments = new HashMap<>();
 	private final CopyOnWriteArrayList<ReactModuleRegisterListener> reactModuleRegisterListeners = new CopyOnWriteArrayList<>();
 	private final CopyOnWriteArrayList<ReactBridgeReloadListener> reactBridgeReloadListeners = new CopyOnWriteArrayList<>();
 	private final NavigatorRegistry navigatorRegistry = new NavigatorRegistry();
@@ -140,6 +142,44 @@ public class ReactManager {
 		return commandQueue.getRootGeneration();
 	}
 
+	public int getCommandGeneration() {
+		return commandQueue.getCommandGeneration();
+	}
+
+	void registerPrewarmingFragment(@NonNull ReactFragment fragment) {
+		String sceneId = fragment.getSceneId();
+		if (sceneId != null && !sceneId.isEmpty()) {
+			prewarmingFragments.put(sceneId, new WeakReference<>(fragment));
+		}
+	}
+
+	void unregisterPrewarmingFragment(@NonNull ReactFragment fragment) {
+		String sceneId = fragment.getSceneId();
+		if (sceneId == null || sceneId.isEmpty()) {
+			return;
+		}
+		WeakReference<ReactFragment> ref = prewarmingFragments.get(sceneId);
+		if (ref != null) {
+			ReactFragment existing = ref.get();
+			if (existing == null || existing == fragment) {
+				prewarmingFragments.remove(sceneId);
+			}
+		}
+	}
+
+	@Nullable
+	ReactFragment findPrewarmingFragmentBySceneId(@NonNull String sceneId) {
+		WeakReference<ReactFragment> ref = prewarmingFragments.get(sceneId);
+		if (ref == null) {
+			return null;
+		}
+		ReactFragment fragment = ref.get();
+		if (fragment == null) {
+			prewarmingFragments.remove(sceneId);
+		}
+		return fragment;
+	}
+
 	boolean hasQueuedSetRoot() {
 		return commandQueue.hasQueuedSetRoot();
 	}
@@ -205,7 +245,11 @@ public class ReactManager {
 		if (activity == null || !commandQueue.isViewHierarchyReady()) {
 			return null;
 		}
-		return FragmentHelper.findAwesomeFragment(activity.getSupportFragmentManager(), sceneId);
+		AwesomeFragment fragment = FragmentHelper.findAwesomeFragment(activity.getSupportFragmentManager(), sceneId);
+		if (fragment != null) {
+			return fragment;
+		}
+		return findPrewarmingFragmentBySceneId(sceneId);
 	}
 
 	@Nullable
@@ -298,7 +342,7 @@ public class ReactManager {
 	}
 
 	public void addReactBridgeReloadListener(@NonNull ReactBridgeReloadListener listener) {
-		reactBridgeReloadListeners.add(listener);
+		reactBridgeReloadListeners.addIfAbsent(listener);
 	}
 
 	public void removeReactBridgeReloadListener(@NonNull ReactBridgeReloadListener listener) {
@@ -306,12 +350,14 @@ public class ReactManager {
 	}
 
 	public void invalidate() {
+		prewarmingFragments.clear();
 		invokeReloadListeners();
 		setReactModuleRegisterCompleted(false);
 		commandQueue.invalidate("Navigation host was invalidated.");
 	}
 
 	private void resetStateForReactInit() {
+		prewarmingFragments.clear();
 		rootLayout = null;
 		stickyLayout = null;
 		commandQueue.invalidate("React context reinitialized.");

@@ -45,6 +45,18 @@ public class HBDRootView extends FrameLayout {
 	}
 
 	public void setSurface(@NonNull ReactSurface reactSurface) {
+		attachSurfaceInternal(reactSurface, null, true);
+	}
+
+	public void attachPrewarmedSurface(@NonNull ReactSurface reactSurface, @Nullable TaskInterface<Void> existingStartTask) {
+		attachSurfaceInternal(reactSurface, existingStartTask, false);
+	}
+
+	private void attachSurfaceInternal(
+		@NonNull ReactSurface reactSurface,
+		@Nullable TaskInterface<Void> existingStartTask,
+		boolean shouldStart
+	) {
 		if (surface == reactSurface) {
 			return;
 		}
@@ -55,6 +67,9 @@ public class HBDRootView extends FrameLayout {
 		View view = reactSurface.getView();
 		if (view == null) {
 			throw new IllegalStateException("[Navigation] ReactSurface.getView() 不能为空。");
+		}
+		if (view.getParent() instanceof ViewGroup oldParent && oldParent != this) {
+			oldParent.removeView(view);
 		}
 
 		addView(view, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
@@ -73,11 +88,11 @@ public class HBDRootView extends FrameLayout {
 			});
 		}
 
-		if (appProperties != null) {
+		if (shouldStart && appProperties != null) {
 			applyAppProperties(appProperties);
 		}
 
-		startTask = reactSurface.start();
+		startTask = shouldStart ? reactSurface.start() : existingStartTask;
 	}
 
 	public void clearSurface() {

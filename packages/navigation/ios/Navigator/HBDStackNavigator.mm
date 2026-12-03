@@ -1,10 +1,14 @@
 #import "HBDStackNavigator.h"
 
+#import "HBDGlobalStyle.h"
 #import "HBDNavigationController.h"
 #import "HBDReactBridgeManager.h"
+#import "HBDReactViewController.h"
 #import "UINavigationController+HBD.h"
 
 #import <React/RCTLog.h>
+
+static const NSTimeInterval HBDPushPrewarmTimeoutSeconds = 0.18;
 
 @implementation HBDStackNavigator
 
@@ -143,6 +147,37 @@
 
     NSString *sceneId = vc.hbd_sceneId;
     if (animated) {
+        BOOL canPrewarm = [HBDReactBridgeManager get].globalStyle.prewarmPush &&
+            [vc isKindOfClass:[HBDReactViewController class]] &&
+            nav.tabBarController == nil &&
+            nav.presentingViewController == nil &&
+            nav.view.window != nil &&
+            CGSizeEqualToSize(nav.view.bounds.size, nav.view.window.bounds.size);
+        if (canPrewarm) {
+            HBDReactViewController *reactVC = (HBDReactViewController *)vc;
+            HBDReactBridgeManager *manager = [HBDReactBridgeManager get];
+            NSUInteger commandId = manager.activeCommandId;
+            __weak HBDStackNavigator *weakSelf = self;
+            __weak UINavigationController *weakNav = nav;
+            BOOL prewarming = [reactVC prepareForAnimatedPushInView:nav.view
+                                                                timeout:HBDPushPrewarmTimeoutSeconds
+                                                             completion:^{
+                HBDStackNavigator *strongSelf = weakSelf;
+                UINavigationController *strongNav = weakNav;
+                if (commandId != 0 && manager.activeCommandId != commandId) {
+                    return;
+                }
+                if (!strongSelf || !strongNav || !strongNav.view.window || vc.navigationController != nil) {
+                    completion(HBDDispatchResultFail(HBDDispatchCodeHostUnavailable, @"Navigation stack is unavailable after push prewarm."));
+                    return;
+                }
+                [strongNav pushViewController:vc animated:YES];
+                [strongSelf animateAlongsideTransition:strongNav result:HBDDispatchResultOkWithSceneId(sceneId) completion:completion];
+            }];
+            if (prewarming) {
+                return;
+            }
+        }
         [nav pushViewController:vc animated:YES];
         [self animateAlongsideTransition:nav result:HBDDispatchResultOkWithSceneId(sceneId) completion:completion];
     } else {

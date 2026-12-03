@@ -41,6 +41,9 @@
             _screenBackgroundColor = UIColor.whiteColor;
         }
 
+        id prewarmPush = _options[@"prewarmPush"];
+        _prewarmPush = [prewarmPush isKindOfClass:[NSNumber class]] ? [prewarmPush boolValue] : NO;
+
         NSString *statusBarStyle = _options[@"statusBarStyle"];
         if (statusBarStyle && [statusBarStyle isEqualToString:@"light-content"]) {
             _statusBarStyle = UIBarStyleBlack;

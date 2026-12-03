@@ -57,6 +57,10 @@ extern const NSInteger HBDResultBlock;
 
 - (nullable UIViewController *)viewControllerBySceneId:(NSString *)sceneId;
 
+- (void)registerPrewarmingViewController:(UIViewController *)vc;
+
+- (void)unregisterPrewarmingViewController:(UIViewController *)vc;
+
 - (nullable UIWindow *)mainWindow;
 
 - (void)setRootViewController:(UIViewController *)rootViewController;

@@ -251,6 +251,33 @@ HBDScreenOrientation HBDScreenOrientationFromString(NSString * _Nullable value) 
     [self applyOrientationForViewController:viewController];
 }
 
+- (BOOL)isWindowOrientationCompatibleForViewController:(HBDViewController *)viewController window:(UIWindow *)window {
+    if (!window || window.bounds.size.width <= 0 || window.bounds.size.height <= 0) {
+        return NO;
+    }
+    UIWindowScene *windowScene = [self windowSceneForViewController:viewController window:window];
+    if (!windowScene) {
+        return NO;
+    }
+    HBDScreenOrientation targetOrientation = [self resolvedOrientationForViewController:viewController];
+    UIInterfaceOrientationMask targetMask = [self maskForOrientation:targetOrientation];
+    UIInterfaceOrientation current = windowScene.interfaceOrientation;
+    if (((1 << current) & targetMask) == 0) {
+        return NO;
+    }
+    BOOL windowIsLandscape = window.bounds.size.width > window.bounds.size.height;
+    if (UIInterfaceOrientationIsLandscape(current) != windowIsLandscape) {
+        return NO;
+    }
+    if (targetOrientation == HBDScreenOrientationLandscape && !windowIsLandscape) {
+        return NO;
+    }
+    if (targetOrientation == HBDScreenOrientationPortrait && windowIsLandscape) {
+        return NO;
+    }
+    return YES;
+}
+
 - (nullable UIWindow *)windowForViewController:(UIViewController *)viewController {
     UIWindow *window = viewController.viewIfLoaded.window ?: viewController.navigationController.viewIfLoaded.window;
     if (window) {

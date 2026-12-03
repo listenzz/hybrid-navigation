@@ -2,6 +2,7 @@ package com.reactnative.hybridnavigation.navigator;
 
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -19,6 +20,8 @@ import com.navigation.androidx.TransitionAnimation;
 import com.reactnative.hybridnavigation.DispatchResult;
 import com.reactnative.hybridnavigation.HybridFragment;
 import com.reactnative.hybridnavigation.Navigator;
+import com.reactnative.hybridnavigation.R;
+import com.reactnative.hybridnavigation.ReactFragment;
 import com.reactnative.hybridnavigation.ReactManager;
 import com.reactnative.hybridnavigation.ReactStackFragment;
 
@@ -27,6 +30,8 @@ import java.util.Arrays;
 import java.util.List;
 
 public class StackNavigator implements Navigator {
+
+    private static final long PUSH_PREWARM_TIMEOUT_MS = 280L;
 
     private final List<String> supportActions = Arrays.asList("push", "pushLayout", "pop", "popTo", "popToRoot", "redirectTo");
 
@@ -230,6 +235,30 @@ public class StackNavigator implements Navigator {
         int requestCode = getRequestCode(extras);
         if (requestCode != 0) {
             fragment.setRequestCode(requestCode);
+        }
+        if (fragment instanceof ReactFragment reactFragment) {
+            View stackView = stackFragment.getView();
+            View container = stackView != null ? stackView.findViewById(R.id.navigation_content) : null;
+            if (container != null) {
+                int generation = getReactManager().getCommandGeneration();
+                boolean prewarming = reactFragment.prepareForAnimatedPush(stackFragment, container, PUSH_PREWARM_TIMEOUT_MS, () -> {
+                    if (generation != getReactManager().getCommandGeneration()) {
+                        reactFragment.cancelPushPrewarm(true);
+                        return;
+                    }
+                    if (!stackFragment.isAdded() || stackFragment.getActivity() == null
+                        || stackFragment.getActivity().isFinishing() || stackFragment.getActivity().isDestroyed()
+                        || fragment.isAdded()) {
+                        reactFragment.cancelPushPrewarm(true);
+                        callback.invoke(DispatchResult.fail(DispatchResult.CODE_HOST_UNAVAILABLE, "Navigation stack is unavailable after push prewarm."));
+                        return;
+                    }
+                    stackFragment.pushFragment(fragment, () -> callback.invoke(DispatchResult.ok(fragment.getSceneId())));
+                });
+                if (prewarming) {
+                    return;
+                }
+            }
         }
         stackFragment.pushFragment(fragment, () -> callback.invoke(DispatchResult.ok(fragment.getSceneId())));
     }
