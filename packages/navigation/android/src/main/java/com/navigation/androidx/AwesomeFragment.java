@@ -60,6 +60,9 @@ public abstract class AwesomeFragment extends Fragment {
             mPresentableActivity = presentableActivity;
             mPresentationDelegate.setPresentableActivity(mPresentableActivity);
             inflateStyle();
+            if (mBeforeRemoveEnabled) {
+                setNeedsBackPressedCallbackUpdate();
+            }
         }
     }
 
@@ -248,6 +251,7 @@ public abstract class AwesomeFragment extends Fragment {
     }
 
     private TransitionAnimation mAnimation = null;
+    private boolean mBeforeRemoveEnabled = false;
 
     public void setAnimation(@Nullable TransitionAnimation animation) {
         mAnimation = animation;
@@ -276,6 +280,19 @@ public abstract class AwesomeFragment extends Fragment {
         mStackDelegate.drawScrimIfNeeded(transit, enter, anim);
 
         return anim;
+    }
+
+    public boolean isBeforeRemoveEnabled() {
+        return mBeforeRemoveEnabled;
+    }
+
+    public void setBeforeRemoveEnabled(boolean enabled) {
+        mBeforeRemoveEnabled = enabled;
+        setNeedsBackPressedCallbackUpdate();
+    }
+
+    protected boolean onBeforeRemoveBackPressed() {
+        return false;
     }
 
     @Nullable
@@ -376,10 +393,29 @@ public abstract class AwesomeFragment extends Fragment {
         return true;
     }
 
+    public boolean canInterceptBeforeRemoveBack() {
+        if (!isBeforeRemoveEnabled()) {
+            return false;
+        }
+        StackFragment stackFragment = getStackFragment();
+        if (stackFragment != null && !isStackRoot()) {
+            return true;
+        }
+        AwesomeFragment host = this;
+        while (host.getParentAwesomeFragment() != null && !host.definesPresentationContext()) {
+            host = host.getParentAwesomeFragment();
+        }
+        return host.getPresentingFragment() != null;
+    }
+
     protected boolean onBackPressed() {
         View root = getView();
         if (root != null && SystemUI.isImeVisible(root)) {
             SystemUI.hideIme(getWindow());
+            return true;
+        }
+
+        if (canInterceptBeforeRemoveBack() && onBeforeRemoveBackPressed()) {
             return true;
         }
 
@@ -411,7 +447,7 @@ public abstract class AwesomeFragment extends Fragment {
             }
         }
 
-        return !isBackInteractive();
+        return !isBackInteractive() || canInterceptBeforeRemoveBack();
     }
 
     public void setNeedsBackPressedCallbackUpdate() {

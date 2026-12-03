@@ -151,6 +151,15 @@ static BOOL HBDIsManagedViewController(UIViewController * _Nullable vc) {
     objc_setAssociatedObject(self, @selector(hbd_backInteractive), @(interactive), OBJC_ASSOCIATION_COPY_NONATOMIC);
 }
 
+- (BOOL)hbd_beforeRemoveEnabled {
+    id obj = objc_getAssociatedObject(self, _cmd);
+    return obj ? [obj boolValue] : NO;
+}
+
+- (void)setHbd_beforeRemoveEnabled:(BOOL)enabled {
+    objc_setAssociatedObject(self, @selector(hbd_beforeRemoveEnabled), @(enabled), OBJC_ASSOCIATION_COPY_NONATOMIC);
+}
+
 - (void)setHbd_resultCode:(NSInteger)resultCode {
     UIViewController *presenting = self.presentingViewController;
     if (presenting) {

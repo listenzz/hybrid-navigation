@@ -3,6 +3,8 @@ import { registerExitHandler } from './handler/SceneExitHandler';
 import Navigation from './Navigation';
 import { Navigator, NavigationContext } from './Navigator';
 import type {
+	BeforeRemoveListener,
+	BeforeRemoveOptions,
 	RouteName,
 	SceneExitHandler,
 	SceneExitRestoreReason,
@@ -59,6 +61,31 @@ export function useSceneExitHandler(handler: SceneExitHandler | null | undefined
 			...(exitTimeoutMs !== undefined ? { exitTimeoutMs } : {}),
 		});
 	}, [enabled, exitTimeoutMs, navigator.sceneId]);
+}
+
+export function useBeforeRemove(
+	enabled: boolean,
+	onBeforeRemove: BeforeRemoveListener,
+	options?: BeforeRemoveOptions,
+) {
+	const navigator = useNavigator();
+	const eventCallback = useEffectEvent(onBeforeRemove);
+	const actionsKey = options?.actions?.join(',');
+
+	useEffect(() => {
+		if (!enabled) {
+			return;
+		}
+		const actions = actionsKey?.split(',').filter(Boolean) as BeforeRemoveOptions['actions'];
+		const subscription = Navigation.addBeforeRemoveListener(
+			navigator.sceneId,
+			event => eventCallback(event),
+			actions ? { actions } : undefined,
+		);
+		return () => {
+			subscription.remove();
+		};
+	}, [enabled, navigator.sceneId, actionsKey]);
 }
 
 export function useVisibleEffect(callback: VisibleEffectCallback) {

@@ -10,6 +10,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 @property(nonatomic, assign) UIBarStyle hbd_barStyle;
 @property(nonatomic, assign) BOOL hbd_backInteractive;
+@property(nonatomic, assign) BOOL hbd_beforeRemoveEnabled;
 @property(nonatomic, assign) BOOL hbd_statusBarHidden;
 
 @property(nonatomic, copy, readonly) NSString *hbd_sceneId;

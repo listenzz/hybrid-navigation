@@ -14,7 +14,13 @@ export type ResultEvent = {
 	resultData: {};
 };
 
+export type BeforeRemoveRequestEvent = {
+	sceneId: string;
+	action: string;
+};
+
 export interface Spec extends TurboModule {
+	readonly onBeforeRemoveRequest: CodegenTypes.EventEmitter<BeforeRemoveRequestEvent>;
 	readonly onResult: CodegenTypes.EventEmitter<ResultEvent>;
 	readonly willSetRoot: CodegenTypes.EventEmitter<void>;
 	readonly didSetRoot: CodegenTypes.EventEmitter<void>;

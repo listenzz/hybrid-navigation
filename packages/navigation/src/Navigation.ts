@@ -3,6 +3,8 @@ import { AppRegistry, ComponentProvider } from 'react-native';
 
 import type { DefaultOptions, NavigationOption, TabBarStyle, TabItemInfo } from './Options';
 import type {
+	BeforeRemoveListener,
+	BeforeRemoveOptions,
 	BuildInLayout,
 	DispatchResult,
 	Layout,
@@ -33,6 +35,7 @@ import {
 	VisibilityEventListener,
 } from './handler/LifecycleEventHandler';
 
+import { leaveGuardHandler, BEFORE_REMOVE_SOURCE_PROP } from './handler/LeaveGuardHandler';
 import NativeNavigation from './NativeNavigation';
 import { isSceneCoveredInLayers } from './sceneCoverage';
 import store from './store';
@@ -105,6 +108,11 @@ export interface Navigation {
 	isStackRoot(sceneId: string): Promise<boolean>;
 	currentRoute(): Promise<Route | null>;
 	navigationSnapshot(): Promise<NavigationSnapshot>;
+	addBeforeRemoveListener(
+		sceneId: string,
+		listener: BeforeRemoveListener,
+		options?: BeforeRemoveOptions,
+	): NavigationSubscription;
 	isSceneCovered(sceneId: string): Promise<boolean>;
 	/** @deprecated Use (await navigationSnapshot()).layers instead. */
 	routeGraph(): Promise<RouteGraph[]>;
@@ -118,10 +126,14 @@ export interface Navigation {
 
 class NavigationImpl implements Navigation {
 	constructor() {
+		leaveGuardHandler.setDispatcher((sceneId, action, params) => dispatchHandler.dispatch(sceneId, action, params));
+		leaveGuardHandler.handleNativeBeforeRemoveRequests();
 		layoutHandler.handleRootLayoutChange(() => {
+			leaveGuardHandler.onRootReset();
 			resultHandler.invalidateAll('root_reset');
 		});
 		lifecycleHandler.handleSceneLifecycle(sceneId => {
+			leaveGuardHandler.onSceneDestroyed(sceneId);
 			resultHandler.invalidateResultEventListener(sceneId, 'unmounted');
 			store.removeNavigator(sceneId);
 		});
@@ -233,7 +245,7 @@ class NavigationImpl implements Navigation {
 	}
 
 	dispatch(sceneId: string, action: string, params: DispatchParams = {}) {
-		return dispatchHandler.dispatch(sceneId, action, params);
+		return dispatchHandler.dispatch(sceneId, action, { ...params, [BEFORE_REMOVE_SOURCE_PROP]: 'external' });
 	}
 
 	addInterceptor(interceptor: NavigationInterceptor): NavigationSubscription {
@@ -285,6 +297,15 @@ class NavigationImpl implements Navigation {
 
 	navigationSnapshot(): Promise<NavigationSnapshot> {
 		return NativeNavigation.navigationSnapshot();
+	}
+
+	addBeforeRemoveListener(
+		sceneId: string,
+		listener: BeforeRemoveListener,
+		options?: BeforeRemoveOptions,
+	): NavigationSubscription {
+		const remove = leaveGuardHandler.addListener(sceneId, listener, options);
+		return { remove };
 	}
 
 	async isSceneCovered(sceneId: string): Promise<boolean> {

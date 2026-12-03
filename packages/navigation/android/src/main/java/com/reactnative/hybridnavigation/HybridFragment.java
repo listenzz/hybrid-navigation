@@ -105,6 +105,19 @@ public class HybridFragment extends AwesomeFragment {
     }
 
     @Override
+    protected boolean onBeforeRemoveBackPressed() {
+        NativeEvent event = NativeEvent.getInstance();
+        if (event != null) {
+            WritableMap data = Arguments.createMap();
+            data.putString("sceneId", getSceneId());
+            data.putString("action", "back");
+            event.emitOnBeforeRemoveRequest(data);
+            return true;
+        }
+        return false;
+    }
+
+    @Override
     public void onDestroyView() {
         super.onDestroyView();
         if (isNativeManagedLifecycle()) {

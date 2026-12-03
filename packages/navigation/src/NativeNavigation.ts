@@ -61,6 +61,7 @@ export interface Spec extends TurboModule {
 	routeGraph: () => Promise<RouteGraph[]>;
 	navigationSnapshot: () => Promise<NavigationSnapshot>;
 
+	setBeforeRemoveEnabled: (sceneId: string, enabled: boolean) => void;
 	setDefaultOptions: (options: CodegenTypes.UnsafeObject) => void;
 	updateOptions: (sceneId: string, options: CodegenTypes.UnsafeObject) => void;
 	updateTabBar: (sceneId: string, item: CodegenTypes.UnsafeObject) => void;

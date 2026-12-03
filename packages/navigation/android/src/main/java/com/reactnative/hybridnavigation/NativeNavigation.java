@@ -253,6 +253,16 @@ public class NativeNavigation extends NativeNavigationSpec {
 	}
 
 	@Override
+	public void setBeforeRemoveEnabled(String sceneId, boolean enabled) {
+		UiThreadUtil.runOnUiThread(() -> {
+			HybridFragment fragment = findHybridFragmentBySceneId(sceneId);
+			if (fragment != null) {
+				fragment.setBeforeRemoveEnabled(enabled);
+			}
+		});
+	}
+
+	@Override
 	public void updateTabBar(String sceneId, ReadableMap item) {
 		FLog.i(TAG, "updateTabBar:" + item);
 		UiThreadUtil.runOnUiThread(() -> {

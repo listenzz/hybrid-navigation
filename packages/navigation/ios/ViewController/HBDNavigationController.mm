@@ -1,7 +1,9 @@
 #import "HBDNavigationController.h"
 
 #import "HBDViewController.h"
+#import "HBDNativeEvent.h"
 #import "HBDOrientationCoordinator.h"
+#import "HBDReactBridgeManager.h"
 
 #import <React/RCTLog.h>
 #import <React/RCTUtils.h>
@@ -105,6 +107,18 @@
         UIViewController *topVC = self.topViewController;
         if ([topVC isKindOfClass:[HBDViewController class]] &&
             [[HBDOrientationCoordinator shared] resolvedOrientationForViewController:(HBDViewController *)topVC] == HBDScreenOrientationLandscape) {
+            return NO;
+        }
+        if (topVC.hbd_beforeRemoveEnabled) {
+            if ([HBDReactBridgeManager get].isReactModuleRegisterCompleted && topVC.hbd_sceneId.length > 0) {
+                HBDNativeEvent *event = [HBDNativeEvent getInstance];
+                if (event) {
+                    [event emitOnBeforeRemoveRequest:@{
+                        @"sceneId": topVC.hbd_sceneId,
+                        @"action": @"back",
+                    }];
+                }
+            }
             return NO;
         }
         return topVC.hbd_backInteractive;

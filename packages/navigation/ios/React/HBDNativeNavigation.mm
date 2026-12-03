@@ -261,6 +261,13 @@ static HBDDispatchCompletion HBDOnceDispatchResolve(RCTPromiseResolveBlock resol
 	}
 }
 
+- (void)setBeforeRemoveEnabled:(nonnull NSString *)sceneId enabled:(BOOL)enabled {
+	UIViewController *vc = [self.bridgeManager viewControllerBySceneId:sceneId];
+	if (vc) {
+		vc.hbd_beforeRemoveEnabled = enabled;
+	}
+}
+
 - (void)updateTabBar:(nonnull NSString *)sceneId item:(nonnull NSDictionary *)item {
 	RCTLogInfo(@"[Navigation] updateTabBar: %@", item);
 	UIViewController *vc = [self.bridgeManager viewControllerBySceneId:sceneId];

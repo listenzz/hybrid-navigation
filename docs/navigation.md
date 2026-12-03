@@ -413,6 +413,21 @@ navigator.present('B');
 
 开始时已被遮挡会直接返回 `covered`。动画中断或超时时会调用可选的 `onRestore('exit_error')` 并返回 `invalid_action`；动画完成后原生拒绝关闭时，`onRestore` 收到对应的失败码。同一场景在退场期间再次调用 `closeSelf()` 会复用第一次关闭及其结果参数。
 
+### useBeforeRemove
+
+页面有未保存的编辑时，可以用 `useBeforeRemove(enabled, listener, options?)` 在离开前确认。监听器调用 `event.proceed()` 后继续原动作。取消时直接返回，发起该命令的一方收到 `intercepted`。
+
+```tsx
+useBeforeRemove(hasUnsavedChanges, async event => {
+  const leave = await confirmDiscardChanges(); // 业务确认框，返回 Promise<boolean>
+  if (leave) await event.proceed();
+});
+```
+
+`event.source` 区分系统返回（`back`）、当前页面主动离开（`self`）和外部命令（`external`）。可以用 `options.actions` 筛选 `back`、`pop`、`popTo`、`popToRoot`、`redirectTo`、`dismiss`、`hideModal` 或 `close`。同一事件重复调用 `proceed()` 只续行一次。多页退栈时，从栈顶开始依次询问将被移除页面上的守卫。
+
+页面外可调用 `Navigation.addBeforeRemoveListener(sceneId, listener, options?)`，用返回值的 `remove()` 取消注册。业务已自行确认时，可调用 `navigator.closeSelf({ bypassBeforeRemove: true })`。Android 根页面退出应用仍由宿主处理。
+
 ### dismiss
 
 `dismiss(): Promise<DispatchResult>` 关闭 `present` 出来的页面，如果该页面是容器，可以在容器的任何子页面调用此方法。

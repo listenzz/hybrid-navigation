@@ -188,6 +188,7 @@ export class Navigator<CurrentRoute extends RouteName = RouteName> {
 	closeSelf = (options?: CloseSelfOptions<SetResultData<CurrentRoute>>): Promise<DispatchResult> =>
 		dispatchHandler.dispatch(this.sceneId, 'close', {
 			from: this.moduleName,
+			...(options?.bypassBeforeRemove && { bypassBeforeRemove: true }),
 			...(options?.result && { result: resultHandler.normalizePendingResult(options.result) }),
 		});
 

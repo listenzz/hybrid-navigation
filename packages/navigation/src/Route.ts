@@ -33,8 +33,34 @@ export interface SceneExitHandler {
 }
 
 export interface CloseSelfOptions<T extends ResultMap = ResultMap> {
+	bypassBeforeRemove?: boolean;
 	result?: { code: number; data?: T | null };
 }
+
+export type LeaveAction =
+	| 'back'
+	| 'pop'
+	| 'popTo'
+	| 'popToRoot'
+	| 'dismiss'
+	| 'hideModal'
+	| 'close'
+	| 'redirectTo';
+
+export type BeforeRemoveSource = 'back' | 'self' | 'external';
+
+export interface BeforeRemoveEvent {
+	sceneId: string;
+	action: LeaveAction;
+	source: BeforeRemoveSource;
+	proceed: () => Promise<DispatchResult>;
+}
+
+export interface BeforeRemoveOptions {
+	actions?: LeaveAction[];
+}
+
+export type BeforeRemoveListener = (event: BeforeRemoveEvent) => void | Promise<void>;
 
 export interface SetRootOptions {
 	stickyAndroid?: boolean;

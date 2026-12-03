@@ -1,6 +1,7 @@
 import NativeNavigation, { DispatchResultWire } from '../NativeNavigation';
 import { NavigationItem } from '../Options';
 import type { BuildInLayout, DispatchResult, DispatchResultCode, Layout } from '../Route';
+import { leaveGuardHandler, BEFORE_REMOVE_SOURCE_PROP } from './LeaveGuardHandler';
 import { closeWithExitHandler } from './SceneExitHandler';
 
 const VALID_DISPATCH_CODES = new Set<DispatchResultCode>([
@@ -68,6 +69,15 @@ export default class DispatchCommandHandler {
 		action: string,
 		params: DispatchParams,
 	): Promise<DispatchResult> {
+		return leaveGuardHandler.middleware(sceneId, action, params, this.dispatchApproved);
+	}
+
+	private dispatchApproved = async (
+		sceneId: string,
+		action: string,
+		params: DispatchParams,
+	): Promise<DispatchResult> => {
+		const { [BEFORE_REMOVE_SOURCE_PROP]: _source, ...nativeParams } = params;
 		const { from, to, props } = params;
 		const intercepted = await this.intercept(action, {
 			sceneId,
@@ -80,12 +90,12 @@ export default class DispatchCommandHandler {
 			return { ok: false, code: 'intercepted' };
 		}
 		const dispatchNative = async () =>
-			normalizeDispatchResult(await NativeNavigation.dispatch(sceneId, action, params));
+			normalizeDispatchResult(await NativeNavigation.dispatch(sceneId, action, nativeParams));
 		const closingOwnLayer = params.target === 'self' && (action === 'dismiss' || action === 'hideModal');
 		return action === 'close' || closingOwnLayer
 			? closeWithExitHandler(sceneId, dispatchNative)
 			: dispatchNative();
-	}
+	};
 
 	private async intercept(action: string, params: InterceptParams): Promise<boolean> {
 		for (const interceptor of this.interceptors.slice()) {
