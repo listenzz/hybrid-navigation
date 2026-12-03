@@ -1,6 +1,7 @@
 package com.reactnative.hybridnavigation;
 
 import android.content.Context;
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -13,6 +14,9 @@ import android.view.Window;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.FragmentActivity;
 
 import com.facebook.common.logging.FLog;
@@ -20,6 +24,7 @@ import com.facebook.react.ReactHost;
 import com.facebook.react.bridge.Arguments;
 import com.facebook.react.interfaces.TaskInterface;
 import com.facebook.react.interfaces.fabric.ReactSurface;
+import com.facebook.react.uimanager.PixelUtil;
 import com.navigation.androidx.AwesomeFragment;
 import com.navigation.androidx.DrawerFragment;
 import com.navigation.androidx.StackFragment;
@@ -94,7 +99,7 @@ public class ReactFragment extends HybridFragment implements ReactManager.ReactB
 		}
 
 		ReactHost reactHost = getReactManager().getReactHost();
-		ReactSurface surface = reactHost.createSurface(activity, getModuleName(), getProps());
+		ReactSurface surface = reactHost.createSurface(activity, getModuleName(), buildInitialProps(activity, stackFragment, container));
 		View surfaceView = surface.getView();
 		if (surfaceView == null) {
 			return false;
@@ -185,14 +190,14 @@ public class ReactFragment extends HybridFragment implements ReactManager.ReactB
 		View view = inflater.inflate(R.layout.nav_fragment_react, container, false);
 		reactRootView = view.findViewById(R.id.react_content);
 		if (isReactModuleRegisterCompleted()) {
-			mountReactView();
+			mountReactView(container);
 		} else {
-			scheduleMountWhenRegistered();
+			scheduleMountWhenRegistered(container);
 		}
 		return view;
 	}
 
-	private void scheduleMountWhenRegistered() {
+	private void scheduleMountWhenRegistered(@Nullable ViewGroup container) {
 		clearPendingRegisterListener();
 		pendingRegisterListener = new ReactManager.ReactModuleRegisterListener() {
 			@Override
@@ -201,7 +206,7 @@ public class ReactFragment extends HybridFragment implements ReactManager.ReactB
 				if (reactRootView == null || reactSurface != null || !isAdded()) {
 					return;
 				}
-				mountReactView();
+				mountReactView(container);
 				if (isResumed() && !isResumingForRedirect()) {
 					getLifecycleStateMachine().onHostResume(canEmitReactVisibility());
 				}
@@ -258,8 +263,8 @@ public class ReactFragment extends HybridFragment implements ReactManager.ReactB
 		unmountReactView();
 	}
 
-	private void mountReactView() {
-		boolean reusedPrewarmed = initReactRootView();
+	private void mountReactView(@Nullable ViewGroup container) {
+		boolean reusedPrewarmed = initReactRootView(container);
 		getReactManager().addReactBridgeReloadListener(this);
 		if (!reusedPrewarmed || !getLifecycleStateMachine().isMounted()) {
 			getLifecycleStateMachine().onMount();
@@ -316,7 +321,7 @@ public class ReactFragment extends HybridFragment implements ReactManager.ReactB
 		}
 	}
 
-	private boolean initReactRootView() {
+	private boolean initReactRootView(@Nullable ViewGroup container) {
 		HBDRootView rootView = reactRootView;
 		if (rootView == null) {
 			throw new IllegalStateException("[Navigation] HBDRootView 还没有创建。");
@@ -329,13 +334,59 @@ public class ReactFragment extends HybridFragment implements ReactManager.ReactB
 			return true;
 		}
 		ReactHost reactHost = getReactManager().getReactHost();
-		Bundle initialProps = getProps();
+		Bundle initialProps = buildInitialProps(requireActivity(), this, container);
 		ReactSurface reactSurface = reactHost.createSurface(requireContext(), getModuleName(), initialProps);
 		this.reactSurface = reactSurface;
 
 		rootView.setAppProperties(initialProps);
 		rootView.setSurface(reactSurface);
 		return false;
+	}
+
+	@NonNull
+	private Bundle buildInitialProps(@NonNull FragmentActivity activity, @NonNull AwesomeFragment host, @Nullable View container) {
+		Bundle props = getProps();
+		if (!getReactManager().getGlobalStyle().isInjectInitialMetrics() || props.containsKey("initialMetrics")
+			|| container == null || host.getTabBarFragment() != null || isFragmentInsideDrawerMenu(host)) {
+			return props;
+		}
+
+		Window window = activity.getWindow();
+		View decor = window.getDecorView();
+		View content = decor.findViewById(android.R.id.content);
+		if (content == null || container.getRootView() != decor || container.getWidth() <= 0 || container.getHeight() <= 0
+			|| container.getWidth() != content.getWidth() || container.getHeight() != content.getHeight()
+			|| !canUseCurrentWindowGeometry(window, content.getWidth(), content.getHeight())) {
+			return props;
+		}
+
+		Rect frame = new Rect();
+		Rect contentFrame = new Rect();
+		WindowInsetsCompat windowInsets = ViewCompat.getRootWindowInsets(decor);
+		if (windowInsets == null || !container.getGlobalVisibleRect(frame) || !content.getGlobalVisibleRect(contentFrame)
+			|| !frame.equals(contentFrame) || frame.width() != container.getWidth() || frame.height() != container.getHeight()) {
+			return props;
+		}
+
+		Insets system = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+		Bundle insets = new Bundle();
+		insets.putDouble("top", PixelUtil.toDIPFromPixel(Math.max(0, system.top - frame.top)));
+		insets.putDouble("right", PixelUtil.toDIPFromPixel(Math.max(0, system.right - (decor.getWidth() - frame.right))));
+		insets.putDouble("bottom", PixelUtil.toDIPFromPixel(Math.max(0, system.bottom - (decor.getHeight() - frame.bottom))));
+		insets.putDouble("left", PixelUtil.toDIPFromPixel(Math.max(0, system.left - frame.left)));
+
+		Bundle bounds = new Bundle();
+		bounds.putDouble("x", PixelUtil.toDIPFromPixel(frame.left));
+		bounds.putDouble("y", PixelUtil.toDIPFromPixel(frame.top));
+		bounds.putDouble("width", PixelUtil.toDIPFromPixel(frame.width()));
+		bounds.putDouble("height", PixelUtil.toDIPFromPixel(frame.height()));
+
+		Bundle metrics = new Bundle();
+		metrics.putBundle("insets", insets);
+		metrics.putBundle("frame", bounds);
+		Bundle initialProps = new Bundle(props);
+		initialProps.putBundle("initialMetrics", metrics);
+		return initialProps;
 	}
 
 	private boolean canUseCurrentWindowGeometry(@NonNull Window window, int width, int height) {

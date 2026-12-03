@@ -44,6 +44,7 @@ export interface ShadowImage {
 
 export interface DefaultOptions {
 	screenBackgroundColor?: Color; // 页面背景，默认是白色
+	injectInitialMetrics?: boolean; // 同向全屏场景的首帧安全区，默认关闭
 	prewarmPush?: boolean; // 是否对有动画的同向全屏主栈 push 启用离屏 Fabric 首帧预热（默认 false）
 	statusBarStyle?: BarStyle; // 状态栏样式，可选项有 `BarStyleLightContent` 和 `BarStyleDarkContent`
 	navigationBarColorAndroid?: Color; // 底部虚拟键背景颜色，仅对 Android 8.0 以上版本生效

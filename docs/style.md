@@ -24,6 +24,7 @@ Navigation.setDefaultOptions({
 
 ```ts
 interface DefaultOptions {
+  injectInitialMetrics?: boolean;
   prewarmPush?: boolean;
   screenBackgroundColor?: string;
   statusBarStyle?: 'light-content' | 'dark-content';
@@ -41,6 +42,27 @@ interface DefaultOptions {
   tabBarBadgeColor?: string;
 }
 ```
+
+### 首帧安全区
+
+`injectInitialMetrics` 默认关闭，可与 `prewarmPush` 独立使用。开启后，iOS 和 Android 会在创建符合条件的全屏 React 页面时，通过 `NavigationProps.initialMetrics` 提供当前窗口的 `frame` 和 `insets`。调用方显式传入的 `initialMetrics` 优先。
+
+```tsx
+import Navigation, { type NavigationProps } from 'hybrid-navigation';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+Navigation.setDefaultOptions({ injectInitialMetrics: true });
+
+function Detail({ initialMetrics }: NavigationProps<'Detail'>) {
+  return (
+    <SafeAreaProvider initialMetrics={initialMetrics}>
+      <DetailContent />
+    </SafeAreaProvider>
+  );
+}
+```
+
+当页面需要切换方向、位于 Tab 或抽屉菜单中，或原生端无法确认全屏尺寸时，页面可依赖 `SafeAreaProvider` 自行测量。注入值仅用于初始化，后续旋转和布局变化由 Provider 跟踪。它不会改写 `react-native-safe-area-context` 的 `initialWindowMetrics`。
 
 ### Push 入场预热
 

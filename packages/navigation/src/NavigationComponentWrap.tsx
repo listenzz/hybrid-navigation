@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import type { NavigationItem } from './Options';
-import type { HasTypedRoutes, RouteName, RoutePropsOf } from './Route';
+import type { HasTypedRoutes, InitialMetrics, RouteName, RoutePropsOf } from './Route';
 import { Navigator, NavigationContext } from './Navigator';
 import NativeNavigation from './NativeNavigation';
 
@@ -8,6 +8,7 @@ export type NavigationProps<Name extends RouteName = RouteName> = (HasTypedRoute
 	? RoutePropsOf<Name>
 	: Record<string, any>) & {
 	navigator: Navigator<Name>;
+	initialMetrics?: InitialMetrics;
 	sceneId: string;
 };
 

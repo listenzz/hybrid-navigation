@@ -1,5 +1,9 @@
 # Changelog
 
+## 未发布
+
+- 新增 `DefaultOptions.injectInitialMetrics`，默认关闭。开启后，iOS 和 Android 可向符合条件的全屏 React 页面提供首帧安全区 `initialMetrics`，并保留调用方显式传入的值。
+
 ## 5.0.0
 
 ### 破坏性变更

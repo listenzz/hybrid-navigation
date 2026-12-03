@@ -60,6 +60,21 @@ export interface BeforeRemoveOptions {
 
 export type BeforeRemoveListener = (event: BeforeRemoveEvent) => void | Promise<void>;
 
+export interface InitialMetrics {
+	insets: {
+		top: number;
+		right: number;
+		bottom: number;
+		left: number;
+	};
+	frame: {
+		x: number;
+		y: number;
+		width: number;
+		height: number;
+	};
+}
+
 export interface SetRootOptions {
 	stickyAndroid?: boolean;
 }

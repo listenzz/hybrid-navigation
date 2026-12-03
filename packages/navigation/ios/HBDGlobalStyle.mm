@@ -41,6 +41,9 @@
             _screenBackgroundColor = UIColor.whiteColor;
         }
 
+        id injectInitialMetrics = _options[@"injectInitialMetrics"];
+        _injectInitialMetrics = [injectInitialMetrics isKindOfClass:[NSNumber class]] ? [injectInitialMetrics boolValue] : NO;
+
         id prewarmPush = _options[@"prewarmPush"];
         _prewarmPush = [prewarmPush isKindOfClass:[NSNumber class]] ? [prewarmPush boolValue] : NO;
 

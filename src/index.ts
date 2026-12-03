@@ -23,6 +23,7 @@ import demoTheme from './Theme';
 
 // 设置全局样式
 Navigation.setDefaultOptions({
+	injectInitialMetrics: true,
 	prewarmPush: true,
 	screenBackgroundColor: demoTheme.colors.background,
 	statusBarStyle: BarStyleDarkContent,

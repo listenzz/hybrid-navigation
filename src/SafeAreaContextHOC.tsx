@@ -34,7 +34,7 @@ export default function SafeAreaContextHOC(WrappedComponent: ComponentType<any>)
 				Platform.OS === 'android' && typeof tabBarInset === 'number' && tabBarInset > 0;
 
 			return (
-				<SafeAreaProvider initialMetrics={initialWindowMetrics ?? undefined}>
+				<SafeAreaProvider initialMetrics={rest.initialMetrics ?? initialWindowMetrics ?? undefined}>
 					{needsAdjust ? (
 						<TabBarInsetAdjuster tabBarInset={tabBarInset}>
 							<WrappedComponent {...rest} />

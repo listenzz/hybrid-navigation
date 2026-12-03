@@ -24,13 +24,19 @@ public class GlobalStyle {
 
     private final Bundle options;
     private final ScreenOrientation defaultOrientation;
+    private final boolean injectInitialMetrics;
     private final boolean prewarmPush;
 
     public GlobalStyle(@Nullable Bundle options) {
         this.options = options != null ? new Bundle(options) : new Bundle();
         ScreenOrientation parsed = ScreenOrientation.fromString(this.options.getString("orientation"));
         this.defaultOrientation = parsed != null ? parsed : ScreenOrientation.PORTRAIT;
+        this.injectInitialMetrics = this.options.getBoolean("injectInitialMetrics", false);
         this.prewarmPush = this.options.getBoolean("prewarmPush", false);
+    }
+
+    public boolean isInjectInitialMetrics() {
+        return injectInitialMetrics;
     }
 
     public boolean isPrewarmPush() {

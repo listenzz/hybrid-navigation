@@ -73,7 +73,7 @@
 
 - (void)loadView {
     RCTHost *rctHost = [HBDReactBridgeManager get].rctHost;
-    RCTFabricSurface *surface = [rctHost createSurfaceWithModuleName:self.moduleName initialProperties:[self propsWithSceneId]];
+    RCTFabricSurface *surface = [rctHost createSurfaceWithModuleName:self.moduleName initialProperties:[self initialPropertiesForSurface]];
     HBDRootView *rootView = [[HBDRootView alloc] initWithSurface:(id)surface];
     self.rootView = rootView;
     rootView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
@@ -129,7 +129,7 @@
     }
 }
 
-- (NSDictionary *)propsWithSceneId {
+- (NSMutableDictionary *)propsWithSceneId {
     NSMutableDictionary *props;
     if (self.props) {
         props = [self.props mutableCopy];
@@ -137,6 +137,17 @@
         props = [@{} mutableCopy];
     }
     props[@"sceneId"] = self.hbd_sceneId;
+    return props;
+}
+
+- (NSDictionary *)initialPropertiesForSurface {
+    NSMutableDictionary *props = [self propsWithSceneId];
+    if (props[@"initialMetrics"] == nil && [self hbd_globalStyle].injectInitialMetrics) {
+        NSDictionary *initialMetrics = [self buildInitialMetrics];
+        if (initialMetrics) {
+            props[@"initialMetrics"] = initialMetrics;
+        }
+    }
     return props;
 }
 
@@ -197,6 +208,36 @@
     }
 
     return YES;
+}
+
+- (nullable NSDictionary *)buildInitialMetrics {
+    if (![self canUseCurrentWindowGeometry]) {
+        return nil;
+    }
+
+    UIWindow *window = [[HBDOrientationCoordinator shared] windowForViewController:self];
+    UIView *container = self.parentViewController.viewIfLoaded;
+    if (!window || CGRectIsEmpty(window.bounds) || window.hidden ||
+        (container && (container.window != window || !CGRectEqualToRect([container convertRect:container.bounds toView:window], window.bounds)))) {
+        return nil;
+    }
+
+    UIEdgeInsets insets = window.safeAreaInsets;
+    CGRect frame = window.bounds;
+    return @{
+        @"insets": @{
+            @"top": @(insets.top),
+            @"right": @(insets.right),
+            @"bottom": @(insets.bottom),
+            @"left": @(insets.left),
+        },
+        @"frame": @{
+            @"x": @(frame.origin.x),
+            @"y": @(frame.origin.y),
+            @"width": @(frame.size.width),
+            @"height": @(frame.size.height),
+        },
+    };
 }
 
 - (void)setAppProperties:(NSDictionary *)props {
