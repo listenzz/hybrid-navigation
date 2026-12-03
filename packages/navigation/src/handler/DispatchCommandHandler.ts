@@ -1,6 +1,6 @@
 import NativeNavigation, { DispatchResultWire } from '../NativeNavigation';
 import { NavigationItem } from '../Options';
-import type { BuildInLayout, DispatchResult, DispatchResultCode, Layout } from '../Route';
+import type { DispatchResult, DispatchResultCode, Layout } from '../Route';
 import { leaveGuardHandler, BEFORE_REMOVE_SOURCE_PROP } from './LeaveGuardHandler';
 import { closeWithExitHandler } from './SceneExitHandler';
 
@@ -41,7 +41,7 @@ export interface DispatchParams {
 	moduleName?: string;
 	from?: string | number;
 	to?: string | number;
-	layout?: BuildInLayout | Layout;
+	layout?: Layout;
 	popToRoot?: boolean;
 	requestCode?: number;
 	props?: object;

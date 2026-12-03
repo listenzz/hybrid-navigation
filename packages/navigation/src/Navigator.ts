@@ -7,7 +7,6 @@ import { lifecycleHandler } from './handler/LifecycleEventHandler';
 import { RESULT_BLOCK, resultHandler } from './handler/ResultEventHandler';
 import type { NavigationOption, TabBarStyle, TabItemInfo } from './Options';
 import type {
-	BuildInLayout,
 	CloseSelfOptions,
 	DispatchResult,
 	Layout,
@@ -17,7 +16,6 @@ import type {
 	SceneLifecycleState,
 	ScreenPropsArgs,
 	SetResultData,
-	Visibility,
 } from './Route';
 
 export const NavigationContext = createContext<Navigator<any> | null>(null);
@@ -54,17 +52,6 @@ export class Navigator<CurrentRoute extends RouteName = RouteName> {
 	}
 
 	constructor(public sceneId: string, public moduleName?: string) {}
-
-	get visibility(): Visibility {
-		const state = lifecycleHandler.getSceneState(this.sceneId);
-		if (state === 'visible') {
-			return 'visible';
-		}
-		if (state === 'invisible' || state === 'destroyed') {
-			return 'invisible';
-		}
-		return 'pending';
-	}
 
 	get lifecycleState(): SceneLifecycleState {
 		return lifecycleHandler.getSceneState(this.sceneId);
@@ -112,7 +99,7 @@ export class Navigator<CurrentRoute extends RouteName = RouteName> {
 	};
 
 	pushLayout = async <T = unknown>(
-		layout: BuildInLayout | Layout,
+		layout: Layout,
 	): Promise<NavigationResult<T>> => {
 		return this.dispatchForResult<T>('pushLayout', {
 			from: this.moduleName,
@@ -170,7 +157,7 @@ export class Navigator<CurrentRoute extends RouteName = RouteName> {
 	};
 
 	presentLayout = async <T = unknown>(
-		layout: BuildInLayout | Layout,
+		layout: Layout,
 	): Promise<NavigationResult<T>> => {
 		return this.dispatchForResult<T>(
 			'presentLayout',
@@ -211,7 +198,7 @@ export class Navigator<CurrentRoute extends RouteName = RouteName> {
 	};
 
 	showModalLayout = async <T = unknown>(
-		layout: BuildInLayout | Layout,
+		layout: Layout,
 	): Promise<NavigationResult<T>> => {
 		return this.dispatchForResult<T>(
 			'showModalLayout',

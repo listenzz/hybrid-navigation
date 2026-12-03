@@ -1,8 +1,6 @@
 import type { NavigationItem } from './Options';
 import type { CustomLayoutMap, NavigationParamList } from './index';
 
-export type Visibility = 'visible' | 'invisible' | 'pending';
-
 export type SceneLifecycleState = 'created' | 'visible' | 'invisible' | 'destroyed';
 
 export type DispatchResultCode =
@@ -190,7 +188,6 @@ export type CustomLayout = HasCustomLayouts extends true
 	: never;
 
 export type BuiltInLayout = TypedScreen | Stack | Tabs | Drawer;
-export type BuildInLayout = BuiltInLayout;
 export type Layout = BuiltInLayout | CustomLayout;
 
 export type RouteMode = 'modal' | 'present' | 'push';

@@ -4,7 +4,6 @@ import NativeNavigation from '../NativeNavigation';
 
 export const { RESULT_CANCEL, RESULT_OK, RESULT_BLOCK } = NativeNavigation.getConstants();
 
-export type ResultType = unknown;
 export type ResultEventListener<T = unknown> = (result: NavigationResult<T>) => void;
 export type PreparedResult<T = unknown> = {
 	promise: Promise<NavigationResult<T>>;

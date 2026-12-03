@@ -1,6 +1,6 @@
 # 生命周期与可见性
 
-v5.0 在双端引入单一事实来源的 **Scene Lifecycle FSM**（场景生命周期状态机），通过统一的 `onSceneStateChange` 事件驱动 `useSceneState`、`useVisibleEffect`、`navigator.visibility` 与待结算结果的自动清理。
+v5.0 在双端引入单一事实来源的 **Scene Lifecycle FSM**（场景生命周期状态机），通过统一的 `onSceneStateChange` 事件驱动 `useSceneState`、`useVisibleEffect`、`navigator.lifecycleState` 与待结算结果的自动清理。
 
 ## 场景生命周期状态
 
@@ -94,36 +94,12 @@ globalSub.remove();
 const currentState = Navigation.getSceneState(sceneId);
 ```
 
-## 高级：按 sceneId 监听（addVisibilityEventListener）
+## 从旧可见性 API 迁移
 
-若需要在**页面外**根据 `sceneId` 监听某页面的可见性（例如在 Store 或服务层），可使用：
+| 旧入口 | 当前入口 |
+| --- | --- |
+| `navigator.visibility` | `navigator.lifecycleState`，只判断可见时使用 `navigator.lifecycleState === 'visible'` |
+| `Navigation.addVisibilityEventListener(sceneId, listener)` | `Navigation.addLifecycleListener(sceneId, listener)` |
+| `Navigation.addGlobalVisibilityEventListener(listener)` | `Navigation.addGlobalLifecycleListener(listener)` |
 
-```ts
-import Navigation from 'hybrid-navigation';
-
-const subscription = Navigation.addVisibilityEventListener(sceneId, (visibility) => {
-  if (visibility === 'visible') {
-    // 该页面变为可见
-  } else {
-    // 该页面变为不可见
-  }
-});
-
-// 取消监听
-subscription.remove();
-```
-
-`visibility` 取值为 `'visible'` | `'invisible'` | `'pending'`。
-
-## 全局可见性（addGlobalVisibilityEventListener）
-
-监听任意页面的可见性变化，用于统一埋点、统计等：
-
-```ts
-import Navigation from 'hybrid-navigation';
-
-const subscription = Navigation.addGlobalVisibilityEventListener((sceneId, visibility) => {
-  console.log(`scene ${sceneId} -> ${visibility}`);
-});
-subscription.remove();
-```
+旧读数 `pending` 对应 `created`，旧读数 `invisible` 包含 `invisible` 和 `destroyed`。生命周期监听会收到完整状态。统计可见时长时，在进入 `visible` 时开始计时，在从 `visible` 转到 `invisible` 或 `destroyed` 时结束。组件内可直接使用 `useVisibleEffect()`，在隐藏、直接销毁或组件卸载时执行对应的清理函数。

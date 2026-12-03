@@ -110,12 +110,10 @@ class Router {
 	addInterceptor(interceptor: RouteInterceptor): NavigationSubscription {
 		this.interceptors.push(interceptor);
 		return {
-			remove: () => this.removeInterceptor(interceptor),
+			remove: () => {
+				this.interceptors = this.interceptors.filter(item => item !== interceptor);
+			},
 		};
-	}
-
-	removeInterceptor(interceptor: RouteInterceptor) {
-		this.interceptors = this.interceptors.filter(item => item !== interceptor);
 	}
 
 	private async intercept(path: string) {

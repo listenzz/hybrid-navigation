@@ -93,25 +93,24 @@ export function useVisibleEffect(callback: VisibleEffectCallback) {
 	const event = useEffectEvent(callback);
 
 	useEffect(() => {
-		let destructor: (() => void) | void;
-		if (navigator.visibility === 'visible') {
-			destructor = event();
-		}
-		const subscription = Navigation.addVisibilityEventListener(navigator.sceneId, v => {
-			if (v === 'visible') {
-				destructor = event();
+		let active = false;
+		let cleanup: ReturnType<VisibleEffectCallback>;
+		function update(state: SceneLifecycleState) {
+			const visible = state === 'visible';
+			if (active === visible) return;
+			active = visible;
+			if (visible) {
+				cleanup = event();
 			} else {
-				if (typeof destructor === 'function') {
-					destructor();
-				}
-				destructor = undefined;
+				if (typeof cleanup === 'function') cleanup();
+				cleanup = undefined;
 			}
-		});
+		}
+		const subscription = Navigation.addLifecycleListener(navigator.sceneId, update);
+		update(navigator.lifecycleState);
 		return () => {
 			subscription.remove();
-			if (typeof destructor === 'function') {
-				destructor();
-			}
+			if (typeof cleanup === 'function') cleanup();
 		};
 	}, [navigator]);
 }

@@ -75,12 +75,10 @@ router 对象为我们提供了注册和移除拦截器的一对方法
 
 `router.addInterceptor(interceptor): NavigationSubscription`
 
-`router.removeInterceptor(interceptor): void`
-
 ```javascript
 import { router } from 'hybrid-navigation';
 const sub = router.addInterceptor(func);
-sub.remove(); // 也可使用 router.removeInterceptor(func)
+sub.remove();
 ```
 
 func 是一个接收 path 为参数，返回 `boolean | Promise<boolean>` 的函数，返回 true 表示拦截。

@@ -5,7 +5,6 @@ import type { DefaultOptions, NavigationOption, TabBarStyle, TabItemInfo } from 
 import type {
 	BeforeRemoveListener,
 	BeforeRemoveOptions,
-	BuildInLayout,
 	DispatchResult,
 	Layout,
 	NavigationResult,
@@ -29,10 +28,8 @@ import {
 } from './handler/ResultEventHandler';
 import {
 	GlobalSceneLifecycleListener,
-	GlobalVisibilityEventListener,
 	lifecycleHandler,
 	SceneLifecycleListener,
-	VisibilityEventListener,
 } from './handler/LifecycleEventHandler';
 
 import { leaveGuardHandler, BEFORE_REMOVE_SOURCE_PROP } from './handler/LeaveGuardHandler';
@@ -46,7 +43,6 @@ import {
 	setRouteConfig,
 } from './routeConfigRegistry';
 
-export type { ResultType } from './handler/ResultEventHandler';
 import type { DispatchParams, NavigationInterceptor } from './handler/DispatchCommandHandler';
 export type {
 	DispatchParams,
@@ -55,9 +51,7 @@ export type {
 } from './handler/DispatchCommandHandler';
 export type {
 	GlobalSceneLifecycleListener,
-	GlobalVisibilityEventListener,
 	SceneLifecycleListener,
-	VisibilityEventListener,
 } from './handler/LifecycleEventHandler';
 export type { RootLayoutListener } from './handler/LayoutCommandHandler';
 
@@ -81,13 +75,6 @@ export interface Navigation {
 	addLifecycleListener(sceneId: string, listener: SceneLifecycleListener): NavigationSubscription;
 	addGlobalLifecycleListener(listener: GlobalSceneLifecycleListener): NavigationSubscription;
 	getSceneState(sceneId: string): SceneLifecycleState;
-	addGlobalVisibilityEventListener(
-		listener: GlobalVisibilityEventListener,
-	): NavigationSubscription;
-	addVisibilityEventListener(
-		sceneId: string,
-		listener: VisibilityEventListener,
-	): NavigationSubscription;
 
 	dispatch(sceneId: string, action: string, params?: DispatchParams): Promise<DispatchResult>;
 	addInterceptor(interceptor: NavigationInterceptor): NavigationSubscription;
@@ -97,7 +84,7 @@ export interface Navigation {
 		data?: T | null,
 	): void;
 	result<T = unknown>(sceneId: string, requestCode: number): Promise<NavigationResult<T>>;
-	setRoot(layout: BuildInLayout | Layout, options?: SetRootOptions): Promise<DispatchResult>;
+	setRoot(layout: Layout, options?: SetRootOptions): Promise<DispatchResult>;
 	addRootLayoutUpdateListener(
 		willSetRoot?: RootLayoutListener,
 		didSetRoot?: RootLayoutListener,
@@ -225,24 +212,6 @@ class NavigationImpl implements Navigation {
 		return lifecycleHandler.getSceneState(sceneId);
 	}
 
-	addGlobalVisibilityEventListener(
-		listener: GlobalVisibilityEventListener,
-	): NavigationSubscription {
-		lifecycleHandler.addGlobalVisibilityEventListener(listener);
-		return {
-			remove: () => lifecycleHandler.removeGlobalVisibilityEventListener(listener),
-		};
-	}
-
-	addVisibilityEventListener(
-		sceneId: string,
-		listener: VisibilityEventListener,
-	): NavigationSubscription {
-		lifecycleHandler.addVisibilityEventListener(sceneId, listener);
-		return {
-			remove: () => lifecycleHandler.removeVisibilityEventListener(sceneId, listener),
-		};
-	}
 
 	dispatch(sceneId: string, action: string, params: DispatchParams = {}) {
 		return dispatchHandler.dispatch(sceneId, action, { ...params, [BEFORE_REMOVE_SOURCE_PROP]: 'external' });
@@ -267,7 +236,7 @@ class NavigationImpl implements Navigation {
 		return resultHandler.waitResult<T>(sceneId, requestCode);
 	}
 
-	setRoot(layout: BuildInLayout | Layout, options?: SetRootOptions) {
+	setRoot(layout: Layout, options?: SetRootOptions) {
 		return layoutHandler.setRoot(layout, options);
 	}
 

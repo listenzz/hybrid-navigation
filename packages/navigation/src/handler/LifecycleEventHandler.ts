@@ -1,4 +1,4 @@
-import type { SceneLifecycleState, Visibility } from '../Route';
+import type { SceneLifecycleState } from '../Route';
 import NativeEvent from '../NativeEvent';
 
 export type SceneLifecycleListener = (
@@ -10,8 +10,6 @@ export type GlobalSceneLifecycleListener = (
 	state: SceneLifecycleState,
 	prevState: SceneLifecycleState,
 ) => void;
-export type VisibilityEventListener = (visibility: Visibility) => void;
-export type GlobalVisibilityEventListener = (sceneId: string, visibility: Visibility) => void;
 
 const VALID_STATES = new Set<SceneLifecycleState>([
 	'created',
@@ -34,8 +32,6 @@ export default class LifecycleEventHandler {
 	private destroyedScenes = new Set<string>();
 	private lifecycleListeners: Record<string, SceneLifecycleListener[]> = {};
 	private globalLifecycleListeners: GlobalSceneLifecycleListener[] = [];
-	private visibilityListeners: Record<string, VisibilityEventListener[]> = {};
-	private globalVisibilityListeners: GlobalVisibilityEventListener[] = [];
 
 	handleSceneLifecycle(onSceneDestroyed?: (sceneId: string) => void) {
 		NativeEvent.onSceneStateChange(({ sceneId, state, prevState }) => {
@@ -47,19 +43,6 @@ export default class LifecycleEventHandler {
 			}
 			this.sceneStates.set(sceneId, next);
 
-			const visibilityChange: Visibility | null =
-				next === 'visible'
-					? 'visible'
-					: prev === 'visible' && (next === 'invisible' || next === 'destroyed')
-						? 'invisible'
-						: null;
-
-			if (visibilityChange) {
-				this.globalVisibilityListeners
-					.slice()
-					.forEach(listener => listener(sceneId, visibilityChange));
-			}
-
 			this.globalLifecycleListeners
 				.slice()
 				.forEach(listener => listener(sceneId, next, prev));
@@ -67,13 +50,6 @@ export default class LifecycleEventHandler {
 			const sceneListeners = this.lifecycleListeners[sceneId];
 			if (sceneListeners) {
 				sceneListeners.slice().forEach(listener => listener(next, prev));
-			}
-
-			if (visibilityChange) {
-				const visListeners = this.visibilityListeners[sceneId];
-				if (visListeners) {
-					visListeners.slice().forEach(listener => listener(visibilityChange));
-				}
 			}
 
 			if (next === 'destroyed') {
@@ -109,7 +85,6 @@ export default class LifecycleEventHandler {
 	cleanupScene(sceneId: string) {
 		this.sceneStates.delete(sceneId);
 		delete this.lifecycleListeners[sceneId];
-		delete this.visibilityListeners[sceneId];
 	}
 
 	addLifecycleListener(sceneId: string, listener: SceneLifecycleListener) {
@@ -138,34 +113,6 @@ export default class LifecycleEventHandler {
 
 	removeGlobalLifecycleListener(listener: GlobalSceneLifecycleListener) {
 		this.globalLifecycleListeners = this.globalLifecycleListeners.filter(l => l !== listener);
-	}
-
-	addGlobalVisibilityEventListener(listener: GlobalVisibilityEventListener) {
-		this.globalVisibilityListeners.push(listener);
-	}
-
-	removeGlobalVisibilityEventListener(listener: GlobalVisibilityEventListener) {
-		this.globalVisibilityListeners = this.globalVisibilityListeners.filter(l => l !== listener);
-	}
-
-	addVisibilityEventListener(sceneId: string, listener: VisibilityEventListener) {
-		if (!this.visibilityListeners[sceneId]) {
-			this.visibilityListeners[sceneId] = [];
-		}
-		this.visibilityListeners[sceneId].push(listener);
-	}
-
-	removeVisibilityEventListener(sceneId: string, listener: VisibilityEventListener) {
-		const list = this.visibilityListeners[sceneId];
-		if (!list) {
-			return;
-		}
-		const next = list.filter(l => l !== listener);
-		if (next.length > 0) {
-			this.visibilityListeners[sceneId] = next;
-		} else {
-			delete this.visibilityListeners[sceneId];
-		}
 	}
 }
 

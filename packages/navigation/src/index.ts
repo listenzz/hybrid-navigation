@@ -19,16 +19,13 @@ export { RESULT_OK, RESULT_CANCEL, RESULT_BLOCK } from './Navigation';
 export type {
 	DispatchParams,
 	GlobalSceneLifecycleListener,
-	GlobalVisibilityEventListener,
 	HOC,
 	InterceptParams,
 	Navigation,
 	NavigationInterceptor,
 	NavigationSubscription,
-	ResultType,
 	RootLayoutListener,
 	SceneLifecycleListener,
-	VisibilityEventListener,
 } from './Navigation';
 export { withNavigationItem } from './NavigationComponentWrap';
 export type { NavigationProps } from './NavigationComponentWrap';

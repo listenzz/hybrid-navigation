@@ -1,4 +1,4 @@
-import type { BuildInLayout, DispatchResult, Layout, SetRootOptions } from '../Route';
+import type { DispatchResult, Layout, SetRootOptions } from '../Route';
 import NativeEvent from '../NativeEvent';
 import NativeNavigation from '../NativeNavigation';
 import { normalizeDispatchResult } from './DispatchCommandHandler';
@@ -28,7 +28,7 @@ export default class LayoutCommandHandler {
 	}
 
 	async setRoot(
-		layout: BuildInLayout | Layout,
+		layout: Layout,
 		options?: SetRootOptions,
 	): Promise<DispatchResult> {
 		const sticky = Boolean(options?.stickyAndroid);

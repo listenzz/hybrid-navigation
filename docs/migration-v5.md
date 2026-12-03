@@ -112,7 +112,7 @@ declare module 'hybrid-navigation' {
 
 底层以单一状态机（内部维护挂载与首帧门控，对外广播 `'created' | 'visible' | 'invisible' | 'destroyed'`）替代分散的布尔标记与可见性事件：
 
-- `useVisibleEffect`、`navigator.visibility`、`Navigation.addVisibilityEventListener` 与 `Navigation.addGlobalVisibilityEventListener` 均由 FSM 纯派生，原有业务代码无需改动。
+- 组件可见期间的副作用继续使用 `useVisibleEffect`。旧可见性属性和监听器的替代方式见[可见性 API 迁移](./lifecycle.md#从旧可见性-api-迁移)。
 - 新增 `useSceneState()`、`Navigation.getSceneState(sceneId)`、`Navigation.addLifecycleListener(sceneId, listener)` 与 `Navigation.addGlobalLifecycleListener(listener)`。
 - 场景资源清理以原生 `'destroyed'` 事件为单一事实来源，兼容 React 19 `<StrictMode>` 与 Fast Refresh。
 
