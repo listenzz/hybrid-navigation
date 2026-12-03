@@ -25,7 +25,7 @@ export default StyleSheet.create({
 	},
 
 	result: {
-		marginBottom: 16,
+		marginBottom: 10,
 		paddingHorizontal: 12,
 		paddingVertical: 10,
 		borderRadius: radius.md,
@@ -69,58 +69,5 @@ export default StyleSheet.create({
 	inputFrameFocused: {
 		borderColor: colors.primary,
 		backgroundColor: colors.surface,
-	},
-
-	input2: {
-		flex: 1,
-		height: 42,
-		paddingHorizontal: 10,
-		paddingVertical: 0,
-		color: colors.text,
-		fontSize: 14,
-	},
-
-	bottomInputFrame: {
-		minHeight: 44,
-		flexDirection: 'row',
-		alignItems: 'center',
-		marginTop: 2,
-		marginHorizontal: 16,
-		paddingHorizontal: 12,
-		borderRadius: radius.md,
-		borderWidth: 1,
-		borderColor: 'transparent',
-		backgroundColor: colors.surfaceSoft,
-	},
-
-	bottomInputFrameFocused: {
-		borderColor: colors.primary,
-		backgroundColor: colors.surface,
-	},
-
-	bottomInputMarker: {
-		width: 6,
-		height: 6,
-		borderRadius: 3,
-		backgroundColor: colors.iconMuted,
-	},
-
-	bottomInputMarkerFocused: {
-		backgroundColor: colors.primary,
-	},
-
-	keyboard: {
-		position: 'absolute',
-		left: 0,
-		right: 0,
-		bottom: 0,
-		paddingTop: 8,
-		borderTopWidth: StyleSheet.hairlineWidth,
-		borderTopColor: colors.border,
-		backgroundColor: colors.surface,
-	},
-
-	keyboardFocused: {
-		paddingTop: 32,
 	},
 });

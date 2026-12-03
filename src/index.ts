@@ -10,6 +10,7 @@ import NavigationScreen from './Navigation';
 import Result from './Result';
 import Options from './Options';
 import Menu from './Menu';
+import LeaveGuard from './LeaveGuard';
 import PassOptions from './PassOptions';
 
 import Noninteractive from './Noninteractive';
@@ -19,20 +20,6 @@ import StatusBarHidden from './StatusBarHidden';
 import Landscape from './Landscape';
 import SafeAreaContextHOC from './SafeAreaContextHOC';
 import demoTheme from './Theme';
-
-// LogBox.ignoreAllLogs();
-
-// import MessageQueue from 'react-native/Libraries/BatchedBridge/MessageQueue.js';
-// const spyFunction = msg => {
-//   console.debug(msg);
-// };
-// MessageQueue.spy(spyFunction);
-
-async function graph() {
-	console.log(JSON.stringify(await Navigation.navigationSnapshot(), null, 2));
-}
-
-graph();
 
 // 设置全局样式
 Navigation.setDefaultOptions({
@@ -61,6 +48,7 @@ Navigation.registerComponent('Result', () => Result, {
 });
 Navigation.registerComponent('Options', () => Options, { path: '/options' });
 Navigation.registerComponent('Menu', () => Menu, { path: '/menu' });
+Navigation.registerComponent('LeaveGuard', () => LeaveGuard, { path: '/leaveGuard' });
 Navigation.registerComponent('PassOptions', () => PassOptions);
 
 Navigation.registerComponent('Noninteractive', () => Noninteractive);

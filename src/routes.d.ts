@@ -6,6 +6,7 @@ declare module 'hybrid-navigation' {
 		Result: ScreenRoute<Record<never, never>, { text?: string }>;
 		Options: ScreenRoute;
 		Menu: ScreenRoute;
+		LeaveGuard: ScreenRoute;
 		PassOptions: ScreenRoute;
 		Noninteractive: ScreenRoute;
 		StatusBarHidden: ScreenRoute;

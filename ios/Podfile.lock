@@ -1883,31 +1883,7 @@ PODS:
     - React-utils (= 0.88.1)
     - ReactNativeDependencies
   - ReactNativeDependencies (0.88.1)
-  - RNKeyboardInsets (1.1.0):
-    - hermes-engine
-    - RCTRequired
-    - RCTTypeSafety
-    - React-bridging
-    - React-Core
-    - React-Core-prebuilt
-    - React-cxxstableapi
-    - React-debug
-    - React-Fabric
-    - React-featureflags
-    - React-graphics
-    - React-ImageManager
-    - React-jsi
-    - React-NativeModulesApple
-    - React-RCTFabric
-    - React-renderercss
-    - React-rendererdebug
-    - React-utils
-    - ReactCodegen
-    - ReactCommon/turbomodule/core
-    - ReactNativeDependencies
-    - SDCXCoordination
-    - Yoga
-  - SDCXCoordination (1.0.0):
+  - RNOverlay (2.0.0):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -2024,8 +2000,7 @@ DEPENDENCIES:
   - ReactCodegen (from `build/generated/ios/ReactCodegen`)
   - ReactCommon/turbomodule/core (from `../node_modules/react-native/ReactCommon`)
   - ReactNativeDependencies (from `../node_modules/react-native/third-party-podspecs/ReactNativeDependencies.podspec`)
-  - "RNKeyboardInsets (from `../node_modules/@sdcx/keyboard-insets`)"
-  - "SDCXCoordination (from `../node_modules/@sdcx/coordination`)"
+  - "RNOverlay (from `../node_modules/@sdcx/overlay`)"
   - SocketRocket (from `build/rndeps-facades/SocketRocket`)
   - Yoga (from `build/rncore-facades/Yoga`)
 
@@ -2205,10 +2180,8 @@ EXTERNAL SOURCES:
     :path: "../node_modules/react-native/ReactCommon"
   ReactNativeDependencies:
     :podspec: "../node_modules/react-native/third-party-podspecs/ReactNativeDependencies.podspec"
-  RNKeyboardInsets:
-    :path: "../node_modules/@sdcx/keyboard-insets"
-  SDCXCoordination:
-    :path: "../node_modules/@sdcx/coordination"
+  RNOverlay:
+    :path: "../node_modules/@sdcx/overlay"
   SocketRocket:
     :path: build/rndeps-facades/SocketRocket
   Yoga:
@@ -2302,8 +2275,7 @@ SPEC CHECKSUMS:
   ReactCodegen: 3840312f5071bb6b953b35a029c5c6dcf06b435e
   ReactCommon: b63ce798b898ed77c6cfdeb80b18080161f52ed5
   ReactNativeDependencies: dc97828180ef4d10f166431d1e2a48f70d16c9de
-  RNKeyboardInsets: e16297da142a9576c15327a38788230cf3f4db30
-  SDCXCoordination: 08a71e0ed0a4c34771749c6b4539872814a093e7
+  RNOverlay: 00af2221fa6fc92f6228c2c0aad30be4e6fc0e05
   SocketRocket: 37aec555668fb852ec12e3c0de59a86ca58f0871
   Yoga: d1c536142c5ff8ec8cd856ab2a7c227a1d875c8e
 

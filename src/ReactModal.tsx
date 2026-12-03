@@ -1,69 +1,29 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { View, Text, StyleSheet, TouchableHighlight } from 'react-native';
+import { showNavigationSnapshotOverlay } from './SnapshotOverlay';
 import withBottomModal from './withBottomModal';
 import demoTheme from './Theme';
-import Navigation, {
+import {
 	RESULT_OK,
 	NavigationProps,
 	useVisibleEffect,
-	withNavigationItem,
 } from 'hybrid-navigation';
 
-function ReactModal({ navigator, sceneId }: NavigationProps) {
-	useEffect(() => {
-		navigator.setResult(RESULT_OK, {
-			text: 'Are you male or female?',
-			backId: sceneId,
-		});
-	}, [navigator, sceneId]);
-
+function ReactModal({ navigator, sceneId }: NavigationProps<'ReactModal'>) {
 	useVisibleEffect(() => {
 		console.info(`Page ReactModal is visible [${sceneId}]`);
 		return () => console.info(`Page ReactModal is invisible [${sceneId}]`);
 	});
 
-	function selectGender(text: string) {
-		return navigator.closeSelf({ result: { code: RESULT_OK, data: { text, backId: sceneId } } });
-	}
-
-	async function showModal() {
-		await navigator.showModal('ReactModal');
-	}
-
-	async function printNavigationSnapshot() {
-		const snapshot = await Navigation.navigationSnapshot();
-		console.log(JSON.stringify(snapshot, null, 2));
-	}
-
-	function handleCancel() {
-		navigator.closeSelf();
-	}
-
 	const actionSheets = [
 		{
-			text: 'Male',
-			onPress: () => {
-				selectGender('Male');
-			},
+			text: 'Close with result',
+			onPress: () => navigator.closeSelf({
+				result: { code: RESULT_OK, data: { text: 'Modal result', backId: sceneId } },
+			}),
 		},
-		{
-			text: 'Female',
-			onPress: () => {
-				selectGender('Female');
-			},
-		},
-		{
-			text: 'showModal',
-			onPress: () => {
-				showModal();
-			},
-		},
-		{
-			text: 'printNavigationSnapshot',
-			onPress: () => {
-				printNavigationSnapshot();
-			},
-		},
+		{ text: 'Show nested modal', onPress: () => navigator.showModal('ReactModal') },
+		{ text: 'Navigation snapshot', onPress: showNavigationSnapshotOverlay },
 	];
 
 	const renderItem = (text: string, onPress: () => void, muted = false) => {
@@ -89,16 +49,12 @@ function ReactModal({ navigator, sceneId }: NavigationProps) {
 					</View>
 				);
 			})}
-			<View style={styles.itemCancel}>{renderItem('Cancel', handleCancel, true)}</View>
+			<View style={styles.itemCancel}>{renderItem('Cancel', () => navigator.closeSelf(), true)}</View>
 		</View>
 	);
 }
 
-export default withBottomModal({ safeAreaColor: demoTheme.colors.surface })(
-	withNavigationItem({
-		// screenBackgroundColor: '#33000000',
-	})(ReactModal),
-);
+export default withBottomModal({ safeAreaColor: demoTheme.colors.surface })(ReactModal);
 
 const styles = StyleSheet.create({
 	container: {

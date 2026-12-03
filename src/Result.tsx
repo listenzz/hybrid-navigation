@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { TextInput, ScrollView, View, TouchableOpacity, Text, StyleSheet } from 'react-native';
+import { showNavigationSnapshotOverlay } from './SnapshotOverlay';
 import styles from './Styles';
 import { DemoActionRow, DemoActionTile, DemoSection, DemoTileRow } from './DemoUI';
 
-import Navigation, {
+import {
 	RESULT_OK,
 	withNavigationItem,
 	NavigationProps,
@@ -26,7 +27,7 @@ const icons = {
 	graph: require('./images/action_graph.png'),
 };
 
-function Result({ navigator, sceneId }: NavigationProps) {
+function Result({ navigator, sceneId }: NavigationProps<'Result'>) {
 	const [text, setText] = useState('');
 	const [isRoot, setIsRoot] = useState(false);
 	const [inputFocused, setInputFocused] = useState(false);
@@ -68,11 +69,6 @@ function Result({ navigator, sceneId }: NavigationProps) {
 		await navigator.showModal('ReactModal');
 	}
 
-	async function printNavigationSnapshot() {
-		const snapshot = await Navigation.navigationSnapshot();
-		console.log(JSON.stringify(snapshot, null, 2));
-	}
-
 	return (
 		<View style={styles.screen}>
 			<TopBar
@@ -85,7 +81,7 @@ function Result({ navigator, sceneId }: NavigationProps) {
 								accessibilityLabel: 'Cancel',
 								icon: require('./images/cancel.png'),
 								onPress: () => {
-									navigator.dismiss();
+									navigator.closeSelf();
 								},
 						  }
 						: undefined
@@ -163,9 +159,9 @@ function Result({ navigator, sceneId }: NavigationProps) {
 				<DemoSection title="Debug">
 					<DemoActionRow
 						icon={icons.graph}
-						title="Print navigation snapshot"
-						description="Log the current route graph and active route."
-						onPress={printNavigationSnapshot}
+						title="Navigation snapshot"
+						description="Inspect the current route and its layers."
+						onPress={showNavigationSnapshotOverlay}
 					/>
 				</DemoSection>
 			</ScrollView>

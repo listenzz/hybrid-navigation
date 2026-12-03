@@ -1,29 +1,55 @@
 import React from 'react';
 import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { NavigationProps, useVisibleEffect } from 'hybrid-navigation';
+import { Navigator, NavigationProps, useVisibleEffect } from 'hybrid-navigation';
 
 import demoTheme from './Theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-const conversations = [
-	'Drawer reveal interaction',
-	'Native stack rotation checks',
-	'Safe area status bar polish',
-	'Hybrid tab navigation',
-	'Deep link route graph',
-	'Modal result handoff',
-];
-
 const BRAND_MARK = require('./images/brand_mark.png');
 const { colors, radius } = demoTheme;
 
-export default function Menu({ navigator }: NavigationProps) {
+export default function Menu({ navigator }: NavigationProps<'Menu'>) {
 	const inset = useSafeAreaInsets();
 
 	useVisibleEffect(() => {
 		console.log('Menu is visible');
 		return () => console.log('Menu is invisible');
 	});
+
+	async function openFromActiveScene(action: (current: Navigator) => Promise<unknown>) {
+		await navigator.closeMenu();
+		const current = await Navigator.current();
+		if (current) {
+			await action(current);
+		}
+	}
+
+	const quickActions = [
+		{
+			label: 'Leave guard (useBeforeRemove)',
+			onPress: () => {
+				openFromActiveScene(current => current.push('LeaveGuard'));
+			},
+		},
+		{
+			label: 'Landscape orientation',
+			onPress: () => {
+				openFromActiveScene(current => current.push('Landscape'));
+			},
+		},
+		{
+			label: 'Present Result scene',
+			onPress: () => {
+				openFromActiveScene(current => current.present('Result'));
+			},
+		},
+		{
+			label: 'Show bottom modal',
+			onPress: () => {
+				openFromActiveScene(current => current.showModal('ReactModal'));
+			},
+		},
+	];
 
 	return (
 		<View
@@ -43,11 +69,11 @@ export default function Menu({ navigator }: NavigationProps) {
 			<TouchableOpacity
 				activeOpacity={0.72}
 				style={menuStyles.primaryAction}
-				onPress={() => navigator.closeMenu()}
+				onPress={() => openFromActiveScene(current => current.switchTab('navigation'))}
 				accessibilityRole="button"
-				accessibilityLabel="New thread"
+				accessibilityLabel="Navigation"
 			>
-				<Text style={menuStyles.primaryActionText}>New thread</Text>
+				<Text style={menuStyles.primaryActionText}>Navigation</Text>
 			</TouchableOpacity>
 
 			<ScrollView
@@ -55,21 +81,21 @@ export default function Menu({ navigator }: NavigationProps) {
 				contentContainerStyle={menuStyles.listContent}
 				showsVerticalScrollIndicator={false}
 			>
-				<Text style={menuStyles.sectionTitle}>Today</Text>
-				{conversations.map((item, index) => (
+				<Text style={menuStyles.sectionTitle}>Quick Jump</Text>
+				{quickActions.map((item, index) => (
 					<TouchableOpacity
-						key={item}
+						key={item.label}
 						activeOpacity={0.68}
 						style={[menuStyles.item, index === 0 && menuStyles.itemActive]}
-						onPress={() => navigator.closeMenu()}
+						onPress={item.onPress}
 						accessibilityRole="button"
-						accessibilityLabel={item}
+						accessibilityLabel={item.label}
 					>
 						<Text
 							style={[menuStyles.itemText, index === 0 && menuStyles.itemTextActive]}
 							numberOfLines={1}
 						>
-							{item}
+							{item.label}
 						</Text>
 					</TouchableOpacity>
 				))}
@@ -78,16 +104,16 @@ export default function Menu({ navigator }: NavigationProps) {
 			<TouchableOpacity
 				activeOpacity={0.72}
 				style={menuStyles.footer}
-				onPress={() => navigator.closeMenu()}
+				onPress={() => openFromActiveScene(current => current.switchTab('options'))}
 				accessibilityRole="button"
-				accessibilityLabel="Settings"
+				accessibilityLabel="Options"
 			>
 				<View style={menuStyles.footerAvatar}>
 					<Text style={menuStyles.footerAvatarText}>L</Text>
 				</View>
 				<View style={menuStyles.footerText}>
 					<Text style={menuStyles.footerTitle}>Local demo</Text>
-					<Text style={menuStyles.footerSubtitle}>Settings</Text>
+					<Text style={menuStyles.footerSubtitle}>Open Options tab</Text>
 				</View>
 			</TouchableOpacity>
 		</View>

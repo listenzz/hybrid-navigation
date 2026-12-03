@@ -10,8 +10,12 @@
 #import <React/RCTDevMenu.h>
 
 #import <HybridNavigation/HybridNavigation.h>
+#import <RNOverlay/RNOverlayModule.h>
+#import "SnapshotBrowserModule.h"
 
 @interface ReactNativeDelegate : RCTDefaultReactNativeFactoryDelegate
+
+@property (weak, nonatomic) RCTRootViewFactory *rootViewFactory;
 
 @end
 
@@ -23,6 +27,24 @@
 #else
 	return [[NSBundle mainBundle] URLForResource:@"main" withExtension:@"jsbundle"];
 #endif
+}
+
+- (Class)getModuleClassFromName:(const char *)name {
+	NSString *moduleName = [NSString stringWithUTF8String:name];
+	if ([moduleName isEqualToString:@"OverlayHost"]) {
+		return [RNOverlayModule class];
+	}
+	if ([moduleName isEqualToString:@"SnapshotBrowser"]) {
+		return [SnapshotBrowserModule class];
+	}
+	return [super getModuleClassFromName:name];
+}
+
+- (id<RCTTurboModule>)getModuleInstanceFromClass:(Class)moduleClass {
+	if ([moduleClass instancesRespondToSelector:@selector(initWithHost:)]) {
+		return [[moduleClass alloc] initWithHost:self.rootViewFactory.reactHost];
+	}
+	return [super getModuleInstanceFromClass:moduleClass];
 }
 
 @end
@@ -49,6 +71,7 @@
 	self.reactNativeDelegate = delegate;
 	self.reactNativeFactory = factory;
 	self.rootViewFactory = factory.rootViewFactory;
+	delegate.rootViewFactory = self.rootViewFactory;
 	
 	[self.rootViewFactory initializeReactHostWithLaunchOptions:launchOptions bundleConfiguration:[RCTBundleConfiguration defaultConfiguration] devMenuConfiguration:[RCTDevMenuConfiguration defaultConfiguration]];
 	

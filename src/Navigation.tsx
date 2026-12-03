@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { Text, View, ScrollView, Image, TextInput } from 'react-native';
-import { KeyboardInsetsView } from '@sdcx/keyboard-insets';
+import { Text, View, ScrollView, Image } from 'react-native';
 
+import { showNavigationSnapshotOverlay } from './SnapshotOverlay';
 import styles from './Styles';
 import { DemoActionRow, DemoActionTile, DemoHeroCard, DemoSection, DemoTileRow } from './DemoUI';
-import Navigation, {
+import {
 	RESULT_OK,
 	withNavigationItem,
 	NavigationProps,
@@ -14,7 +14,6 @@ import Navigation, {
 } from 'hybrid-navigation';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import TopBar from './TopBar';
-import demoTheme from './Theme';
 
 export default withNavigationItem({
 	tabItem: {
@@ -31,8 +30,6 @@ const icons = {
 	redirect: require('./images/action_redirect.png'),
 	present: require('./images/action_present.png'),
 	modal: require('./images/action_modal.png'),
-	result: require('./images/action_result.png'),
-	tab: require('./images/action_tab.png'),
 	graph: require('./images/action_graph.png'),
 };
 
@@ -116,15 +113,6 @@ function NavigationScreen({ navigator, sceneId, popToId }: NavigationProps<'Navi
 		}
 	}
 
-	async function printNavigationSnapshot() {
-		const snapshot = await Navigation.navigationSnapshot();
-		console.log(JSON.stringify(snapshot, null, 2));
-	}
-
-	async function switchTab() {
-		await navigator.switchTab('options');
-	}
-
 	function handleResult(result: NavigationResult<{ text?: string }>) {
 		if (result.status === 'ok') {
 			setText(result.data?.text);
@@ -150,21 +138,6 @@ function NavigationScreen({ navigator, sceneId, popToId }: NavigationProps<'Navi
 		})();
 	}
 
-	async function testAwaitResult() {
-		while (true) {
-			const result = await navigator.present('Result');
-			if (result.status === 'blocked' && result.reason === 'already_presenting') {
-				const route = await Navigation.currentRoute();
-				if (route?.mode === 'modal' && route.presentingId) {
-					await Navigation.result(route.presentingId, route.requestCode);
-					continue;
-				}
-			}
-			handleResult(result);
-			break;
-		}
-	}
-
 	function renderResult() {
 		if (text === undefined) {
 			return null;
@@ -179,14 +152,7 @@ function NavigationScreen({ navigator, sceneId, popToId }: NavigationProps<'Navi
 		return <Text style={[styles.result, styles.resultError]}>{error}</Text>;
 	}
 
-	const [input, setInput] = useState<string>();
-	const [inputFocused, setInputFocused] = useState(false);
-	const bottomInputSpace = insets.bottom + 82;
 	const shortSceneId = sceneId.length > 10 ? `${sceneId.slice(0, 8)}…` : sceneId;
-
-	function handleTextChanged(txt: string) {
-		setInput(txt);
-	}
 
 	return (
 		<View style={styles.screen}>
@@ -206,7 +172,7 @@ function NavigationScreen({ navigator, sceneId, popToId }: NavigationProps<'Navi
 				contentInsetAdjustmentBehavior="never"
 				automaticallyAdjustContentInsets={false}
 				contentInset={{ top: 0, left: 0, bottom: 0, right: 0 }}
-				contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomInputSpace }]}
+				contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 24 }]}
 			>
 				<View style={styles.container}>
 					<DemoHeroCard
@@ -224,9 +190,6 @@ function NavigationScreen({ navigator, sceneId, popToId }: NavigationProps<'Navi
 							...(popToId ? [{ label: 'Target', value: 'First pushed' }] : []),
 						]}
 					/>
-
-					{renderResult()}
-					{renderError()}
 
 					<DemoSection title="Stack" plain>
 						<DemoTileRow>
@@ -287,64 +250,20 @@ function NavigationScreen({ navigator, sceneId, popToId }: NavigationProps<'Navi
 								onPress={showModal}
 							/>
 						</DemoTileRow>
+						{renderResult()}
+						{renderError()}
 					</DemoSection>
 
-					<DemoSection title="Flow & Debug">
-						<DemoActionRow
-							icon={icons.result}
-							title="Await modal result"
-							description="Exercise the blocked-result handoff flow."
-							onPress={testAwaitResult}
-						/>
-						<DemoActionRow
-							icon={icons.tab}
-							title="Switch to Options"
-							description="Jump to the Options tab from the root scene."
-							onPress={switchTab}
-							disabled={!isRoot}
-						/>
+					<DemoSection title="Debug">
 						<DemoActionRow
 							icon={icons.graph}
-							title="Print navigation snapshot"
-							description="Log the current route graph and active route."
-							onPress={printNavigationSnapshot}
+							title="Navigation snapshot"
+							description="Inspect the current route and its layers."
+							onPress={showNavigationSnapshotOverlay}
 						/>
 					</DemoSection>
 				</View>
 			</ScrollView>
-			<KeyboardInsetsView
-				extraHeight={16}
-				style={[styles.keyboard, inputFocused && styles.keyboardFocused]}
-			>
-				<View
-					style={[
-						styles.bottomInputFrame,
-						inputFocused && styles.bottomInputFrameFocused,
-						{ marginBottom: insets.bottom + 14 },
-					]}
-				>
-					<View
-						style={[
-							styles.bottomInputMarker,
-							inputFocused && styles.bottomInputMarkerFocused,
-						]}
-					/>
-					<TextInput
-						style={styles.input2}
-						onChangeText={handleTextChanged}
-						onFocus={() => {
-							setInputFocused(true);
-						}}
-						onBlur={() => setInputFocused(false)}
-						autoFocus={false}
-						value={input}
-						placeholder={'Keyboard input'}
-						placeholderTextColor={demoTheme.colors.textSubtle}
-						selectionColor={demoTheme.colors.primary}
-						underlineColorAndroid="transparent"
-					/>
-				</View>
-			</KeyboardInsetsView>
 		</View>
 	);
 }

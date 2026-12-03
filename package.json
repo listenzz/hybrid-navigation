@@ -12,7 +12,8 @@
 		"lint": "eslint . --fix --ext .js,.jsx,.ts,.tsx",
 		"postinstall": "patch-package",
 		"docs:dev": "vuepress dev docs",
-		"docs:build": "vuepress build docs"
+		"docs:build": "vuepress build docs",
+		"snapshot:viewer": "node scripts/snapshot-viewer-server.cjs"
 	},
 	"workspaces": [
 		"packages/*"
@@ -20,8 +21,7 @@
 	"dependencies": {
 		"@react-native-community/hooks": "^3.1.0",
 		"@react-native-community/slider": "^5.1.0",
-		"@sdcx/coordination": "^1.0.0",
-		"@sdcx/keyboard-insets": "^1.1.0",
+		"@sdcx/overlay": "^2.0.0",
 		"hybrid-navigation": "*",
 		"react": "19.3.0",
 		"react-native": "0.88.1",

@@ -57,7 +57,7 @@ function Options({ sceneId, navigator }: NavigationProps<'Options'>) {
 	}
 
 	function switchTab() {
-		navigator.switchTab(0);
+		navigator.switchTab('navigation');
 	}
 
 	const [badges, setBadges] = useState<Array<TabItemInfo>>();
@@ -65,13 +65,13 @@ function Options({ sceneId, navigator }: NavigationProps<'Options'>) {
 	function toggleTabBadge() {
 		if (badges && badges[0].badge?.dot) {
 			setBadges([
-				{ index: 0, badge: { hidden: true } },
-				{ index: 1, badge: { hidden: true } },
+				{ key: 'navigation', badge: { hidden: true } },
+				{ key: 'options', badge: { hidden: true } },
 			]);
 		} else {
 			setBadges([
-				{ index: 0, badge: { hidden: false, dot: true } },
-				{ index: 1, badge: { hidden: false, text: '99' } },
+				{ key: 'navigation', badge: { hidden: false, dot: true } },
+				{ key: 'options', badge: { hidden: false, text: '99' } },
 			]);
 		}
 	}
@@ -119,7 +119,7 @@ function Options({ sceneId, navigator }: NavigationProps<'Options'>) {
 	useEffect(() => {
 		if (icon) {
 			Navigation.setTabItem(sceneId, {
-				index: 1,
+				key: 'options',
 				icon: {
 					selected: icon,
 				},
@@ -236,6 +236,12 @@ function Options({ sceneId, navigator }: NavigationProps<'Options'>) {
 					</DemoSection>
 
 					<DemoSection title="Interaction">
+						<DemoActionRow
+							icon={icons.lock}
+							title="Leave guard"
+							description="Confirm or cancel leaving a scene."
+							onPress={() => navigator.push('LeaveGuard')}
+						/>
 						<DemoActionRow
 							icon={icons.lock}
 							title={
