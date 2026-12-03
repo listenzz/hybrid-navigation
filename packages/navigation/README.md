@@ -1,25 +1,14 @@
 # hybrid-navigation
 
-React Native Navigation that supports seamless navigation between Native and React.
+使用原生 Stack、Tabs 和 Drawer 管理 React Native 页面。RN 页面和原生页面可以互相跳转、传参并返回结果，支持 URL 深链。
 
-## 特性
+```sh
+yarn add hybrid-navigation
+```
 
--   使用原生导航组件实现 React Native 页面间的导航，不仅具有更优的性能，而且使得 RN 页面具有原生质感
--   原生页面和 RN 页面共享路由， 使得它们之间相互跳转和传值轻而易举
--   内置 drawer, tabs, stack 标准容器，同时支持自定义容器和导航
--   支持 Deep Link
+安装后需要配置原生宿主并注册页面。根据应用中负责根布局的一侧选择接入指南。
 
-## Support
-
-| 版本 | RN 版本 | RN 架构 |
-| ---- | ------- | ------- |
-| 2.x  | < 0.82  | 旧架构  |
-| 3.x  | >= 0.83 | 新架构  |
-| 4.x  | >= 0.83 | 新架构  |
-| 5.x  | >= 0.83 | 新架构  |
-
-## 文档与迁移
-
-- [文档首页](https://github.com/listenzz/hybrid-navigation/blob/master/docs/README.md)
-- [v4 -> v5 迁移指南](https://github.com/listenzz/hybrid-navigation/blob/master/docs/migration-v5.md)
-- [CHANGELOG](https://github.com/listenzz/hybrid-navigation/blob/master/CHANGELOG.md)
+- [集成到以 RN 为主的项目](https://github.com/listenzz/hybrid-navigation/blob/master/docs/integration-react.md)
+- [为原生项目添加 RN 模块](https://github.com/listenzz/hybrid-navigation/blob/master/docs/integration-native.md)
+- [使用指南与版本兼容](https://github.com/listenzz/hybrid-navigation/blob/master/docs/README.md)
+- [v4 → v5 迁移指南](https://github.com/listenzz/hybrid-navigation/blob/master/docs/migration-v5.md) · [更新记录](https://github.com/listenzz/hybrid-navigation/blob/master/CHANGELOG.md)

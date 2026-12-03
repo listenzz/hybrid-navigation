@@ -1,6 +1,7 @@
 import { defaultTheme } from 'vuepress'
 
 module.exports = {
+  lang: 'zh-CN',
   title: 'Hybrid Navigation',
   description: 'hybrid-navigation 文档',
   base: '/rn/hybrid-navigation/',
@@ -12,25 +13,27 @@ module.exports = {
     editLink: false,
     docsBranch: 'master',
     navbar: [
-      { text: '首页', link: '/', },
+      { text: '使用指南', link: '/' },
+      { text: '示例应用', link: '/example.html' },
       { text: 'React Native 开发指南', link: 'https://todoit.tech/' },
     ],
-    sidebarDepth: 3,
-    sidebar: {
-      '/': [
-        'integration-react',
-        'integration-native',
-        'navigation',
-        'style',
-        'pass-and-return-value',
-        'lifecycle',
-        'deeplink',
-        'qa',
-        'migration-v5',
-      ]
-    }
+    sidebarDepth: 2,
+    sidebar: [
+      {
+        text: '开始接入',
+        children: ['/', '/integration-react', '/integration-native', '/host-setup', '/example'],
+      },
+      {
+        text: '导航与页面',
+        children: ['/navigation', '/pass-and-return-value', '/lifecycle', '/style', '/deeplink'],
+      },
+      {
+        text: '调试与升级',
+        children: ['/qa', '/migration-v5'],
+      },
+    ],
   }),
-  
+
   markdown: {
     code: {
       lineNumbers: false

@@ -63,12 +63,13 @@ function MyScreen() {
 获取当前页面对应的 `Navigator` 实例（与 props 中的 `navigator` 一致），用于在无法从 props 拿到 navigator 的深层子组件中执行导航。配合 `NavigationParamList` 可显式指定当前路由泛型以获得 `setResult` 类型提示：
 
 ```tsx
+import { Button } from 'react-native';
 import { useNavigator } from 'hybrid-navigation';
 
 function Child() {
   const navigator = useNavigator<'Home'>();
   return (
-    <Button onPress={() => navigator.push('Detail')} title="进入详情" />
+    <Button onPress={() => navigator.push('Detail', { id: '42' })} title="进入详情" />
   );
 }
 ```

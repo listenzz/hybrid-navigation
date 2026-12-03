@@ -72,7 +72,7 @@ iOS 需要继承 `HBDViewController`，你可以创建一个类似下面的类�
 
 ```java
 ReactManager reactManager = ReactManager.get();
-reactManager.install(getReactHost()); // 或 getReactNativeHost()，视 RN 版本而定
+reactManager.install(getReactHost());
 
 // 注册原生模块
 reactManager.registerNativeModule("NativeModule", ExampleHybridFragment.class);

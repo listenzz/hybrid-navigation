@@ -1,0 +1,24 @@
+diff --git a/node_modules/@vuepress/theme-default/lib/client/composables/useSidebarItems.js b/node_modules/@vuepress/theme-default/lib/client/composables/useSidebarItems.js
+--- a/node_modules/@vuepress/theme-default/lib/client/composables/useSidebarItems.js
++++ b/node_modules/@vuepress/theme-default/lib/client/composables/useSidebarItems.js
+@@ -1,6 +1,6 @@
+ import { usePageData, usePageFrontmatter } from '@vuepress/client';
+ import { isArray, isPlainObject, isString, resolveLocalePath, } from '@vuepress/shared';
+-import { computed, inject, provide } from 'vue';
++import { computed, getCurrentInstance, inject, provide } from 'vue';
+ import { useRoute } from 'vue-router';
+ import { useNavLink } from './useNavLink.js';
+ import { useThemeLocaleData } from './useThemeData.js';
+@@ -21,7 +21,11 @@
+ export const setupSidebarItems = () => {
+     const themeLocale = useThemeLocaleData();
+     const frontmatter = usePageFrontmatter();
+-    const sidebarItems = computed(() => resolveSidebarItems(frontmatter.value, themeLocale.value));
++    // Route changes can recompute sidebar links outside component setup.
++    const app = getCurrentInstance().appContext.app;
++    const sidebarItems = computed(() => app.runWithContext(
++        () => resolveSidebarItems(frontmatter.value, themeLocale.value)
++    ));
+     provide(sidebarItemsSymbol, sidebarItems);
+ };
+ /**

@@ -126,6 +126,7 @@ interface NavigationOption {
 interface NavigationItem extends NavigationOption {
   animatedTransition?: boolean;
   tabItem?: {
+    key?: string;
     title: string;
     icon?: { uri: string; scale?: number; height?: number; width?: number };
     unselectedIcon?: { uri: string; scale?: number; height?: number; width?: number };
@@ -184,6 +185,7 @@ Navigation.updateOptions(sceneId, {
 ```ts
 withNavigationItem({
   tabItem: {
+    key: 'home',
     title: 'Home',
     icon: Image.resolveAssetSource(require('./images/home.png')),
   },

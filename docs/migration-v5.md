@@ -2,6 +2,8 @@
 
 `hybrid-navigation` v5.0 面向 React Native `>= 0.83` 新架构（React `>= 19.2`、Android `compileSdk/targetSdk 36` / `minSdk 24`、iOS `15.1+`），完成了 TurboModule 强类型 Promise 化、Scene Lifecycle FSM、独立三态方向协调器、单 Host 串行命令队列与 Android `com.navigation.androidx` 零反射现代化。
 
+从 v4 升级时，先按速查表修改调用点。如果目标版本为 5.3.0，还需核对[5.3.0 类型与可见性变更](#从较早的-v5-版本升级)。
+
 ## Breaking Changes 速查表
 
 | 变更项 | v4.x 旧写法 | v5.0 新写法 |
@@ -64,7 +66,7 @@ if (!res.ok) {
 }
 ```
 
-`DispatchResultCode` 取值包括：`'ok' | 'intercepted' | 'scene_not_found' | 'already_presenting' | 'not_ready' | 'superseded' | 'invalid_action' | 'host_unavailable'`。
+按 `res.ok` 判断命令是否成功，再按 `res.code` 处理失败原因。完整返回码见[命令分发](./navigation.md#dispatch)。
 
 `setRoot` 第二个参数收敛为选项对象，拦截器与根布局监听均升级为可叠加订阅：
 
@@ -127,3 +129,14 @@ declare module 'hybrid-navigation' {
 - `HybridDrawerLayout` 改为无反射自研 `ViewGroup`（移除对 `DrawerLayout`/`ViewDragHelper` 的反射与混淆规则）。
 - `AwesomeActivity` 改为标准 `OnBackPressedCallback`，不再覆写废弃的 `onBackPressed()`；保留 `handleBackPressed()` 与 `isPredictiveBackToHomeEnabled()` 扩展点。
 - 远程 Tab 图标加载改为后台异步线程 + 内存缓存，不再在主线程开启 `StrictMode.permitNetwork()`。
+
+## 从较早的 v5 版本升级
+
+从较早的 5.x 版本升级到 5.3.0 时，先检查以下导入和调用点。
+
+| 原入口 | 替换方式 |
+| --- | --- |
+| `navigator.visibility`、页面和全局可见性监听器 | 按[可见性迁移表](./lifecycle.md#从旧可见性-api-迁移)替换。可见期间的副作用可继续使用 `useVisibleEffect`。 |
+| `Visibility`、`VisibilityEventListener`、`GlobalVisibilityEventListener` | 对应使用 `SceneLifecycleState`、`SceneLifecycleListener`、`GlobalSceneLifecycleListener`。回调按完整生命周期状态处理。 |
+| `BuildInLayout` | 内置容器和页面使用 `BuiltInLayout`，还要接受自定义布局时使用 `Layout`。 |
+| `ResultType` | 原别名等价于 `unknown`。可直接标注具体业务数据类型，异步页面返回值使用 `NavigationResult<T>`。 |

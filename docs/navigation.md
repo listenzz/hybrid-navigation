@@ -1,8 +1,15 @@
 # 容器与导航
 
-本库内置 drawer、tabs、stack、screen 四种布局对象，前三种也被称为容器对象，因为它们可以容纳其它布局对象。
+每个注册页面对应一个 Screen。Stack 管理前进与返回，Tabs 切换并列页面，Drawer 容纳内容页和侧边菜单。
 
-### 声明合并泛型路由（可选）
+| 开发任务 | 对应入口 |
+| --- | --- |
+| 设置应用根布局、查询当前页或整棵路由树 | [Navigation](#navigation) |
+| 从页面或组件中取得导航对象 | [Navigator](#navigator) |
+| 呈现弹层、返回结果、拦截离开 | [Screen](#screen) |
+| 入栈与退栈、切换标签、开关抽屉 | [Stack](#stack) · [Tabs](#tabs) · [Drawer](#drawer) |
+
+## 声明合并泛型路由（可选）
 
 在任意 `.d.ts` 文件（例如 `src/routes.d.ts`）中扩充 `NavigationParamList`，即可让 `Navigation.registerComponent`、`Screen`、`NavigationProps<Name>`、`useNavigator<Name>()` 与 `navigator.push` / `present` / `showModal` / `redirectTo` 自动推导路由名、入参和返回结果类型：
 
@@ -305,73 +312,23 @@ screen 是最基本的页面，它用来表示通过 `Navigation.registerCompone
 
 `present(moduleName, props?, options?): Promise<NavigationResult<T>>` 是一种模态交互方式，类似于 Android 的 `startActivityForResult`，要求被 present 的页面返回结果给发起 present 的页面。在 iOS 中，present 表现为从底往上弹出界面。
 
-比如 A 页面 `present` 出 B 页面
+发起页传入可序列化的 props，并等待弹出页关闭后的业务结果。弹出页通过组件 props 读取入参，确认时回传可序列化的数据。
 
 ```js
-// A.js
-navigator.present('B');
-```
-
-B 页面通过 `setResult`返回结果给 A 页面
-
-```js
-// B.js
-navigator.setResult(RESULT_OK, { text: 'greeting' });
-navigator.dismiss();
-```
-
-**注意：仅支持返回可以序列化为 json 的对象，不支持函数**
-
-A 页面通过实现 `async-await` 的方式来接收结果
-
-```js
-// A.js
-const result = await navigator.present('B');
+// 发起页
+const result = await navigator.present('Picker', { albumId: 'summer' });
 if (result.status === 'ok') {
-  this.setState({ text: result.data?.text || '', error: undefined });
+  setSelectedPhoto(result.data.uri);
 }
 ```
 
-A 在 present B 时，可以通过第二个参数传值给 B
-
 ```js
-// A.js
-navigator.present('B', {});
+// Picker 页
+navigator.setResult(RESULT_OK, { uri: selectedPhoto.uri });
+await navigator.dismiss();
 ```
 
-B 页面可以通过 `props` 来获取传递的值
-
-::: warning
-
-**第二个参数仅支持可以序列化为 json 的对象，不支持函数**
-
-:::
-
-有些时候，比如选择一张照片，我们先要跳到相册列表页面，然后进入某个相册选择相片返回。这也是没有问题的。
-
-A 页面 `present` 出相册列表页面
-
-```javascript
-//A.js
-navigator.present('AlbumList');
-```
-
-相册列表页面 `push` 到某个相册
-
-```javascript
-// AlbumList.js
-navigator.push('Album');
-```
-
-在相册页面选好相片后返回结果给 A 页面
-
-```javascript
-// Album.js
-navigator.setResult(RESULT_OK, { uri: 'file://...' });
-navigator.dismiss();
-```
-
-A 页面通过实现 `async-await` 的方式来接收结果（略）。
+一次选择也可以跨多个页面。例如，发起页呈现相册列表，列表再 `push` 到相册详情；详情页选中照片时设置结果并调用 `dismiss()`，最初呈现列表的页面即可收到结果。取消或拦截时的返回值见[页面传值与返回结果](./pass-and-return-value.md)。
 
 ### presentLayout
 
@@ -493,23 +450,11 @@ stack 以栈的方式管理它的子页面，它支持 `push`、`pop` 等操作�
 
 `push(moduleName, props?, options?): Promise<NavigationResult<T>>` 打开一个新的页面，等同于 iOS 的 push 操作。
 
-由 A 页面跳转到 B 页面。
+第二个参数是传给目标页面的 props，内容须能序列化为 JSON。目标页面关闭后，发起方可读取返回结果。
 
 ```js
-// A.js
-navigator.push('B');
+const result = await navigator.push('Detail', { id: '42' });
 ```
-
-可以通过第二个参数来传值给 B 页面，B 页面通过 `props` 来访问传递过来的值。
-
-```js
-// A.js
-navigator.push('B', {...});
-```
-
-::: warning
-第二个参数只支持可以序列化为 json 的对象，不支持函数
-:::
 
 ### pushLayout
 
@@ -659,7 +604,7 @@ navigator.closeMenu();
 await navigator.setMenuInteractive(false);
 ```
 
-### 页面与 TabBar 样式便捷方法
+## 页面与 TabBar 样式便捷方法
 
 `Navigator` 同样提供按当前页面 `sceneId` 转发的样式便捷方法：
 
@@ -683,21 +628,14 @@ await navigator.setMenuInteractive(false);
 
   譬如 A (可以是 modal)，它通过 `navigator.showModal` 显示 B，那么在 B 被关闭前，A 不能通过 `navigator.showModal` 显示 C。
 
-- **在调用 `dismiss` 、`hideModal`、`pop`、`popTo`、`popToRoot` 或者 `redirectTo` 后，该 navigator 将会失效，不要再使用该 navigator 执行任何导航操作。**
+- **页面成功关闭后，从新的可见页面发起下一次导航。**
 
   ```javascript
-  navigator.hideModal();
-  // 下面这行代码不会生效
-  navigator.present('XXX');
-  ```
-
-  一个变通的办法是使用 `Navigator.current`
-
-  ```javascript
-  navigator.hideModal();
-  // 使用 modal 隐藏后出现的页面的 navigator
-  const current = await Navigator.current();
-  current.present('XXX');
+  const closed = await navigator.hideModal();
+  if (closed.ok) {
+    const current = await Navigator.current();
+    await current?.present('XXX');
+  }
   ```
 
 - 如果由于某些原因，需要**在页面之外**执行导航操作，可以使用 `router`，它会自动获取合适的 navigator 来执行操作，必要时关闭一些页面（内部按串行队列执行，避免并发跳转交错）。
