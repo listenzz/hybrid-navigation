@@ -178,6 +178,12 @@ export interface Route {
 	requestCode: number;
 }
 
+export interface NavigationSnapshot {
+	rootGeneration: number;
+	currentRoute: Route | null;
+	layers: RouteGraph[];
+}
+
 export interface RouteGraph {
 	layout: string;
 	sceneId: string;

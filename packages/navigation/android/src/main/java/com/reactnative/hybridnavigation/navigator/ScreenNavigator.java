@@ -98,13 +98,13 @@ public class ScreenNavigator implements Navigator {
                 handleClose(target, extras, callback);
                 break;
             case "dismiss":
-                handleDismiss(target, callback);
+                handleDismissInternal(target, extras, callback);
                 break;
             case "showModal":
                 handleShowModal(target, extras, callback);
                 break;
             case "hideModal":
-                handleHideModal(target, callback);
+                handleDismissInternal(target, extras, callback);
                 break;
             case "presentLayout":
                 handlePresentLayout(target, extras, callback);
@@ -266,15 +266,11 @@ public class ScreenNavigator implements Navigator {
         }, animation);
     }
 
-    private void handleHideModal(@NonNull AwesomeFragment presented, @NonNull Callback callback) {
-        handleDismissInternal(presented, callback);
-    }
-
-    private void handleDismiss(@NonNull AwesomeFragment presented, @NonNull Callback callback) {
-        handleDismissInternal(presented, callback);
-    }
-
-    private void handleDismissInternal(@NonNull AwesomeFragment presented, @NonNull Callback callback) {
+    private void handleDismissInternal(@NonNull AwesomeFragment presented, @NonNull ReadableMap extras, @NonNull Callback callback) {
+        if (extras.hasKey("target") && "self".equals(extras.getString("target")) && presented.getPresentedFragment() != null) {
+            callback.invoke(DispatchResult.fail(DispatchResult.CODE_COVERED, "Target scene is covered by a presented scene."));
+            return;
+        }
         if (presented.getPresentingFragment() == null && presented.getPresentedFragment() == null) {
             callback.invoke(DispatchResult.fail(DispatchResult.CODE_INVALID_ACTION, "Nothing to dismiss."));
             return;

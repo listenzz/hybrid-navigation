@@ -60,7 +60,7 @@
     BOOL closeSelf = [action isEqualToString:@"close"];
     if (closeSelf || [action isEqualToString:@"dismiss"] || [action isEqualToString:@"hideModal"]) {
         NSDictionary *result = closeSelf ? extras[@"result"] : nil;
-        [self handleDismissWithViewController:vc closeSelf:closeSelf result:result retryCount:0 completion:completion];
+        [self handleDismissWithViewController:vc closeSelf:closeSelf selfOnly:(closeSelf || [extras[@"target"] isEqual:@"self"]) result:result retryCount:0 completion:completion];
         return;
     }
 
@@ -139,12 +139,13 @@
 
 - (void)handleDismissWithViewController:(UIViewController *)vc
                              closeSelf:(BOOL)closeSelf
+                              selfOnly:(BOOL)selfOnly
                                 result:(NSDictionary *)result
                             retryCount:(NSUInteger)retryCount
                             completion:(HBDDispatchCompletion)completion {
     UIViewController *host = [self modalHostViewControllerForViewController:vc];
     UIViewController *presented = host.presentedViewController;
-    if (closeSelf && presented) {
+    if (selfOnly && presented) {
         completion(HBDDispatchResultFail(HBDDispatchCodeCovered, @"Target scene is covered by a presented scene."));
         return;
     }
@@ -159,7 +160,7 @@
         NSUInteger commandId = manager.activeCommandId;
         dispatch_block_t retry = ^{
             if (commandId == 0 || manager.activeCommandId == commandId) {
-                [self handleDismissWithViewController:vc closeSelf:closeSelf result:result retryCount:retryCount + 1 completion:completion];
+                [self handleDismissWithViewController:vc closeSelf:closeSelf selfOnly:selfOnly result:result retryCount:retryCount + 1 completion:completion];
             }
         };
         id<UIViewControllerTransitionCoordinator> coordinator = transitioning.transitionCoordinator;

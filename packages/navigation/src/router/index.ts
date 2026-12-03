@@ -51,6 +51,10 @@ function queryParams(queryString: string) {
 	}, {});
 }
 
+function containsScene(node: RouteGraph, sceneId: string): boolean {
+	return node.sceneId === sceneId || !!node.children?.some(child => containsScene(child, sceneId));
+}
+
 class Router {
 	constructor() {
 		this.registerRouteHandler('screen', new ScreenRouteHandler());
@@ -232,49 +236,38 @@ class Router {
 			};
 		}
 
-		let graphArray = await Navigation.routeGraph();
-		if (!graphArray || graphArray.length === 0) {
-			return {
-				ok: false,
-				code: 'not_ready',
-				message: 'Route graph is empty.',
-			};
-		}
+		let snapshot = await Navigation.navigationSnapshot();
+		const generation = snapshot.rootGeneration;
+		const dismissed = new Set<string>();
+		const maxSteps = Math.max(snapshot.layers.length, 12);
 
-		if (graphArray.length > 1) {
-			for (let index = graphArray.length - 1; index > 0; index--) {
-				const { mode: layoutMode } = graphArray[index];
-				const currentRoute = await Navigation.currentRoute();
-				if (!currentRoute) {
-					return {
-						ok: false,
-						code: 'scene_not_found',
-						message: 'Unable to resolve current route while dismissing presented scenes.',
-					};
-				}
-				const { sceneId, moduleName } = currentRoute;
-				if (layoutMode === 'present') {
-					const res = await Navigation.dispatch(sceneId, 'dismiss', {
-						from: moduleName,
-					});
-					if (!res.ok) {
-						return res;
-					}
-				} else if (layoutMode === 'modal') {
-					const res = await Navigation.dispatch(sceneId, 'hideModal', {
-						from: moduleName,
-					});
-					if (!res.ok) {
-						return res;
-					}
-				} else {
-					console.warn('尚未处理的 layout mode:' + layoutMode);
-				}
+		while (snapshot.layers.length > 1) {
+			const layer = snapshot.layers[snapshot.layers.length - 1];
+			const current = snapshot.currentRoute;
+			if (!current || !containsScene(layer, current.sceneId)) {
+				return { ok: false, code: 'scene_not_found', message: 'Current scene is not in the top layer.' };
 			}
-			graphArray = await Navigation.routeGraph();
+			if (dismissed.has(layer.sceneId) || dismissed.size >= maxSteps) {
+				return { ok: false, code: 'invalid_action', message: 'Unable to finish dismissing presented layers.' };
+			}
+			if (layer.mode !== 'modal' && layer.mode !== 'present') {
+				return { ok: false, code: 'invalid_action', message: `Unexpected layer mode: ${layer.mode}` };
+			}
+
+			dismissed.add(layer.sceneId);
+			const action = layer.mode === 'modal' ? 'hideModal' : 'dismiss';
+			const result = await Navigation.dispatch(current.sceneId, action, {
+				from: current.moduleName,
+				target: 'self',
+			});
+			snapshot = await Navigation.navigationSnapshot();
+			if (snapshot.rootGeneration !== generation) {
+				return { ok: false, code: 'superseded', message: 'Root layout changed during navigation.' };
+			}
+			if (!result.ok) return result;
 		}
 
-		const routeGraph = graphArray[0];
+		const routeGraph = snapshot.layers[0];
 		if (!routeGraph) {
 			return {
 				ok: false,
@@ -288,7 +281,14 @@ class Router {
 			return routeResult;
 		}
 
-		const currentRoute = await Navigation.currentRoute();
+		snapshot = await Navigation.navigationSnapshot();
+		if (snapshot.rootGeneration !== generation) {
+			return { ok: false, code: 'superseded', message: 'Root layout changed during navigation.' };
+		}
+		if (snapshot.layers.length > 1) {
+			return { ok: false, code: 'covered', message: 'A new layer was presented during navigation.' };
+		}
+		const currentRoute = snapshot.currentRoute;
 		if (!currentRoute) {
 			return {
 				ok: false,

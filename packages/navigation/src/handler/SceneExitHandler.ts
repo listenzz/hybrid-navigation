@@ -59,7 +59,7 @@ async function exitAndClose(
 	handler: SceneExitHandler,
 	close: () => Promise<DispatchResult>,
 ): Promise<DispatchResult> {
-	const layers = await NativeNavigation.routeGraph();
+	const { layers } = await NativeNavigation.navigationSnapshot();
 	if (findCoverage(layers, sceneId, true)) return { ok: false, code: 'covered' };
 	if (!handlers.get(sceneId)?.includes(handler)) return close();
 

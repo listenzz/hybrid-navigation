@@ -116,11 +116,9 @@ function NavigationScreen({ navigator, sceneId, popToId }: NavigationProps<'Navi
 		}
 	}
 
-	async function printRouteGraph() {
-		const graph = await Navigation.routeGraph();
-		console.log(JSON.stringify(graph, null, 2));
-		const route = await Navigation.currentRoute();
-		console.log(JSON.stringify(route, null, 2));
+	async function printNavigationSnapshot() {
+		const snapshot = await Navigation.navigationSnapshot();
+		console.log(JSON.stringify(snapshot, null, 2));
 	}
 
 	async function switchTab() {
@@ -307,9 +305,9 @@ function NavigationScreen({ navigator, sceneId, popToId }: NavigationProps<'Navi
 						/>
 						<DemoActionRow
 							icon={icons.graph}
-							title="Print route graph"
+							title="Print navigation snapshot"
 							description="Log the current route graph and active route."
-							onPress={printRouteGraph}
+							onPress={printNavigationSnapshot}
 						/>
 					</DemoSection>
 				</View>

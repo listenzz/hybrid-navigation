@@ -30,11 +30,9 @@ function ReactModal({ navigator, sceneId }: NavigationProps) {
 		await navigator.showModal('ReactModal');
 	}
 
-	async function printRouteGraph() {
-		const graph = await Navigation.routeGraph();
-		console.log(JSON.stringify(graph, null, 2));
-		const route = await Navigation.currentRoute();
-		console.log(JSON.stringify(route, null, 2));
+	async function printNavigationSnapshot() {
+		const snapshot = await Navigation.navigationSnapshot();
+		console.log(JSON.stringify(snapshot, null, 2));
 	}
 
 	function handleCancel() {
@@ -61,9 +59,9 @@ function ReactModal({ navigator, sceneId }: NavigationProps) {
 			},
 		},
 		{
-			text: 'printRouteGraph',
+			text: 'printNavigationSnapshot',
 			onPress: () => {
-				printRouteGraph();
+				printNavigationSnapshot();
 			},
 		},
 	];

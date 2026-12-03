@@ -29,7 +29,7 @@ import demoTheme from './Theme';
 // MessageQueue.spy(spyFunction);
 
 async function graph() {
-	console.log(JSON.stringify(await Navigation.routeGraph(), null, 2));
+	console.log(JSON.stringify(await Navigation.navigationSnapshot(), null, 2));
 }
 
 graph();

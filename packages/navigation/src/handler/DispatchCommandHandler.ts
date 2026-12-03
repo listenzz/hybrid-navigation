@@ -81,7 +81,8 @@ export default class DispatchCommandHandler {
 		}
 		const dispatchNative = async () =>
 			normalizeDispatchResult(await NativeNavigation.dispatch(sceneId, action, params));
-		return action === 'close'
+		const closingOwnLayer = params.target === 'self' && (action === 'dismiss' || action === 'hideModal');
+		return action === 'close' || closingOwnLayer
 			? closeWithExitHandler(sceneId, dispatchNative)
 			: dispatchNative();
 	}

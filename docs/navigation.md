@@ -209,21 +209,15 @@ if (route) {
 
 等价于先取路由再拿 navigator：`const navigator = await Navigator.current()`。
 
-### routeGraph
+### navigationSnapshot
 
-`Navigation.routeGraph(): Promise<RouteGraph[]>` 获取整棵 UI 层级（路由图）。
+`Navigation.navigationSnapshot()` 在同一次原生 UI 线程读取中返回根布局版本 `rootGeneration`、当前页 `currentRoute` 和从根到顶层排列的 `layers`。只查询当前页可继续使用 `Navigation.currentRoute()`。
 
-```js
-import Navigation, { Navigator } from 'hybrid-navigation';
-
-const graph = await Navigation.routeGraph();
-console.info(graph);
-
-const sceneId = // 通过 graph 抽取出我们想要的 sceneId
-const navigator = Navigator.of(sceneId);
+```ts
+const { rootGeneration, currentRoute, layers } = await Navigation.navigationSnapshot();
 ```
 
-`graph` 是一个数组，结构示例：
+`layers` 是一个数组，结构示例：
 
 ```js
 [
@@ -251,11 +245,15 @@ const navigator = Navigator.of(sceneId);
 ];
 ```
 
-本库的 [DeepLink](./deeplink.md) 默认实现即基于 `Navigation.routeGraph`。
+深链逐层退场，每次关闭后重读快照。根布局在退场期间更换时，旧请求以 `superseded` 结束。
+
+### routeGraph
+
+`Navigation.routeGraph()` 已弃用，兼容返回 `(await Navigation.navigationSnapshot()).layers`。
 
 ## Navigator
 
-**Navigation** 是应用级单例：负责 setRoot、setDefaultOptions、registerComponent 等全局配置，以及 currentRoute、routeGraph、updateOptions(sceneId, ...) 等按 sceneId 的查询与更新。
+**Navigation** 是应用级单例：负责 setRoot、setDefaultOptions、registerComponent 等全局配置，以及 currentRoute、navigationSnapshot、updateOptions(sceneId, ...) 等按 sceneId 的查询与更新。
 
 **Navigator** 则是与**单个页面**绑定的导航对象，负责该页面的 push、pop、present
 

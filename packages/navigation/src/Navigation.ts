@@ -7,6 +7,7 @@ import type {
 	DispatchResult,
 	Layout,
 	NavigationResult,
+	NavigationSnapshot,
 	ResultMap,
 	Route,
 	RouteConfig,
@@ -102,6 +103,8 @@ export interface Navigation {
 	findSceneIdByModuleName(moduleName: RouteName): Promise<string | null>;
 	isStackRoot(sceneId: string): Promise<boolean>;
 	currentRoute(): Promise<Route | null>;
+	navigationSnapshot(): Promise<NavigationSnapshot>;
+	/** @deprecated Use (await navigationSnapshot()).layers instead. */
 	routeGraph(): Promise<RouteGraph[]>;
 
 	setDefaultOptions(options: DefaultOptions): void;
@@ -278,8 +281,12 @@ class NavigationImpl implements Navigation {
 		return NativeNavigation.currentRoute();
 	}
 
-	routeGraph(): Promise<RouteGraph[]> {
-		return NativeNavigation.routeGraph();
+	navigationSnapshot(): Promise<NavigationSnapshot> {
+		return NativeNavigation.navigationSnapshot();
+	}
+
+	async routeGraph(): Promise<RouteGraph[]> {
+		return (await NativeNavigation.navigationSnapshot()).layers;
 	}
 
 	setDefaultOptions(options: DefaultOptions) {

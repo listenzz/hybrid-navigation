@@ -136,6 +136,10 @@ public class ReactManager {
 		commandQueue.setViewHierarchyReady(ready);
 	}
 
+	long getRootGeneration() {
+		return commandQueue.getRootGeneration();
+	}
+
 	boolean hasQueuedSetRoot() {
 		return commandQueue.hasQueuedSetRoot();
 	}

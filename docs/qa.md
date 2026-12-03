@@ -5,7 +5,7 @@
 需要排查「当前在哪个页面」或「整棵 UI 层级」时，可使用：
 
 - `Navigation.currentRoute(): Promise<Route | null>` — 返回当前可见页面的路由信息（`sceneId`、`moduleName`、`mode` 等），见 [容器与导航 - currentRoute](./navigation.md#currentroute)。
-- `Navigation.routeGraph(): Promise<RouteGraph[]>` — 返回整棵路由树（`drawer`/`tabs`/`stack`/`screen` 结构），见 [容器与导航 - routeGraph](./navigation.md#routegraph)。
+- `Navigation.navigationSnapshot()` 一次读取当前页、根布局版本和路由树，详见[导航快照](./navigation.md#navigationsnapshot)。
 
 在控制台打印或配合开发工具即可用于调试。
 

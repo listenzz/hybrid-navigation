@@ -109,17 +109,25 @@
 	return 0;
 }
 
+- (nullable NSDictionary *)routeDictionaryForViewController:(nullable HBDViewController *)current {
+	if (!current) {
+		return nil;
+	}
+	return @{
+		@"moduleName": RCTNullIfNil(current.moduleName),
+		@"sceneId": current.hbd_sceneId,
+		@"presentingId": RCTNullIfNil([self resolvedPresentingSceneIdForViewController:current]),
+		@"mode": [current hbd_mode],
+		@"requestCode": @([self resolvedRequestCodeForViewController:current]),
+	};
+}
+
 - (void)currentRoute:(nonnull RCTPromiseResolveBlock)resolve reject:(nonnull RCTPromiseRejectBlock)reject {
 	[self.bridgeManager runWhenViewHierarchyReady:^{
 		HBDViewController *current = [self.bridgeManager primaryViewController];
-		if (current) {
-			resolve(@{
-				@"moduleName": RCTNullIfNil(current.moduleName),
-				@"sceneId": current.hbd_sceneId,
-				@"presentingId": RCTNullIfNil([self resolvedPresentingSceneIdForViewController:current]),
-				@"mode": [current hbd_mode],
-				@"requestCode": @([self resolvedRequestCodeForViewController:current]),
-			});
+		NSDictionary *route = [self routeDictionaryForViewController:current];
+		if (route) {
+			resolve(route);
 		} else {
 			RCTLogWarn(@"[Navigation] Can't find primaryViewController for currentRoute.");
 			resolve(nil);
@@ -135,6 +143,25 @@
 		resolve(root ?: @[]);
 	} onCancelled:^{
 		resolve(@[]);
+	}];
+}
+
+- (void)navigationSnapshot:(nonnull RCTPromiseResolveBlock)resolve reject:(nonnull RCTPromiseRejectBlock)reject {
+	[self.bridgeManager runWhenViewHierarchyReady:^{
+		HBDViewController *current = [self.bridgeManager primaryViewController];
+		NSDictionary *route = [self routeDictionaryForViewController:current];
+		NSArray *layers = [self.bridgeManager routeGraph] ?: @[];
+		resolve(@{
+			@"rootGeneration": @(self.bridgeManager.rootGeneration),
+			@"currentRoute": route ?: [NSNull null],
+			@"layers": layers,
+		});
+	} onCancelled:^{
+		resolve(@{
+			@"rootGeneration": @(self.bridgeManager.rootGeneration),
+			@"currentRoute": [NSNull null],
+			@"layers": @[],
+		});
 	}];
 }
 

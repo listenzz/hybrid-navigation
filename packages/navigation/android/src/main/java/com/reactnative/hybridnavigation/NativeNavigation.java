@@ -22,6 +22,7 @@ import com.facebook.react.bridge.ReactContext;
 import com.facebook.react.bridge.ReadableArray;
 import com.facebook.react.bridge.ReadableMap;
 import com.facebook.react.bridge.UiThreadUtil;
+import com.facebook.react.bridge.WritableMap;
 import com.facebook.react.module.annotations.ReactModule;
 import com.navigation.androidx.AwesomeFragment;
 import com.navigation.androidx.FragmentHelper;
@@ -171,23 +172,29 @@ public class NativeNavigation extends NativeNavigationSpec {
 		});
 	}
 
+	@Nullable
+	private WritableMap buildCurrentRouteMap(@NonNull FragmentManager fragmentManager) {
+		HybridFragment current = reactManager.primaryFragment(fragmentManager);
+		if (current == null) {
+			return null;
+		}
+		Bundle bundle = new Bundle();
+		bundle.putString("moduleName", current.getModuleName());
+		bundle.putString("sceneId", current.getSceneId());
+		bundle.putString("mode", Navigator.Util.getMode(current));
+		bundle.putString("presentingId", resolvePresentingSceneId(current));
+		bundle.putInt("requestCode", resolveRequestCode(current));
+		return Arguments.fromBundle(bundle);
+	}
+
 	@Override
 	public void currentRoute(Promise promise) {
 		resolveWhenReady(promise, () -> null, activity -> {
-			FragmentManager fragmentManager = activity.getSupportFragmentManager();
-			HybridFragment current = reactManager.primaryFragment(fragmentManager);
-			if (current == null) {
+			WritableMap route = buildCurrentRouteMap(activity.getSupportFragmentManager());
+			if (route == null) {
 				FLog.w(TAG, "Can't find primary fragment for currentRoute.");
-				return null;
 			}
-
-			Bundle bundle = new Bundle();
-			bundle.putString("moduleName", current.getModuleName());
-			bundle.putString("sceneId", current.getSceneId());
-			bundle.putString("mode", Navigator.Util.getMode(current));
-			bundle.putString("presentingId", resolvePresentingSceneId(current));
-			bundle.putInt("requestCode", resolveRequestCode(current));
-			return Arguments.fromBundle(bundle);
+			return route;
 		});
 	}
 
@@ -196,6 +203,30 @@ public class NativeNavigation extends NativeNavigationSpec {
 		resolveWhenReady(promise, Arguments::createArray, activity -> {
 			ArrayList<Bundle> graph = reactManager.buildRouteGraph(activity.getSupportFragmentManager());
 			return Arguments.fromList(graph);
+		});
+	}
+
+	@Override
+	public void navigationSnapshot(Promise promise) {
+		resolveWhenReady(promise, () -> {
+			WritableMap empty = Arguments.createMap();
+			empty.putDouble("rootGeneration", reactManager.getRootGeneration());
+			empty.putNull("currentRoute");
+			empty.putArray("layers", Arguments.createArray());
+			return empty;
+		}, activity -> {
+			FragmentManager fragmentManager = activity.getSupportFragmentManager();
+			WritableMap snapshot = Arguments.createMap();
+			snapshot.putDouble("rootGeneration", reactManager.getRootGeneration());
+			WritableMap route = buildCurrentRouteMap(fragmentManager);
+			if (route != null) {
+				snapshot.putMap("currentRoute", route);
+			} else {
+				snapshot.putNull("currentRoute");
+			}
+			ArrayList<Bundle> graph = reactManager.buildRouteGraph(fragmentManager);
+			snapshot.putArray("layers", Arguments.fromList(graph));
+			return snapshot;
 		});
 	}
 

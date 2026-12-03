@@ -146,6 +146,10 @@ final class NavigationCommandQueue {
 		return viewHierarchyReady && getActiveActivity() != null;
 	}
 
+	long getRootGeneration() {
+		return rootGeneration;
+	}
+
 	void setViewHierarchyReady(boolean ready) {
 		viewHierarchyReady = ready;
 		if (ready) {

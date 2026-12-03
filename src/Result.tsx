@@ -68,11 +68,9 @@ function Result({ navigator, sceneId }: NavigationProps) {
 		await navigator.showModal('ReactModal');
 	}
 
-	async function printRouteGraph() {
-		const graph = await Navigation.routeGraph();
-		console.log(JSON.stringify(graph, null, 2));
-		const route = await Navigation.currentRoute();
-		console.log(JSON.stringify(route, null, 2));
+	async function printNavigationSnapshot() {
+		const snapshot = await Navigation.navigationSnapshot();
+		console.log(JSON.stringify(snapshot, null, 2));
 	}
 
 	return (
@@ -165,9 +163,9 @@ function Result({ navigator, sceneId }: NavigationProps) {
 				<DemoSection title="Debug">
 					<DemoActionRow
 						icon={icons.graph}
-						title="Print route graph"
+						title="Print navigation snapshot"
 						description="Log the current route graph and active route."
-						onPress={printRouteGraph}
+						onPress={printNavigationSnapshot}
 					/>
 				</DemoSection>
 			</ScrollView>

@@ -57,7 +57,7 @@ typedef NS_ENUM(NSInteger, HBDCommandType) {
 @property(nonatomic, strong) NSMutableArray<HBDNavigationCommand *> *commandQueue;
 @property(nonatomic, assign) BOOL executingCommand;
 @property(nonatomic, assign) NSUInteger commandQueueGeneration;
-@property(nonatomic, assign) NSUInteger rootGeneration;
+@property(nonatomic, assign, readwrite) NSUInteger rootGeneration;
 @property(nonatomic, strong, nullable) HBDNavigationCommand *activeCommand;
 @property(nonatomic, assign, readwrite) NSUInteger activeCommandId;
 @property(nonatomic, assign) NSUInteger nextCommandId;

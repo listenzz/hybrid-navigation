@@ -31,6 +31,7 @@ extern const NSInteger HBDResultBlock;
 @property(nonatomic, assign) BOOL hasRootLayout;
 @property(nonatomic, copy, nullable) HBDDispatchCompletion didSetRoot;
 @property(nonatomic, assign, readonly) NSUInteger activeCommandId;
+@property(nonatomic, assign, readonly) NSUInteger rootGeneration;
 
 - (void)installWithReactHost:(RCTHost *)rctHost;
 

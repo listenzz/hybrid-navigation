@@ -18,6 +18,12 @@ export interface Route {
 	requestCode: number;
 }
 
+export interface NavigationSnapshot {
+	rootGeneration: number;
+	currentRoute: Route | null;
+	layers: RouteGraph[];
+}
+
 export interface RouteGraph {
 	layout: string;
 	sceneId: string;
@@ -51,7 +57,9 @@ export interface Spec extends TurboModule {
 	isStackRoot: (sceneId: string) => Promise<boolean>;
 	findSceneIdByModuleName: (moduleName: string) => Promise<string | null>;
 	currentRoute: () => Promise<Route | null>;
+	/** @deprecated Use navigationSnapshot() and read its layers. */
 	routeGraph: () => Promise<RouteGraph[]>;
+	navigationSnapshot: () => Promise<NavigationSnapshot>;
 
 	setDefaultOptions: (options: CodegenTypes.UnsafeObject) => void;
 	updateOptions: (sceneId: string, options: CodegenTypes.UnsafeObject) => void;
