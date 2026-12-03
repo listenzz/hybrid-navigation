@@ -8,6 +8,7 @@ static NSString *const HBDDispatchCodeOk = @"ok";
 static NSString *const HBDDispatchCodeIntercepted = @"intercepted";
 static NSString *const HBDDispatchCodeSceneNotFound = @"scene_not_found";
 static NSString *const HBDDispatchCodeAlreadyPresenting = @"already_presenting";
+static NSString *const HBDDispatchCodeCovered = @"covered";
 static NSString *const HBDDispatchCodeNotReady = @"not_ready";
 static NSString *const HBDDispatchCodeSuperseded = @"superseded";
 static NSString *const HBDDispatchCodeInvalidAction = @"invalid_action";

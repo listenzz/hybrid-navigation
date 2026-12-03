@@ -14,6 +14,7 @@ public final class DispatchResult {
 	public static final String CODE_INTERCEPTED = "intercepted";
 	public static final String CODE_SCENE_NOT_FOUND = "scene_not_found";
 	public static final String CODE_ALREADY_PRESENTING = "already_presenting";
+	public static final String CODE_COVERED = "covered";
 	public static final String CODE_NOT_READY = "not_ready";
 	public static final String CODE_SUPERSEDED = "superseded";
 	public static final String CODE_INVALID_ACTION = "invalid_action";

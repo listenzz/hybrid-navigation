@@ -8,6 +8,8 @@
 
 - (void)updateTabBar:(NSDictionary *)options;
 
+- (NSArray *)tabKeys;
+
 - (void)setTabItem:(NSArray<NSDictionary *> *)options;
 
 @end

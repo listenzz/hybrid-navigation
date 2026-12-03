@@ -111,6 +111,7 @@ public class TabNavigator implements Navigator {
         graph.putString("sceneId", fragment.getSceneId());
         graph.putParcelableArrayList("children", children);
         graph.putString("mode", Navigator.Util.getMode(fragment));
+        graph.putStringArrayList("tabKeys", ReactTabBarFragment.tabKeys(tabBarFragment));
         graph.putInt("selectedIndex", tabBarFragment.getSelectedIndex());
         return graph;
     }
@@ -154,11 +155,21 @@ public class TabNavigator implements Navigator {
     }
 
     private void handleSwitchTab(@NonNull TabBarFragment tabBarFragment, @NonNull ReadableMap extras, @NonNull Callback callback) {
-        if (!extras.hasKey("to") || extras.isNull("to")) {
-            callback.invoke(DispatchResult.fail(DispatchResult.CODE_INVALID_ACTION, "Tab index is required for switchTab."));
-            return;
+        int to;
+        if (extras.hasKey("tabKey") && !extras.isNull("tabKey")) {
+            String tabKey = extras.getString("tabKey");
+            to = ReactTabBarFragment.tabKeys(tabBarFragment).indexOf(tabKey);
+            if (to < 0) {
+                callback.invoke(DispatchResult.fail(DispatchResult.CODE_SCENE_NOT_FOUND, "Can't find tab for key: " + tabKey));
+                return;
+            }
+        } else {
+            if (!extras.hasKey("to") || extras.isNull("to")) {
+                callback.invoke(DispatchResult.fail(DispatchResult.CODE_INVALID_ACTION, "Tab index or tabKey is required for switchTab."));
+                return;
+            }
+            to = extras.getInt("to");
         }
-        int to = extras.getInt("to");
         int tabCount = tabBarFragment.getChildAwesomeFragments().size();
         if (to < 0 || to >= tabCount) {
             callback.invoke(DispatchResult.fail(DispatchResult.CODE_INVALID_ACTION, "Tab index out of bounds: " + to));

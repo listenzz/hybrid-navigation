@@ -7,6 +7,7 @@ const VALID_DISPATCH_CODES = new Set<DispatchResultCode>([
 	'intercepted',
 	'scene_not_found',
 	'already_presenting',
+	'covered',
 	'not_ready',
 	'superseded',
 	'invalid_action',

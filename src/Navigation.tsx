@@ -18,6 +18,7 @@ import demoTheme from './Theme';
 
 export default withNavigationItem({
 	tabItem: {
+		key: 'navigation',
 		title: 'Navigation',
 		icon: Image.resolveAssetSource(require('./images/navigation.png')),
 	},
@@ -123,7 +124,7 @@ function NavigationScreen({ navigator, sceneId, popToId }: NavigationProps<'Navi
 	}
 
 	async function switchTab() {
-		await navigator.switchTab(1);
+		await navigator.switchTab('options');
 	}
 
 	function handleResult(result: NavigationResult<{ text?: string }>) {

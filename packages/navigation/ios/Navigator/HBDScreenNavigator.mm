@@ -15,7 +15,7 @@
 }
 
 - (NSArray<NSString *> *)supportActions {
-    return @[@"present", @"presentLayout", @"dismiss", @"showModal", @"showModalLayout", @"hideModal"];
+    return @[@"present", @"presentLayout", @"dismiss", @"showModal", @"showModalLayout", @"hideModal", @"close"];
 }
 
 - (UIViewController *)viewControllerWithLayout:(NSDictionary *)layout {
@@ -57,18 +57,15 @@
         return;
     }
 
-    if ([action isEqualToString:@"dismiss"]) {
-        [self handleDismissWithViewController:vc completion:completion];
+    BOOL closeSelf = [action isEqualToString:@"close"];
+    if (closeSelf || [action isEqualToString:@"dismiss"] || [action isEqualToString:@"hideModal"]) {
+        NSDictionary *result = closeSelf ? extras[@"result"] : nil;
+        [self handleDismissWithViewController:vc closeSelf:closeSelf result:result retryCount:0 completion:completion];
         return;
     }
 
     if ([action isEqualToString:@"showModal"]) {
         [self handleShowModalWithViewController:vc extras:extras completion:completion];
-        return;
-    }
-
-    if ([action isEqualToString:@"hideModal"]) {
-        [self handleDismissWithViewController:vc completion:completion];
         return;
     }
 
@@ -131,13 +128,17 @@
     return host;
 }
 
-- (void)handleDismissWithViewController:(UIViewController *)vc completion:(HBDDispatchCompletion)completion {
-    [self handleDismissWithViewController:vc retryCount:0 completion:completion];
-}
-
-- (void)handleDismissWithViewController:(UIViewController *)vc retryCount:(NSUInteger)retryCount completion:(HBDDispatchCompletion)completion {
+- (void)handleDismissWithViewController:(UIViewController *)vc
+                             closeSelf:(BOOL)closeSelf
+                                result:(NSDictionary *)result
+                            retryCount:(NSUInteger)retryCount
+                            completion:(HBDDispatchCompletion)completion {
     UIViewController *host = [self modalHostViewControllerForViewController:vc];
     UIViewController *presented = host.presentedViewController;
+    if (closeSelf && presented) {
+        completion(HBDDispatchResultFail(HBDDispatchCodeCovered, @"Target scene is covered by a presented scene."));
+        return;
+    }
     UIViewController *transitioning = nil;
     if (host.isBeingPresented || host.isBeingDismissed) {
         transitioning = host;
@@ -149,7 +150,7 @@
         NSUInteger commandId = manager.activeCommandId;
         dispatch_block_t retry = ^{
             if (commandId == 0 || manager.activeCommandId == commandId) {
-                [self handleDismissWithViewController:vc retryCount:retryCount + 1 completion:completion];
+                [self handleDismissWithViewController:vc closeSelf:closeSelf result:result retryCount:retryCount + 1 completion:completion];
             }
         };
         id<UIViewControllerTransitionCoordinator> coordinator = transitioning.transitionCoordinator;
@@ -163,6 +164,44 @@
             completion(HBDDispatchResultFail(HBDDispatchCodeNotReady, @"Dismiss transition is still in progress."));
         }
         return;
+    }
+
+    if (closeSelf) {
+        UINavigationController *popStack = nil;
+        for (UIViewController *child = vc; child.parentViewController; child = child.parentViewController) {
+            if (![child.parentViewController isKindOfClass:UINavigationController.class]) {
+                continue;
+            }
+            UINavigationController *stack = (UINavigationController *)child.parentViewController;
+            if (stack.topViewController != child) {
+                completion(HBDDispatchResultFail(HBDDispatchCodeCovered, @"Target scene is covered in its stack."));
+                return;
+            }
+            if (!popStack && stack.viewControllers.count > 1) {
+                popStack = stack;
+            }
+        }
+        if (popStack) {
+            if (popStack.transitionCoordinator) {
+                completion(HBDDispatchResultFail(HBDDispatchCodeNotReady, @"Navigation stack is transitioning."));
+                return;
+            }
+            UIViewController *top = popStack.topViewController;
+            NSInteger oldCode = top.hbd_resultCode;
+            NSDictionary *oldData = top.hbd_resultData;
+            [self applyCloseResult:result toViewController:top];
+            [[HBDReactBridgeManager get] handleNavigationWithViewController:top action:@"pop" extras:@{} completion:^(NSDictionary *reply) {
+                if ([popStack.viewControllers containsObject:top]) {
+                    if (result) {
+                        [top hbd_setLocalResultCode:oldCode resultData:oldData];
+                    }
+                    completion(HBDDispatchResultFail(HBDDispatchCodeNotReady, @"Target scene was not popped."));
+                    return;
+                }
+                completion(reply);
+            }];
+            return;
+        }
     }
 
     UIViewController *target = presented ?: host;
@@ -181,12 +220,20 @@
             completion(HBDDispatchResultFail(HBDDispatchCodeNotReady, @"Target scene was not dismissed."));
             return;
         }
+        [self applyCloseResult:result toViewController:target];
         HBDViewController *revealed = [[HBDReactBridgeManager get] primaryViewControllerWithViewController:presenter];
         if (revealed != nil) {
             [[HBDOrientationCoordinator shared] applyOrientationForViewController:revealed];
         }
         completion(HBDDispatchResultOk());
     }];
+}
+
+- (void)applyCloseResult:(NSDictionary *)result toViewController:(UIViewController *)vc {
+    if ([result[@"code"] isKindOfClass:NSNumber.class]) {
+        NSDictionary *data = result[@"data"];
+        [vc hbd_setLocalResultCode:[result[@"code"] integerValue] resultData:[data isKindOfClass:NSDictionary.class] ? data : nil];
+    }
 }
 
 - (void)handleShowModalWithViewController:(UIViewController *)presenting extras:(NSDictionary *)extras completion:(HBDDispatchCompletion)completion {

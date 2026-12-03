@@ -185,6 +185,11 @@ static BOOL HBDIsManagedViewController(UIViewController * _Nullable vc) {
     return [code integerValue];
 }
 
+- (void)hbd_setLocalResultCode:(NSInteger)resultCode resultData:(NSDictionary *)data {
+    objc_setAssociatedObject(self, @selector(hbd_resultCode), @(resultCode), OBJC_ASSOCIATION_COPY_NONATOMIC);
+    objc_setAssociatedObject(self, @selector(hbd_resultData), data, OBJC_ASSOCIATION_COPY_NONATOMIC);
+}
+
 - (void)hbd_setResultCode:(NSInteger)resultCode resultData:(NSDictionary *)data {
     self.hbd_resultCode = resultCode;
     self.hbd_resultData = data;

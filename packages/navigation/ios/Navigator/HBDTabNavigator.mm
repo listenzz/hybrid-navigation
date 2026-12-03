@@ -69,6 +69,7 @@
         @"sceneId": tabBarController.hbd_sceneId,
         @"children": children,
         @"mode": [tabBarController hbd_mode],
+        @"tabKeys": [tabBarController tabKeys],
         @"selectedIndex": @(tabBarController.selectedIndex)
     };
 }
@@ -92,6 +93,18 @@
 - (void)handleSwitchTabWithTabBarController:(UITabBarController *)tabBarController extras:(NSDictionary *)extras completion:(HBDDispatchCompletion)completion {
     BOOL popToRoot = [extras[@"popToRoot"] boolValue];
     NSNumber *toNumber = extras[@"to"];
+    NSString *key = extras[@"tabKey"];
+    if ([key isKindOfClass:NSString.class]) {
+        NSUInteger index = NSNotFound;
+        if ([tabBarController isKindOfClass:HBDTabBarController.class]) {
+            index = [[(HBDTabBarController *)tabBarController tabKeys] indexOfObject:key];
+        }
+        if (index == NSNotFound) {
+            completion(HBDDispatchResultFail(HBDDispatchCodeSceneNotFound, @"Tab key was not found."));
+            return;
+        }
+        toNumber = @(index);
+    }
     if (![toNumber isKindOfClass:[NSNumber class]]) {
         completion(HBDDispatchResultFail(HBDDispatchCodeInvalidAction, @"Tab index is required for switchTab."));
         return;

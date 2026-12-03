@@ -20,6 +20,8 @@ NS_ASSUME_NONNULL_BEGIN
 
 - (BOOL)hbd_canPresentViewController;
 
+- (void)hbd_setLocalResultCode:(NSInteger)resultCode resultData:(nullable NSDictionary *)data;
+
 - (void)hbd_setResultCode:(NSInteger)resultCode resultData:(nullable NSDictionary *)data;
 
 - (void)hbd_didReceiveResultCode:(NSInteger)resultCode resultData:(nullable NSDictionary *)data requestCode:(NSInteger)requestCode;

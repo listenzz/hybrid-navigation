@@ -44,9 +44,20 @@
     }
 }
 
+- (NSArray *)tabKeys {
+    NSMutableArray *keys = [NSMutableArray arrayWithCapacity:self.viewControllers.count];
+    for (UIViewController *tab in self.viewControllers) {
+        NSDictionary *item = [self tabViewController:tab].options[@"tabItem"];
+        NSString *key = [item isKindOfClass:NSDictionary.class] ? item[@"key"] : nil;
+        [keys addObject:([key isKindOfClass:NSString.class] && key.length) ? key : NSNull.null];
+    }
+    return keys;
+}
+
 - (void)setTabItem:(NSArray<NSDictionary *> *)options {
     for (NSDictionary *option in options) {
-        NSUInteger index = (NSUInteger)(option[@"index"] ? [option[@"index"] integerValue] : 0);
+        NSUInteger index = [option[@"index"] isKindOfClass:NSNumber.class]
+            ? [option[@"index"] unsignedIntegerValue] : [[self tabKeys] indexOfObject:option[@"key"] ?: @""];
         if (index >= self.viewControllers.count) {
             continue;
         }

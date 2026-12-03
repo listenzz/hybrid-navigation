@@ -6,6 +6,7 @@ export interface TabsGraph extends RouteGraph {
 	layout: 'tabs';
 	sceneId: string;
 	selectedIndex: number;
+	tabKeys?: Array<string | null>;
 	mode: LayoutMode;
 	children: RouteGraph[];
 }

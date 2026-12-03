@@ -10,6 +10,7 @@ export type DispatchResultCode =
 	| 'intercepted'
 	| 'scene_not_found'
 	| 'already_presenting'
+	| 'covered'
 	| 'not_ready'
 	| 'superseded'
 	| 'invalid_action'
@@ -19,6 +20,10 @@ export interface DispatchResult {
 	ok: boolean;
 	code: DispatchResultCode;
 	message?: string;
+}
+
+export interface CloseSelfOptions<T extends ResultMap = ResultMap> {
+	result?: { code: number; data?: T | null };
 }
 
 export interface SetRootOptions {

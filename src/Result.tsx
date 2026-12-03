@@ -53,10 +53,7 @@ function Result({ navigator, sceneId }: NavigationProps) {
 	}
 
 	async function sendResult() {
-		navigator.setResult(RESULT_OK, {
-			text: text || '',
-		});
-		await navigator.dismiss();
+		await navigator.closeSelf({ result: { code: RESULT_OK, data: { text: text || '' } } });
 	}
 
 	function handleTextChanged(value: string) {

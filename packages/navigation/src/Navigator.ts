@@ -8,6 +8,7 @@ import { RESULT_BLOCK, resultHandler } from './handler/ResultEventHandler';
 import type { NavigationOption, TabBarStyle, TabItemInfo } from './Options';
 import type {
 	BuildInLayout,
+	CloseSelfOptions,
 	DispatchResult,
 	Layout,
 	NavigationResult,
@@ -184,6 +185,12 @@ export class Navigator<CurrentRoute extends RouteName = RouteName> {
 	dismiss = (): Promise<DispatchResult> =>
 		dispatchHandler.dispatch(this.sceneId, 'dismiss', { from: this.moduleName });
 
+	closeSelf = (options?: CloseSelfOptions<SetResultData<CurrentRoute>>): Promise<DispatchResult> =>
+		dispatchHandler.dispatch(this.sceneId, 'close', {
+			from: this.moduleName,
+			...(options?.result && { result: resultHandler.normalizePendingResult(options.result) }),
+		});
+
 	showModal = async <Name extends RouteName = RouteName, T = RouteResultOf<Name>>(
 		moduleName: Name,
 		...args: ScreenPropsArgs<Name>
@@ -223,11 +230,15 @@ export class Navigator<CurrentRoute extends RouteName = RouteName> {
 		data: SetResultData<CurrentRoute> | null = null,
 	): void => resultHandler.setResult(this.sceneId, resultCode, data);
 
-	switchTab = async (index: number, popToRoot: boolean = false): Promise<DispatchResult> => {
+	switchTab = async (
+		target: number | string,
+		popToRoot: boolean = false,
+	): Promise<DispatchResult> => {
 		const from = await NativeNavigation.currentTab(this.sceneId);
 		return dispatchHandler.dispatch(this.sceneId, 'switchTab', {
 			from,
-			to: index,
+			to: target,
+			...(typeof target === 'string' && { tabKey: target }),
 			popToRoot,
 		});
 	};

@@ -243,9 +243,29 @@ public class NativeNavigation extends NativeNavigationSpec {
 				return;
 			}
 
+			ArrayList<Bundle> rawList = toList(items);
+			ArrayList<Bundle> resolvedList = new ArrayList<>(rawList.size());
+			for (Bundle item : rawList) {
+				if (!item.containsKey("index")) {
+					String key = item.getString("key");
+					if (key == null) {
+						continue;
+					}
+					int resolvedIndex = ReactTabBarFragment.tabKeys(tabBarFragment).indexOf(key);
+					if (resolvedIndex < 0) {
+						continue;
+					}
+					item.putDouble("index", resolvedIndex);
+				}
+				resolvedList.add(item);
+			}
+			if (resolvedList.isEmpty()) {
+				return;
+			}
+
 			Bundle bundle = new Bundle();
 			bundle.putString(ARG_ACTION, ACTION_SET_TAB_ITEM);
-			bundle.putParcelableArrayList(ARG_OPTIONS, toList(items));
+			bundle.putParcelableArrayList(ARG_OPTIONS, resolvedList);
 			tabBarFragment.updateTabBar(bundle);
 		});
 	}

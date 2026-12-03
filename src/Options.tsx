@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default withNavigationItem({
 	tabItem: {
+		key: 'options',
 		title: 'Options',
 		icon: Image.resolveAssetSource(require('./images/settings.png')),
 	},

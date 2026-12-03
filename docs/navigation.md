@@ -140,7 +140,7 @@ Navigation.setRoot({
 
 `Navigation.dispatch(sceneId, action, params?): Promise<DispatchResult>` 派发导航操作，返回结构化结果对象 `{ ok: boolean; code: DispatchResultCode; message?: string }`。
 
-`DispatchResultCode` 取值包括：`'ok' | 'intercepted' | 'scene_not_found' | 'already_presenting' | 'not_ready' | 'superseded' | 'invalid_action' | 'host_unavailable'`。
+`DispatchResultCode` 取值包括：`'ok' | 'intercepted' | 'scene_not_found' | 'already_presenting' | 'covered' | 'not_ready' | 'superseded' | 'invalid_action' | 'host_unavailable'`。
 
 大多数导航操作，譬如 `push`、`pop` 都是转发给该方法完成，也可以直接使用，尤其是自定义了容器和导航之后。
 
@@ -168,7 +168,7 @@ type NavigationInterceptor = (
 
 - 回调返回 `true` 表示拦截该操作，不再执行默认导航；返回 `false` 表示不拦截。
 - `params.sceneId`：发起操作的页面 ID，可用 `Navigator.of(params.sceneId)` 获取其 navigator。
-- `params.from` / `params.to`：多数情况下为模块名（moduleName）；当 `action === 'switchTab'` 时，`from` 为当前 tab 索引，`to` 为将要切换到的 tab 索引（从 0 开始）。
+- `params.from` / `params.to`：多数情况下为模块名（moduleName）；当 `action === 'switchTab'` 时，`from` 为当前 tab 索引，`to` 为调用方指定的目标 key 或索引（从 0 开始）。
 - `params.props`：跳转时携带的 props（如 push/present 的第二个参数）。
 
 ```js
@@ -391,6 +391,12 @@ navigator.present('B');
 
 在调用 `dismiss`、`hideModal`、`pop` 等关闭页面的方法后，结果会被传递到目标页面。
 
+### closeSelf
+
+`navigator.closeSelf({ result: { code: RESULT_OK, data } })` 关闭当前场景并在退场时回传结果。栈内页面退回上一页，呈现层的根页面关闭该呈现层。省略 `result` 时沿用页面已设置的结果。
+
+上层弹层或同栈新页面遮挡目标时，调用立即返回 `{ ok: false, code: 'covered' }`，之前设置的结果仍然有效。对应用根页调用会返回 `invalid_action`。
+
 ### dismiss
 
 `dismiss(): Promise<DispatchResult>` 关闭 `present` 出来的页面，如果该页面是容器，可以在容器的任何子页面调用此方法。
@@ -570,11 +576,14 @@ tabs 支持以下导航操作
 
 ### switchTab
 
-`switchTab(index: number, popToRoot: boolean = false): Promise<DispatchResult>` 切换到指定 Tab
+`switchTab(indexOrKey: number | string, popToRoot: boolean = false): Promise<DispatchResult>` 切换到指定 Tab
 
 ```js
 navigator.switchTab(1);
+navigator.switchTab('messages');
 ```
+
+为每个 Tab 根页面的 `tabItem.key` 指定同组内唯一的非空字符串。切换时找不到该 key 会返回 `scene_not_found`。更新角标也可使用 `navigator.setTabItem({ key: 'messages', badge: { hidden: false, dot: true } })`。
 
 该方法还接受第二个参数，是个布尔值，用来控制在切换到其它 Tab 时，当前 Tab (该 Tab 是个 Stack) 要不要重置到根页面，默认是 false.
 

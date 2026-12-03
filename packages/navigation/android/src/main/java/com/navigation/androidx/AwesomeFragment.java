@@ -84,8 +84,6 @@ public abstract class AwesomeFragment extends Fragment {
         }
 
         mPresentationDelegate.onCreate(savedInstanceState);
-
-        setResult(0, null);
     }
 
     @Override
@@ -433,9 +431,13 @@ public abstract class AwesomeFragment extends Fragment {
     private int mResultCode;
     private Bundle mResult;
 
-    public void setResult(int resultCode, Bundle data) {
+    public void setLocalResult(int resultCode, Bundle data) {
         mResult = data;
         mResultCode = resultCode;
+    }
+
+    public void setResult(int resultCode, Bundle data) {
+        setLocalResult(resultCode, data);
         if (definesPresentationContext()) {
             return;
         }

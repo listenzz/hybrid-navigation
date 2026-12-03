@@ -11,6 +11,7 @@ import com.navigation.androidx.AwesomeFragment;
 import com.navigation.androidx.FragmentHelper;
 import com.navigation.androidx.PresentableActivity;
 import com.navigation.androidx.PresentationStyle;
+import com.navigation.androidx.StackFragment;
 import com.navigation.androidx.TransitionAnimation;
 import com.reactnative.hybridnavigation.DispatchResult;
 import com.reactnative.hybridnavigation.HybridFragment;
@@ -26,7 +27,7 @@ public class ScreenNavigator implements Navigator {
 
     final static String TAG = "Navigation";
 
-    private final List<String> supportActions = Arrays.asList("present", "presentLayout", "dismiss", "showModal", "showModalLayout", "hideModal");
+    private final List<String> supportActions = Arrays.asList("present", "presentLayout", "dismiss", "showModal", "showModalLayout", "hideModal", "close");
 
     @Override
     @NonNull
@@ -92,6 +93,9 @@ public class ScreenNavigator implements Navigator {
         switch (action) {
             case "present":
                 handlePresent(target, extras, callback);
+                break;
+            case "close":
+                handleClose(target, extras, callback);
                 break;
             case "dismiss":
                 handleDismiss(target, callback);
@@ -187,6 +191,67 @@ public class ScreenNavigator implements Navigator {
 
         int requestCode = getRequestCode(extras);
         presenting.presentFragment(presented, requestCode, () -> callback.invoke(DispatchResult.ok()), TransitionAnimation.None);
+    }
+
+    private void applyPendingResultIfPresent(@NonNull AwesomeFragment target, @NonNull ReadableMap extras) {
+        if (!extras.hasKey("result") || extras.isNull("result")) {
+            return;
+        }
+        ReadableMap pendingResult = extras.getMap("result");
+        if (pendingResult == null || !pendingResult.hasKey("code") || pendingResult.isNull("code")) {
+            return;
+        }
+        int resultCode = pendingResult.getInt("code");
+        Bundle resultData = null;
+        if (pendingResult.hasKey("data") && !pendingResult.isNull("data")) {
+            ReadableMap dataMap = pendingResult.getMap("data");
+            if (dataMap != null) {
+                resultData = Arguments.toBundle(dataMap);
+            }
+        }
+        target.setLocalResult(resultCode, resultData);
+    }
+
+    private void handleClose(@NonNull AwesomeFragment target, @NonNull ReadableMap extras, @NonNull Callback callback) {
+        AwesomeFragment host = target;
+        while (host.getParentAwesomeFragment() != null && !host.definesPresentationContext()) {
+            host = host.getParentAwesomeFragment();
+        }
+        if (host.getPresentedFragment() != null) {
+            callback.invoke(DispatchResult.fail(DispatchResult.CODE_COVERED, "Target scene is covered by a presented scene."));
+            return;
+        }
+
+        StackFragment popStack = null;
+        for (AwesomeFragment child = target; child != host; child = child.getParentAwesomeFragment()) {
+            if (child.getParentAwesomeFragment() instanceof StackFragment stack) {
+                if (stack.getTopFragment() != child) {
+                    callback.invoke(DispatchResult.fail(DispatchResult.CODE_COVERED, "Target scene is covered in its stack."));
+                    return;
+                }
+                if (popStack == null && stack.getRootFragment() != child) {
+                    popStack = stack;
+                }
+            }
+        }
+        if (popStack != null) {
+            AwesomeFragment top = popStack.getTopFragment();
+            popStack.popFragment(() -> {
+                applyPendingResultIfPresent(top, extras);
+                callback.invoke(DispatchResult.ok());
+            });
+            return;
+        }
+        if (host.getPresentingFragment() == null) {
+            callback.invoke(DispatchResult.fail(DispatchResult.CODE_INVALID_ACTION, "Target scene cannot be closed."));
+            return;
+        }
+        AwesomeFragment dismissed = host;
+        TransitionAnimation animation = isInsideModal(target) ? TransitionAnimation.None : TransitionAnimation.Present;
+        dismissed.dismissFragment(() -> {
+            applyPendingResultIfPresent(dismissed, extras);
+            callback.invoke(DispatchResult.ok());
+        }, animation);
     }
 
     private void handleHideModal(@NonNull AwesomeFragment presented, @NonNull Callback callback) {

@@ -9,11 +9,13 @@ import androidx.annotation.Nullable;
 
 import com.navigation.androidx.AwesomeFragment;
 import com.navigation.androidx.FragmentHelper;
+import com.navigation.androidx.StackFragment;
 import com.navigation.androidx.Style;
 import com.navigation.androidx.TabBarFragment;
 import com.navigation.androidx.TabBarProvider;
 import com.navigation.androidx.TransitionAnimation;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class ReactTabBarFragment extends TabBarFragment {
@@ -100,6 +102,19 @@ public class ReactTabBarFragment extends TabBarFragment {
 	@Override
 	protected TabBarProvider createDefaultTabBarProvider() {
 		return new ReactTabBarProvider();
+	}
+
+	public static ArrayList<String> tabKeys(TabBarFragment tabs) {
+		ArrayList<String> keys = new ArrayList<>();
+		for (AwesomeFragment child : tabs.getChildAwesomeFragments()) {
+			while (child instanceof StackFragment stack) {
+				child = stack.getRootFragment();
+			}
+			Bundle item = child instanceof HybridFragment screen ? screen.getOptions().getBundle("tabItem") : null;
+			String key = item != null ? item.getString("key") : null;
+			keys.add(key == null || key.isEmpty() ? null : key);
+		}
+		return keys;
 	}
 
 	private Bundle options;

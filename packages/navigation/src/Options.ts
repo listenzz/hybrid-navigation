@@ -31,6 +31,7 @@ export interface NavigationItem extends NavigationOption {
 }
 
 export interface TabItem {
+	key?: string;
 	title: string;
 	icon?: ImageSource;
 	unselectedIcon?: ImageSource;
@@ -63,8 +64,7 @@ export type TabBarStyle = Pick<
 	| 'tabBarItemNormalColor'
 >;
 
-export interface TabItemInfo {
-	index: number;
+interface TabItemInfoBase {
 	title?: string;
 	badge?: {
 		text?: string;
@@ -76,3 +76,7 @@ export interface TabItemInfo {
 		unselected?: ImageSource;
 	};
 }
+
+export type TabItemInfo =
+	| (TabItemInfoBase & { index: number; key?: string })
+	| (TabItemInfoBase & { key: string; index?: number });

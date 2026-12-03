@@ -129,22 +129,31 @@ export default class ResultEventHandler {
 		return { promise, cancel };
 	}
 
-	setResult<T extends ResultMap = ResultMap>(
-		sceneId: string,
-		resultCode: number,
-		data: T | null = null,
-	): void {
-		if (resultCode < RESULT_OK) {
+	normalizePendingResult<T extends ResultMap = ResultMap>(pending: {
+		code: number;
+		data?: T | null;
+	}): { code: number; data: T | null } {
+		const { code } = pending;
+		const data = pending.data ?? null;
+		if (code < RESULT_OK) {
 			console.warn(
 				'`resultCode` can only be `RESULT_OK`, `RESULT_CANCEL` or an integer greater than 0.',
 			);
 		}
 		if (data !== null && (typeof data !== 'object' || Array.isArray(data))) {
 			console.warn('`setResult` data must be a plain object or null.');
-			NativeNavigation.setResult(sceneId, resultCode, null);
-			return;
+			return { code, data: null };
 		}
-		NativeNavigation.setResult(sceneId, resultCode, data);
+		return { code, data };
+	}
+
+	setResult<T extends ResultMap = ResultMap>(
+		sceneId: string,
+		resultCode: number,
+		data: T | null = null,
+	): void {
+		const normalized = this.normalizePendingResult({ code: resultCode, data });
+		NativeNavigation.setResult(sceneId, normalized.code, normalized.data);
 	}
 
 	waitResult<T = unknown>(sceneId: string, requestCode: number): Promise<NavigationResult<T>> {
