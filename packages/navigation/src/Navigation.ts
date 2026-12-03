@@ -34,6 +34,7 @@ import {
 } from './handler/LifecycleEventHandler';
 
 import NativeNavigation from './NativeNavigation';
+import { isSceneCoveredInLayers } from './sceneCoverage';
 import store from './store';
 import { withNavigation } from './NavigationComponentWrap';
 import {
@@ -104,6 +105,7 @@ export interface Navigation {
 	isStackRoot(sceneId: string): Promise<boolean>;
 	currentRoute(): Promise<Route | null>;
 	navigationSnapshot(): Promise<NavigationSnapshot>;
+	isSceneCovered(sceneId: string): Promise<boolean>;
 	/** @deprecated Use (await navigationSnapshot()).layers instead. */
 	routeGraph(): Promise<RouteGraph[]>;
 
@@ -283,6 +285,15 @@ class NavigationImpl implements Navigation {
 
 	navigationSnapshot(): Promise<NavigationSnapshot> {
 		return NativeNavigation.navigationSnapshot();
+	}
+
+	async isSceneCovered(sceneId: string): Promise<boolean> {
+		try {
+			const { layers } = await NativeNavigation.navigationSnapshot();
+			return isSceneCoveredInLayers(layers, sceneId, 'visual');
+		} catch {
+			return false;
+		}
 	}
 
 	async routeGraph(): Promise<RouteGraph[]> {

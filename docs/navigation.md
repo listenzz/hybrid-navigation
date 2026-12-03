@@ -247,6 +247,16 @@ const { rootGeneration, currentRoute, layers } = await Navigation.navigationSnap
 
 深链逐层退场，每次关闭后重读快照。根布局在退场期间更换时，旧请求以 `superseded` 结束。
 
+### isSceneCovered
+
+`await Navigation.isSceneCovered(sceneId)` 查询页面在当前导航快照中是否被遮挡。以下任一情况返回 `true`：
+
+- 页面所在层上方还有通过 `present` 或 `showModal` 打开的层。
+- 页面所在分支在某个祖先 Stack 中，上方还有其他页面。
+- 页面位于未选中的 Tab 中。
+
+页面未被遮挡、快照中找不到该 `sceneId` 或读取快照失败时，均返回 `false`。需要确认页面的生命周期状态时，使用 `Navigation.getSceneState(sceneId)`。
+
 ### routeGraph
 
 `Navigation.routeGraph()` 已弃用，兼容返回 `(await Navigation.navigationSnapshot()).layers`。

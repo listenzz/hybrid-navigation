@@ -1,7 +1,7 @@
 import NativeNavigation from '../NativeNavigation';
+import { isSceneCoveredInLayers } from '../sceneCoverage';
 import type {
 	DispatchResult,
-	RouteGraph,
 	SceneExitHandler,
 	SceneExitRestoreReason,
 } from '../Route';
@@ -18,19 +18,6 @@ export function registerExitHandler(sceneId: string, handler: SceneExitHandler) 
 		if (index >= 0) stack.splice(index, 1);
 		if (!stack.length && handlers.get(sceneId) === stack) handlers.delete(sceneId);
 	};
-}
-
-// Presented layers and navigation stacks cover the siblings below them.
-function findCoverage(nodes: RouteGraph[], sceneId: string, stacked: boolean): boolean | undefined {
-	for (const [index, node] of nodes.entries()) {
-		const childCovered =
-			node.sceneId === sceneId
-				? false
-				: findCoverage(node.children ?? [], sceneId, node.layout === 'stack');
-		if (childCovered !== undefined) {
-			return childCovered || (stacked && index < nodes.length - 1);
-		}
-	}
 }
 
 async function playExit(handler: SceneExitHandler) {
@@ -60,7 +47,7 @@ async function exitAndClose(
 	close: () => Promise<DispatchResult>,
 ): Promise<DispatchResult> {
 	const { layers } = await NativeNavigation.navigationSnapshot();
-	if (findCoverage(layers, sceneId, true)) return { ok: false, code: 'covered' };
+	if (isSceneCoveredInLayers(layers, sceneId, 'close')) return { ok: false, code: 'covered' };
 	if (!handlers.get(sceneId)?.includes(handler)) return close();
 
 	function restore(reason: SceneExitRestoreReason) {
