@@ -132,27 +132,58 @@
 }
 
 - (void)handleDismissWithViewController:(UIViewController *)vc completion:(HBDDispatchCompletion)completion {
-    UIViewController *modalHost = [self modalHostViewControllerForViewController:vc];
-    BOOL isModal = modalHost.modalPresentationStyle == UIModalPresentationOverFullScreen;
-    BOOL animated = !isModal;
-    if (!isModal && [vc isKindOfClass:[HBDViewController class]]) {
-        HBDViewController *hbdvc = (HBDViewController *)vc;
-        animated = hbdvc.animatedTransition;
+    [self handleDismissWithViewController:vc retryCount:0 completion:completion];
+}
+
+- (void)handleDismissWithViewController:(UIViewController *)vc retryCount:(NSUInteger)retryCount completion:(HBDDispatchCompletion)completion {
+    UIViewController *host = [self modalHostViewControllerForViewController:vc];
+    UIViewController *presented = host.presentedViewController;
+    UIViewController *transitioning = nil;
+    if (host.isBeingPresented || host.isBeingDismissed) {
+        transitioning = host;
+    } else if (presented.isBeingPresented || presented.isBeingDismissed) {
+        transitioning = presented;
+    }
+    if (transitioning) {
+        HBDReactBridgeManager *manager = [HBDReactBridgeManager get];
+        NSUInteger commandId = manager.activeCommandId;
+        dispatch_block_t retry = ^{
+            if (commandId == 0 || manager.activeCommandId == commandId) {
+                [self handleDismissWithViewController:vc retryCount:retryCount + 1 completion:completion];
+            }
+        };
+        id<UIViewControllerTransitionCoordinator> coordinator = transitioning.transitionCoordinator;
+        if (coordinator) {
+            [coordinator animateAlongsideTransition:nil completion:^(id<UIViewControllerTransitionCoordinatorContext> context) {
+                dispatch_async(dispatch_get_main_queue(), retry);
+            }];
+        } else if (retryCount < 3) {
+            dispatch_async(dispatch_get_main_queue(), retry);
+        } else {
+            completion(HBDDispatchResultFail(HBDDispatchCodeNotReady, @"Dismiss transition is still in progress."));
+        }
+        return;
     }
 
-    UIViewController *presenting = modalHost.presentingViewController;
-    if (!presenting && !modalHost.presentedViewController) {
-        RCTLogInfo(@"[Navigation] Nothing to dismiss for sceneId: %@", vc.hbd_sceneId);
+    UIViewController *target = presented ?: host;
+    UIViewController *presenter = target.presentingViewController;
+    if (!presenter) {
         completion(HBDDispatchResultFail(HBDDispatchCodeInvalidAction, @"Nothing to dismiss."));
         return;
     }
 
-    [modalHost dismissViewControllerAnimated:animated completion:^{
-        if (presenting != nil) {
-            HBDViewController *hbdvc = [[HBDReactBridgeManager get] primaryViewControllerWithViewController:presenting];
-            if (hbdvc != nil) {
-                [[HBDOrientationCoordinator shared] applyOrientationForViewController:hbdvc];
-            }
+    BOOL animated = target.modalPresentationStyle != UIModalPresentationOverFullScreen;
+    if (animated && target == host && [vc isKindOfClass:[HBDViewController class]]) {
+        animated = ((HBDViewController *)vc).animatedTransition;
+    }
+    [presenter dismissViewControllerAnimated:animated completion:^{
+        if (target.presentingViewController != nil) {
+            completion(HBDDispatchResultFail(HBDDispatchCodeNotReady, @"Target scene was not dismissed."));
+            return;
+        }
+        HBDViewController *revealed = [[HBDReactBridgeManager get] primaryViewControllerWithViewController:presenter];
+        if (revealed != nil) {
+            [[HBDOrientationCoordinator shared] applyOrientationForViewController:revealed];
         }
         completion(HBDDispatchResultOk());
     }];

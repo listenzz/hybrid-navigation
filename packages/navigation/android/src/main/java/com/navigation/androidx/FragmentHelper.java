@@ -252,6 +252,10 @@ public class FragmentHelper {
     }
 
     public static void handleDismissFragment(@NonNull AwesomeFragment presenting, @NonNull AwesomeFragment presented, @Nullable AwesomeFragment top, @NonNull TransitionAnimation animation) {
+        handleDismissFragment(presenting, presented, top, animation, null);
+    }
+
+    public static void handleDismissFragment(@NonNull AwesomeFragment presenting, @NonNull AwesomeFragment presented, @Nullable AwesomeFragment top, @NonNull TransitionAnimation animation, @Nullable Runnable completion) {
         AwesomeFragment result = getResultFragment(presenting, top);
         result.setAnimation(animation);
         presenting.setAnimation(animation);
@@ -259,6 +263,9 @@ public class FragmentHelper {
         FragmentManager fragmentManager = presenting.getParentFragmentManager();
         fragmentManager.beginTransaction().setMaxLifecycle(presented, Lifecycle.State.STARTED).commitNow();
         fragmentManager.popBackStackImmediate(presented.getSceneId(), FragmentManager.POP_BACK_STACK_INCLUSIVE);
+        if (completion != null) {
+            completion.run();
+        }
 
         Bundle args = getArguments(presented);
         String presentingSceneId = args.getString(PresentableActivity.ARG_PRESENTING_SCENE_ID);

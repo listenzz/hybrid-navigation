@@ -109,15 +109,13 @@ public class PresentationDelegate {
 
         AwesomeFragment presented = getPresentedFragment();
         if (presented != null) {
-            FragmentHelper.handleDismissFragment(mFragment, presented, null, animation);
-            completion.run();
+            FragmentHelper.handleDismissFragment(mFragment, presented, null, animation, completion);
             return;
         }
 
         AwesomeFragment presenting = getPresentingFragment();
         if (presenting != null) {
-            FragmentHelper.handleDismissFragment(presenting, mFragment, mFragment, animation);
-            completion.run();
+            FragmentHelper.handleDismissFragment(presenting, mFragment, mFragment, animation, completion);
             return;
         }
 

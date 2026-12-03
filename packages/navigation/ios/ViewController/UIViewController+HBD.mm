@@ -75,16 +75,20 @@ static BOOL HBDIsManagedViewController(UIViewController * _Nullable vc) {
     }
 
     [self hbd_dismissViewControllerAnimated:animated completion:^{
+        if (completion) {
+            completion();
+        }
+
+        if (presented.presentingViewController != nil) {
+            return;
+        }
+
         BOOL consumed = presented.hbd_presentingSceneId.length > 0 &&
             [UIViewController hbd_dispatchResult:presenting presented:presented sceneId:presented.hbd_presentingSceneId];
         if (!consumed) {
             [presenting hbd_didReceiveResultCode:presented.hbd_resultCode
                                       resultData:presented.hbd_resultData
                                      requestCode:presented.hbd_requestCode];
-        }
-
-        if (completion) {
-            completion();
         }
     }];
 }

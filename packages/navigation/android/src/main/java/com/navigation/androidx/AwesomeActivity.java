@@ -252,15 +252,13 @@ public abstract class AwesomeActivity extends AppCompatActivity implements Prese
 
         AwesomeFragment presented = getPresentedFragment(fragment);
         if (presented != null) {
-            FragmentHelper.handleDismissFragment(fragment, presented, null, animation);
-            completion.run();
+            FragmentHelper.handleDismissFragment(fragment, presented, null, animation, completion);
             return;
         }
 
         AwesomeFragment presenting = getPresentingFragment(fragment);
         if (presenting != null) {
-            FragmentHelper.handleDismissFragment(presenting, fragment, fragment, animation);
-            completion.run();
+            FragmentHelper.handleDismissFragment(presenting, fragment, fragment, animation, completion);
             return;
         }
 
