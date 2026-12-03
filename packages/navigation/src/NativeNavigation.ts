@@ -7,6 +7,7 @@ export interface DispatchResultWire {
 	ok: boolean;
 	code: string;
 	message?: string;
+	sceneId?: string;
 }
 
 export interface Route {

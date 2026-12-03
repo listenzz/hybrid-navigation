@@ -93,6 +93,14 @@
     return NO;
 }
 
+- (NSString *)resolvedSceneIdForViewController:(UIViewController *)vc {
+    HBDViewController *primary = [[HBDReactBridgeManager get] primaryViewControllerWithViewController:vc];
+    if (primary.hbd_sceneId.length > 0) {
+        return primary.hbd_sceneId;
+    }
+    return vc.hbd_sceneId;
+}
+
 - (void)handlePresentWithViewController:(UIViewController *)presenting extras:(NSDictionary *)extras completion:(HBDDispatchCompletion)completion {
     if ([self isInsideModalViewController:presenting]) {
         completion(HBDDispatchResultFail(HBDDispatchCodeInvalidAction, @"Cannot present a scene on top of a modal."));
@@ -115,8 +123,9 @@
     [vc setHbd_requestCode:requestCode];
     [vc setHbd_presentingSceneId:presenting.hbd_sceneId];
 
+    NSString *sceneId = [self resolvedSceneIdForViewController:vc];
     [presenting presentViewController:nav animated:YES completion:^{
-        completion(HBDDispatchResultOk());
+        completion(HBDDispatchResultOkWithSceneId(sceneId));
     }];
 }
 
@@ -253,8 +262,9 @@
     [vc setHbd_requestCode:requestCode];
     [vc setHbd_presentingSceneId:presenting.hbd_sceneId];
 
+    NSString *sceneId = [self resolvedSceneIdForViewController:vc];
     [presenting presentViewController:vc animated:NO completion:^{
-        completion(HBDDispatchResultOk());
+        completion(HBDDispatchResultOkWithSceneId(sceneId));
     }];
 }
 
@@ -279,8 +289,9 @@
     [vc setHbd_presentingSceneId:presenting.hbd_sceneId];
     vc.modalPresentationStyle = UIModalPresentationCurrentContext;
 
+    NSString *sceneId = [self resolvedSceneIdForViewController:vc];
     [presenting presentViewController:vc animated:YES completion:^{
-        completion(HBDDispatchResultOk());
+        completion(HBDDispatchResultOkWithSceneId(sceneId));
     }];
 }
 
@@ -302,8 +313,9 @@
     [vc setHbd_requestCode:requestCode];
     [vc setHbd_presentingSceneId:presenting.hbd_sceneId];
 
+    NSString *sceneId = [self resolvedSceneIdForViewController:vc];
     [presenting presentViewController:vc animated:NO completion:^{
-        completion(HBDDispatchResultOk());
+        completion(HBDDispatchResultOkWithSceneId(sceneId));
     }];
 }
 

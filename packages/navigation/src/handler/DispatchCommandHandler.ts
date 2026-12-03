@@ -25,9 +25,12 @@ export function normalizeDispatchResult(
 		: wire.ok
 			? 'ok'
 			: 'invalid_action';
-	return wire.message
-		? { ok: Boolean(wire.ok), code, message: wire.message }
-		: { ok: Boolean(wire.ok), code };
+	return {
+		ok: Boolean(wire.ok),
+		code,
+		...(wire.message && { message: wire.message }),
+		...(wire.sceneId && { sceneId: wire.sceneId }),
+	};
 }
 
 export interface DispatchParams {

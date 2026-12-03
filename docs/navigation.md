@@ -138,9 +138,11 @@ Navigation.setRoot({
 
 ### dispatch
 
-`Navigation.dispatch(sceneId, action, params?): Promise<DispatchResult>` 派发导航操作，返回结构化结果对象 `{ ok: boolean; code: DispatchResultCode; message?: string }`。
+`Navigation.dispatch(sceneId, action, params?): Promise<DispatchResult>` 派发导航操作，返回结构化结果对象 `{ ok: boolean; code: DispatchResultCode; message?: string; sceneId?: string }`。
 
 `DispatchResultCode` 取值包括：`'ok' | 'intercepted' | 'scene_not_found' | 'already_presenting' | 'covered' | 'not_ready' | 'superseded' | 'invalid_action' | 'host_unavailable'`。
+
+通过 `Navigation.dispatch` 打开页面时，`push`、`redirectTo`、`present`、`showModal` 及对应的布局打开命令会在成功结果里返回新场景的 `sceneId`。即使同一页面打开多次，也可以用 `Navigator.of(sceneId).closeSelf()` 定向关闭相应实例。`navigator.present()` 等待页面关闭后仍返回业务结果。
 
 大多数导航操作，譬如 `push`、`pop` 都是转发给该方法完成，也可以直接使用，尤其是自定义了容器和导航之后。
 

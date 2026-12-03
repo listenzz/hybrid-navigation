@@ -152,7 +152,10 @@ public class StackNavigator implements Navigator {
         if (requestCode != 0) {
             fragment.setRequestCode(requestCode);
         }
-        stackFragment.pushFragment(fragment, () -> callback.invoke(DispatchResult.ok()));
+        stackFragment.pushFragment(fragment, () -> {
+            HybridFragment primary = getReactManager().primaryFragment(fragment);
+            callback.invoke(DispatchResult.ok(primary != null ? primary.getSceneId() : fragment.getSceneId()));
+        });
     }
 
     private void handleRedirectTo(@NonNull StackFragment stackFragment, @NonNull ReadableMap extras, @NonNull AwesomeFragment target, @NonNull Callback callback) {
@@ -161,7 +164,7 @@ public class StackNavigator implements Navigator {
             callback.invoke(DispatchResult.fail(DispatchResult.CODE_INVALID_ACTION, "Unable to create target screen for redirectTo."));
             return;
         }
-        stackFragment.redirectToFragment(fragment, () -> callback.invoke(DispatchResult.ok()), TransitionAnimation.Redirect, target);
+        stackFragment.redirectToFragment(fragment, () -> callback.invoke(DispatchResult.ok(fragment.getSceneId())), TransitionAnimation.Redirect, target);
     }
 
     private void handlePopTo(@NonNull StackFragment stackFragment, @NonNull ReadableMap extras, @NonNull Callback callback) {
@@ -228,7 +231,7 @@ public class StackNavigator implements Navigator {
         if (requestCode != 0) {
             fragment.setRequestCode(requestCode);
         }
-        stackFragment.pushFragment(fragment, () -> callback.invoke(DispatchResult.ok()));
+        stackFragment.pushFragment(fragment, () -> callback.invoke(DispatchResult.ok(fragment.getSceneId())));
     }
 
     private int getRequestCode(@NonNull ReadableMap extras) {

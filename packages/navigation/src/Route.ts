@@ -20,6 +20,7 @@ export interface DispatchResult {
 	ok: boolean;
 	code: DispatchResultCode;
 	message?: string;
+	sceneId?: string;
 }
 
 export interface CloseSelfOptions<T extends ResultMap = ResultMap> {

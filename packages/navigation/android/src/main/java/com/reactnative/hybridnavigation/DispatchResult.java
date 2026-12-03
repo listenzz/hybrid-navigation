@@ -25,26 +25,34 @@ public final class DispatchResult {
 	public final String code;
 	@Nullable
 	public final String message;
+	@Nullable
+	public final String sceneId;
 
-	private DispatchResult(boolean ok, @NonNull String code, @Nullable String message) {
+	private DispatchResult(boolean ok, @NonNull String code, @Nullable String message, @Nullable String sceneId) {
 		this.ok = ok;
 		this.code = code;
 		this.message = message;
+		this.sceneId = sceneId;
 	}
 
 	@NonNull
 	public static DispatchResult ok() {
-		return new DispatchResult(true, CODE_OK, null);
+		return new DispatchResult(true, CODE_OK, null, null);
+	}
+
+	@NonNull
+	public static DispatchResult ok(@Nullable String sceneId) {
+		return new DispatchResult(true, CODE_OK, null, sceneId);
 	}
 
 	@NonNull
 	public static DispatchResult fail(@NonNull String code) {
-		return new DispatchResult(false, code, null);
+		return new DispatchResult(false, code, null, null);
 	}
 
 	@NonNull
 	public static DispatchResult fail(@NonNull String code, @Nullable String message) {
-		return new DispatchResult(false, code, message);
+		return new DispatchResult(false, code, message, null);
 	}
 
 	@NonNull
@@ -54,6 +62,9 @@ public final class DispatchResult {
 		map.putString("code", code);
 		if (!TextUtils.isEmpty(message)) {
 			map.putString("message", message);
+		}
+		if (!TextUtils.isEmpty(sceneId)) {
+			map.putString("sceneId", sceneId);
 		}
 		return map;
 	}

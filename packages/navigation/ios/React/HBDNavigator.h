@@ -18,6 +18,13 @@ static inline NSDictionary *HBDDispatchResultOk(void) {
     return @{ @"ok": @YES, @"code": HBDDispatchCodeOk };
 }
 
+static inline NSDictionary *HBDDispatchResultOkWithSceneId(NSString * _Nullable sceneId) {
+    if (sceneId.length > 0) {
+        return @{ @"ok": @YES, @"code": HBDDispatchCodeOk, @"sceneId": sceneId };
+    }
+    return HBDDispatchResultOk();
+}
+
 static inline NSDictionary *HBDDispatchResultFail(NSString *code, NSString * _Nullable message) {
     if (message.length > 0) {
         return @{ @"ok": @NO, @"code": code ?: HBDDispatchCodeInvalidAction, @"message": message };

@@ -141,12 +141,13 @@
         animated = hbdvc.animatedTransition || hbdvc.screenOrientation == HBDScreenOrientationLandscape;
     }
 
+    NSString *sceneId = vc.hbd_sceneId;
     if (animated) {
         [nav pushViewController:vc animated:YES];
-        [self animateAlongsideTransition:nav completion:completion];
+        [self animateAlongsideTransition:nav result:HBDDispatchResultOkWithSceneId(sceneId) completion:completion];
     } else {
         [nav pushViewController:vc animated:NO];
-        completion(HBDDispatchResultOk());
+        completion(HBDDispatchResultOkWithSceneId(sceneId));
     }
 }
 
@@ -266,12 +267,13 @@
         animated = hbdvc.animatedTransition || hbdvc.screenOrientation == HBDScreenOrientationLandscape;
     }
 
+    NSString *sceneId = vc.hbd_sceneId;
     if (animated) {
         [nav hbd_redirectToViewController:vc target:target animated:YES];
-        [self animateAlongsideTransition:nav completion:completion];
+        [self animateAlongsideTransition:nav result:HBDDispatchResultOkWithSceneId(sceneId) completion:completion];
     } else {
         [nav hbd_redirectToViewController:vc target:target animated:NO];
-        completion(HBDDispatchResultOk());
+        completion(HBDDispatchResultOkWithSceneId(sceneId));
     }
 }
 
@@ -287,21 +289,27 @@
     if (requestCode != 0) {
         [vc setHbd_requestCode:requestCode];
     }
+    HBDViewController *primary = [[HBDReactBridgeManager get] primaryViewControllerWithViewController:vc];
+    NSString *sceneId = primary.hbd_sceneId.length > 0 ? primary.hbd_sceneId : vc.hbd_sceneId;
 
     [nav pushViewController:vc animated:YES];
-    [self animateAlongsideTransition:nav completion:completion];
+    [self animateAlongsideTransition:nav result:HBDDispatchResultOkWithSceneId(sceneId) completion:completion];
 }
 
 - (void)animateAlongsideTransition:(UINavigationController *)nav completion:(HBDDispatchCompletion)completion {
+    [self animateAlongsideTransition:nav result:HBDDispatchResultOk() completion:completion];
+}
+
+- (void)animateAlongsideTransition:(UINavigationController *)nav result:(NSDictionary *)result completion:(HBDDispatchCompletion)completion {
     if (!nav.transitionCoordinator) {
-        completion(HBDDispatchResultOk());
+        completion(result);
         return;
     }
 
     [nav.transitionCoordinator animateAlongsideTransition:^(id<UIViewControllerTransitionCoordinatorContext> _Nonnull context) {
         // empty
     } completion:^(id<UIViewControllerTransitionCoordinatorContext> _Nonnull context) {
-        completion(HBDDispatchResultOk());
+        completion(result);
     }];
 }
 

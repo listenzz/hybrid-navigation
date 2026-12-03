@@ -118,6 +118,15 @@ public class ScreenNavigator implements Navigator {
         }
     }
 
+    @Nullable
+    private String resolvedSceneId(@NonNull AwesomeFragment fragment) {
+        HybridFragment primary = getReactManager().primaryFragment(fragment);
+        if (primary != null) {
+            return primary.getSceneId();
+        }
+        return fragment.getSceneId();
+    }
+
     private void handleShowModalLayout(@NonNull AwesomeFragment presenting, @NonNull ReadableMap extras, @NonNull Callback callback) {
         AwesomeFragment presented = presenting.getPresentedFragment();
         if (presented != null) {
@@ -136,7 +145,8 @@ public class ScreenNavigator implements Navigator {
         presented.setArguments(args);
         presented.setPresentationStyle(PresentationStyle.OverFullScreen);
         int requestCode = getRequestCode(extras);
-        presenting.presentFragment(presented, requestCode, () -> callback.invoke(DispatchResult.ok()), TransitionAnimation.None);
+        AwesomeFragment finalPresented = presented;
+        presenting.presentFragment(presented, requestCode, () -> callback.invoke(DispatchResult.ok(resolvedSceneId(finalPresented))), TransitionAnimation.None);
     }
 
     private boolean isInsideModal(@NonNull AwesomeFragment fragment) {
@@ -168,7 +178,8 @@ public class ScreenNavigator implements Navigator {
             return;
         }
         int requestCode = getRequestCode(extras);
-        presenting.presentFragment(presented, requestCode, () -> callback.invoke(DispatchResult.ok()));
+        AwesomeFragment finalPresented = presented;
+        presenting.presentFragment(presented, requestCode, () -> callback.invoke(DispatchResult.ok(resolvedSceneId(finalPresented))));
     }
 
     private void handleShowModal(@NonNull AwesomeFragment presenting, @NonNull ReadableMap extras, @NonNull Callback callback) {
@@ -190,7 +201,8 @@ public class ScreenNavigator implements Navigator {
         presented.setPresentationStyle(PresentationStyle.OverFullScreen);
 
         int requestCode = getRequestCode(extras);
-        presenting.presentFragment(presented, requestCode, () -> callback.invoke(DispatchResult.ok()), TransitionAnimation.None);
+        AwesomeFragment finalPresented = presented;
+        presenting.presentFragment(presented, requestCode, () -> callback.invoke(DispatchResult.ok(finalPresented.getSceneId())), TransitionAnimation.None);
     }
 
     private void applyPendingResultIfPresent(@NonNull AwesomeFragment target, @NonNull ReadableMap extras) {
@@ -295,7 +307,8 @@ public class ScreenNavigator implements Navigator {
         int requestCode = getRequestCode(extras);
         ReactStackFragment stackFragment = new ReactStackFragment();
         stackFragment.setRootFragment(presented);
-        presenting.presentFragment(stackFragment, requestCode, () -> callback.invoke(DispatchResult.ok()));
+        AwesomeFragment finalPresented = presented;
+        presenting.presentFragment(stackFragment, requestCode, () -> callback.invoke(DispatchResult.ok(finalPresented.getSceneId())));
     }
 
     private int getRequestCode(@NonNull ReadableMap extras) {
