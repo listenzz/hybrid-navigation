@@ -4,6 +4,20 @@
 
 - 新增 `DefaultOptions.injectInitialMetrics`，默认关闭。开启后，iOS 和 Android 可向符合条件的全屏 React 页面提供首帧安全区 `initialMetrics`，并保留调用方显式传入的值。
 
+## 5.3.0
+
+### 破坏性变更
+
+- 页面可见性统一使用场景生命周期。将 `navigator.visibility` 改为 `navigator.lifecycleState`，将页面和全局可见性监听分别迁移到 `Navigation.addLifecycleListener` 和 `Navigation.addGlobalLifecycleListener`。组件内可用 `useSceneState() === 'visible'` 判断可见性。
+- 布局类型别名 `BuildInLayout` 改用 `BuiltInLayout`。
+
+### 新增与修复
+
+- 页面可通过 `useBeforeRemove` 拦截离开操作，包括原生返回。确认后调用 `event.proceed()` 继续原动作。多页退栈会从栈顶依次检查守卫。
+- `navigator.closeSelf({ result })` 支持关闭当前场景并回传结果。自绘弹层可用 `useSceneExitHandler` 注册退场动画。iOS 和 Android 均在弹层退场完成后派发结果。
+- `Navigation.navigationSnapshot()` 返回当前路由和分层布局，`Navigation.isSceneCovered(sceneId)` 可查询指定场景是否被遮挡。Tab 支持按 key 切换和更新。
+- 新增 `prewarmPush` 选项，可为有动画的同向全屏 push 预热首帧，默认关闭。
+
 ## 5.0.0
 
 ### 破坏性变更

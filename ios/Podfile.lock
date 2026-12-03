@@ -14,7 +14,7 @@ PODS:
   - hermes-engine (260318099.0.5):
     - hermes-engine/Pre-built (= 260318099.0.5)
   - hermes-engine/Pre-built (260318099.0.5)
-  - HybridNavigation (5.0.0):
+  - HybridNavigation (5.3.0):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -2195,7 +2195,7 @@ SPEC CHECKSUMS:
   fmt: ba0886e864ebb21d14c98b2e12e164b8002f5b93
   glog: 3cf7cb46f743c4bc758ae3e6d9c15bd1b4cfd6d4
   hermes-engine: 39e1647d2ec692f42196e1ec355d3d0a921cd43c
-  HybridNavigation: 4cf24a027c7b82f642f5f388d9ab46693eab128b
+  HybridNavigation: 82660d73dc73e5ceedd9e52af57c68125724157b
   RCT-Folly: 82921e585c0400eda46fac1068297aa9dfb035e4
   RCTDeprecation: c62b9b3fbf0d26b76755f3ebd1c913a4fb469dde
   RCTRequired: d0563e2484633b657976195f0543e180133afd3a
