@@ -68,7 +68,7 @@ export default function LeaveGuard({ navigator, sceneId }: NavigationProps<'Leav
 	}
 
 	function closeExternally() {
-		Navigation.dispatch(sceneId, 'close', { target: 'self' });
+		Navigation.dispatch(sceneId, 'close');
 	}
 
 	function pushAnother() {

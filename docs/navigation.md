@@ -352,42 +352,13 @@ navigator.present('B');
 
 也就是说，`present(moduleName)` 等价于 present 一个以该页面为根的子 stack，目标组件会嵌套在 stack 中。
 
-### setResult
-
-`setResult(resultCode, data): void` 设置返回结果。结果会延迟到页面关闭时传递，因此在页面关闭之前，可以多次调用，以最后一次调用为准。
-
-在调用 `dismiss`、`hideModal`、`pop` 等关闭页面的方法后，结果会被传递到目标页面。
-
-### closeSelf
-
-`navigator.closeSelf({ result: { code: RESULT_OK, data } })` 关闭当前场景并在退场时回传结果。栈内页面退回上一页，呈现层的根页面关闭该呈现层。省略 `result` 时沿用页面已设置的结果。
-
-上层弹层或同栈新页面遮挡目标时，调用立即返回 `{ ok: false, code: 'covered' }`，之前设置的结果仍然有效。对应用根页调用会返回 `invalid_action`。
-
-### useSceneExitHandler
-
-自绘弹层可以用 `useSceneExitHandler({ onExit, onRestore, exitTimeoutMs })` 为当前页面的 `closeSelf()` 注册退场动画。`onExit` 返回的 Promise 应在动画结束时 resolve。导航库会等待它完成，再向原生提交关闭命令和结果。异步动画默认超时 1200 毫秒。
-
-开始时已被遮挡会直接返回 `covered`。动画中断或超时时会调用可选的 `onRestore('exit_error')` 并返回 `invalid_action`；动画完成后原生拒绝关闭时，`onRestore` 收到对应的失败码。同一场景在退场期间再次调用 `closeSelf()` 会复用第一次关闭及其结果参数。
-
-### useBeforeRemove
-
-页面有未保存的编辑时，可以用 `useBeforeRemove(enabled, listener, options?)` 在离开前确认。监听器调用 `event.proceed()` 后继续原动作。取消时直接返回，发起该命令的一方收到 `intercepted`。
-
-```tsx
-useBeforeRemove(hasUnsavedChanges, async event => {
-  const leave = await confirmDiscardChanges(); // 业务确认框，返回 Promise<boolean>
-  if (leave) await event.proceed();
-});
-```
-
-`event.source` 区分系统返回（`back`）、当前页面主动离开（`self`）和外部命令（`external`）。可以用 `options.actions` 筛选 `back`、`pop`、`popTo`、`popToRoot`、`redirectTo`、`dismiss`、`hideModal` 或 `close`。同一事件重复调用 `proceed()` 只续行一次。多页退栈时，从栈顶开始依次询问将被移除页面上的守卫。
-
-页面外可调用 `Navigation.addBeforeRemoveListener(sceneId, listener, options?)`，用返回值的 `remove()` 取消注册。业务已自行确认时，可调用 `navigator.closeSelf({ bypassBeforeRemove: true })`。Android 根页面退出应用仍由宿主处理。
-
 ### dismiss
 
-`dismiss(): Promise<DispatchResult>` 关闭 `present` 出来的页面，如果该页面是容器，可以在容器的任何子页面调用此方法。
+`dismiss(): Promise<DispatchResult>` 关闭 `present` / `presentLayout` 打开的整个呈现层。如果呈现层是容器（包括 `present` 默认包装的子 stack），可以在容器的任意子页面调用此方法，一步关闭整个呈现层并把结果回传给发起 `present` 的页面。
+
+- 若当前页上方正呈现着另一层（如嵌套的 `present` 或 `showModal`），`dismiss()` 会优先关闭**上方的呈现层**，而不是关闭当前页。
+- 若当前页不在呈现层中且上方也没有它呈现出来的层（例如普通栈内页面），调用返回 `{ ok: false, code: 'invalid_action' }`。
+- 不触发 `useSceneExitHandler` 注册的退场动画；若关闭涉及上方呈现层，会先询问上方被移除页面上的 `useBeforeRemove` 守卫。
 
 ::: warning
 **在调用 `navigator.dismiss` 后，该 navigator 将会失效，不要再使用该 navigator 执行任何导航操作。**
@@ -411,13 +382,19 @@ navigator.showModal('ReactModal');
 navigator.showModal('ReactModal', { x: '123' });
 ```
 
-modal 通过 `props` 来获取传递过来的属性
+modal 通过 `props` 来获取传递过来的属性。
 
-modal 在关闭前通过以下方式设置返回值：
+单页弹窗（尤其是配合 `useSceneExitHandler` 做自绘退场动画时）推荐在关闭时直接调用 `closeSelf` 回传结果：
 
 ```js
-navigator.setResult(resultCode, data);
-navigator.hideModal();
+await navigator.closeSelf({ result: { code: RESULT_OK, data } });
+```
+
+如果是多层容器 Modal，需要从子页面一步关闭整个 Modal 层时，可先设置结果再调用 `hideModal`：
+
+```js
+navigator.setResult(RESULT_OK, data);
+await navigator.hideModal();
 ```
 
 目标页面（即将 modal 显示出来的页面）可以通过 `async-await` 的方式来接收结果：
@@ -436,11 +413,69 @@ const result = await navigator.showModal('ReactModal');
 
 ### hideModal
 
-`hideModal(): Promise<DispatchResult>` 隐藏作为 Modal 显示的页面，如果 Modal 是一个容器，可以在该容器的任何子页面调用此方法。
+`hideModal(): Promise<DispatchResult>` 关闭 `showModal` / `showModalLayout` 打开的整个 Modal 层；如果 Modal 是一个容器，可以在该容器的任意子页面调用此方法。
+
+与 `dismiss()` 相同，`hideModal()` 不校验当前页是否被遮挡（上方存在新呈现层时会优先关闭上层）、不触发 `useSceneExitHandler`；关闭涉及上方呈现层时会先询问上方页面的 `useBeforeRemove` 守卫。
 
 ::: warning
 **在调用 `navigator.hideModal` 后，该 navigator 将会失效，不要再使用该 navigator 执行任何导航操作。**
 :::
+
+### setResult
+
+`setResult(resultCode, data): void` 设置返回结果。结果会延迟到页面关闭时传递，因此在页面关闭之前，可以多次调用，以最后一次调用为准。
+
+在调用 `pop`、`dismiss`、`hideModal` 或省略 `result` 参数的 `closeSelf()` 关闭页面后，结果会被传递到目标页面。调用 `closeSelf({ result })` 时，以本次传入的 `result` 为准，且仅在确认未被遮挡并实际关闭时写入。
+
+### closeSelf
+
+`closeSelf(options?: { result?: { code: number; data?: T | null }; bypassBeforeRemove?: boolean }): Promise<DispatchResult>` 按当前场景关闭自身并在退场时回传结果：
+
+- 位于导航栈内且非栈底（即使该栈本身处于 `present` 或 `showModal` 呈现层内）时，执行 `pop` 退回上一页，不会关闭整个呈现层。
+- 位于 `present` / `showModal` 呈现层的根页面时，关闭该呈现层。
+- 位于应用根页时，返回 `{ ok: false, code: 'invalid_action' }`。
+- 省略 `result` 时沿用 `setResult` 已设置的结果；传入 `result` 时仅在确认未被遮挡并真正关闭时写入。
+- 上层弹层或同栈新页面遮挡目标时，调用立即返回 `{ ok: false, code: 'covered' }`，不会误关上层页面，之前通过 `setResult` 设置的结果仍然有效。
+
+```js
+await navigator.closeSelf({ result: { code: RESULT_OK, data } });
+```
+
+#### closeSelf 与 dismiss / hideModal 的区别
+
+| 对比维度 | `closeSelf(options?)` | `dismiss()` / `hideModal()` |
+| --- | --- | --- |
+| 关闭粒度 | **当前场景**：栈内子页 `pop` 退回上一页，呈现层根页才关闭该层 | **整个呈现层**：在容器任意子页（含已 `push` 多层）调用都会关闭整层 |
+| 被遮挡时的行为 | 严格检查遮挡，直接返回 `covered`，不会误关上层页面 | 不检查自身遮挡；当前页上方有新呈现层时，优先关闭**上方的呈现层** |
+| 回传结果 | 可直接传 `{ result: { code, data } }`，确认关闭时写入；省略则沿用 `setResult` | 无参数，需提前调用 `navigator.setResult(...)` |
+| 退场动画 | 触发 `useSceneExitHandler`，退场中重复调用自动复用 | 不触发 `useSceneExitHandler` |
+| 离开守卫 | 支持 `{ bypassBeforeRemove: true }` 跳过守卫；按页面模式匹配 `pop` / `dismiss` / `hideModal` | 不支持 `bypassBeforeRemove`；涉及上方呈现层时先询问上方页面的守卫 |
+
+**如何选择：**
+
+- 想安全关闭**当前页面**本身（不区分被 `push`、`present` 还是 `showModal` 打开，或需要自绘退场动画、防止异步回调/连点误关上层新页）时，优先使用 `closeSelf`。
+- 在 `present` / `showModal` 承载的**多页子流程**中，需要从深层子页面一步关闭整个呈现层并把结果回传给最初发起页（例如相册列表 `push` 到相册详情，选中后直接结束整个选择流程）时，使用 `setResult` + `dismiss()` / `hideModal()`。
+
+### useSceneExitHandler
+
+自绘弹层可以用 `useSceneExitHandler({ onExit, onRestore, exitTimeoutMs })` 为当前页面的 `closeSelf()` 注册退场动画。`onExit` 返回的 Promise 应在动画结束时 resolve。导航库会等待它完成，再向原生提交关闭命令和结果。异步动画默认超时 1200 毫秒。直接调用 `dismiss()`、`hideModal()` 或 `pop()` 不会触发该钩子。
+
+开始时已被遮挡会直接返回 `covered`。动画中断或超时时会调用可选的 `onRestore('exit_error')` 并返回 `invalid_action`；动画完成后原生拒绝关闭时，`onRestore` 收到对应的失败码。同一场景在退场期间再次调用 `closeSelf()` 会复用第一次关闭及其结果参数。
+
+### useBeforeRemove
+
+页面有未保存的编辑时，可以用 `useBeforeRemove(enabled, listener, options?)` 在离开前确认。监听器调用 `event.proceed()` 后继续原动作。取消时直接返回，发起该命令的一方收到 `intercepted`。
+
+```tsx
+useBeforeRemove(hasUnsavedChanges, async event => {
+  const leave = await confirmDiscardChanges(); // 业务确认框，返回 Promise<boolean>
+  if (leave) await event.proceed();
+});
+```
+
+`event.source` 区分系统返回（`back`）、当前页面主动离开（`self`）和外部命令（`external`）。可以用 `options.actions` 筛选 `back`、`pop`、`popTo`、`popToRoot`、`redirectTo`、`dismiss`、`hideModal` 或 `close`；其中 `closeSelf()` 派发的 `close` 动作即使未在 `options.actions` 中显式列出，也会按当前页面的路由模式（`normal` / `present` / `modal`）自动匹配 `pop`、`dismiss` 或 `hideModal`。同一事件重复调用 `proceed()` 只续行一次。多页退栈时从栈顶开始依次询问将被移除页面上的守卫；`dismiss()` / `hideModal()` 关闭上方呈现层时，也会先询问上方将被移除页面上的守卫。
+
+页面外可调用 `Navigation.addBeforeRemoveListener(sceneId, listener, options?)`，用返回值的 `remove()` 取消注册。业务已自行确认时，可调用 `navigator.closeSelf({ bypassBeforeRemove: true })`。Android 根页面退出应用仍由宿主处理。
 
 ## Stack
 
