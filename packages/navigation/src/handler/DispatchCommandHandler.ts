@@ -1,6 +1,7 @@
 import NativeNavigation, { DispatchResultWire } from '../NativeNavigation';
 import { NavigationItem } from '../Options';
 import type { BuildInLayout, DispatchResult, DispatchResultCode, Layout } from '../Route';
+import { closeWithExitHandler } from './SceneExitHandler';
 
 const VALID_DISPATCH_CODES = new Set<DispatchResultCode>([
 	'ok',
@@ -78,8 +79,11 @@ export default class DispatchCommandHandler {
 		if (intercepted) {
 			return { ok: false, code: 'intercepted' };
 		}
-		const wire = await NativeNavigation.dispatch(sceneId, action, params);
-		return normalizeDispatchResult(wire);
+		const dispatchNative = async () =>
+			normalizeDispatchResult(await NativeNavigation.dispatch(sceneId, action, params));
+		return action === 'close'
+			? closeWithExitHandler(sceneId, dispatchNative)
+			: dispatchNative();
 	}
 
 	private async intercept(action: string, params: InterceptParams): Promise<boolean> {

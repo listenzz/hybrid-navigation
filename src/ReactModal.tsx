@@ -22,14 +22,8 @@ function ReactModal({ navigator, sceneId }: NavigationProps) {
 		return () => console.info(`Page ReactModal is invisible [${sceneId}]`);
 	});
 
-	async function hideModal(gender?: string) {
-		if (gender) {
-			navigator.setResult(RESULT_OK, {
-				text: gender,
-				backId: sceneId,
-			});
-		}
-		await navigator.hideModal();
+	function selectGender(text: string) {
+		return navigator.closeSelf({ result: { code: RESULT_OK, data: { text, backId: sceneId } } });
 	}
 
 	async function showModal() {
@@ -44,20 +38,20 @@ function ReactModal({ navigator, sceneId }: NavigationProps) {
 	}
 
 	function handleCancel() {
-		hideModal();
+		navigator.closeSelf();
 	}
 
 	const actionSheets = [
 		{
 			text: 'Male',
 			onPress: () => {
-				hideModal('Male');
+				selectGender('Male');
 			},
 		},
 		{
 			text: 'Female',
 			onPress: () => {
-				hideModal('Female');
+				selectGender('Female');
 			},
 		},
 		{

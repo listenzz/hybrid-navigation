@@ -23,6 +23,15 @@ export interface DispatchResult {
 	sceneId?: string;
 }
 
+export type SceneExitRestoreReason = DispatchResultCode | 'exit_error';
+
+export interface SceneExitHandler {
+	onExit: () => void | Promise<void>;
+	onRestore?: (reason: SceneExitRestoreReason) => void;
+	/** Optional timeout in milliseconds for async onExit(); defaults to 1200ms. */
+	exitTimeoutMs?: number;
+}
+
 export interface CloseSelfOptions<T extends ResultMap = ResultMap> {
 	result?: { code: number; data?: T | null };
 }

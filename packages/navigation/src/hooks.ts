@@ -1,7 +1,13 @@
-import { useContext, useEffect, useEffectEvent, useState } from 'react';
+import { useContext, useEffect, useEffectEvent, useLayoutEffect, useState } from 'react';
+import { registerExitHandler } from './handler/SceneExitHandler';
 import Navigation from './Navigation';
 import { Navigator, NavigationContext } from './Navigator';
-import type { RouteName, SceneLifecycleState } from './Route';
+import type {
+	RouteName,
+	SceneExitHandler,
+	SceneExitRestoreReason,
+	SceneLifecycleState,
+} from './Route';
 
 export type VisibleEffectCallback = () => void | (() => void);
 
@@ -32,6 +38,27 @@ export function useSceneState(): SceneLifecycleState {
 	}, [navigator.sceneId]);
 
 	return state;
+}
+
+export function useSceneExitHandler(handler: SceneExitHandler | null | undefined) {
+	const navigator = useNavigator();
+	const enabled = Boolean(handler);
+	const exitTimeoutMs = handler?.exitTimeoutMs;
+	const onExit = useEffectEvent(() => handler?.onExit());
+	const onRestore = useEffectEvent((reason: SceneExitRestoreReason) => {
+		handler?.onRestore?.(reason);
+	});
+
+	useLayoutEffect(() => {
+		if (!enabled) {
+			return;
+		}
+		return registerExitHandler(navigator.sceneId, {
+			onExit: () => onExit(),
+			onRestore: reason => onRestore(reason),
+			...(exitTimeoutMs !== undefined ? { exitTimeoutMs } : {}),
+		});
+	}, [enabled, exitTimeoutMs, navigator.sceneId]);
 }
 
 export function useVisibleEffect(callback: VisibleEffectCallback) {

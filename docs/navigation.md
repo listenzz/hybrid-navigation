@@ -399,6 +399,12 @@ navigator.present('B');
 
 上层弹层或同栈新页面遮挡目标时，调用立即返回 `{ ok: false, code: 'covered' }`，之前设置的结果仍然有效。对应用根页调用会返回 `invalid_action`。
 
+### useSceneExitHandler
+
+自绘弹层可以用 `useSceneExitHandler({ onExit, onRestore, exitTimeoutMs })` 为当前页面的 `closeSelf()` 注册退场动画。`onExit` 返回的 Promise 应在动画结束时 resolve。导航库会等待它完成，再向原生提交关闭命令和结果。异步动画默认超时 1200 毫秒。
+
+开始时已被遮挡会直接返回 `covered`。动画中断或超时时会调用可选的 `onRestore('exit_error')` 并返回 `invalid_action`；动画完成后原生拒绝关闭时，`onRestore` 收到对应的失败码。同一场景在退场期间再次调用 `closeSelf()` 会复用第一次关闭及其结果参数。
+
 ### dismiss
 
 `dismiss(): Promise<DispatchResult>` 关闭 `present` 出来的页面，如果该页面是容器，可以在容器的任何子页面调用此方法。

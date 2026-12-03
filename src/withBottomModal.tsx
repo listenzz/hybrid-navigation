@@ -8,7 +8,7 @@ import {
 	TouchableWithoutFeedback,
 } from 'react-native';
 import { useLayout, useBackHandler } from '@react-native-community/hooks';
-import { DispatchResult, NavigationProps } from 'hybrid-navigation';
+import { NavigationProps, useSceneExitHandler } from 'hybrid-navigation';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import demoTheme from './Theme';
 
@@ -19,41 +19,42 @@ export default function withBottomModal({
 	navigationBarColor = demoTheme.colors.surface,
 } = {}) {
 	return function (WrappedComponent: ComponentType<any>) {
-			function BottomModal(props: NavigationProps, ref: React.Ref<ComponentType<any>>) {
+		function BottomModal(props: NavigationProps, ref: React.Ref<ComponentType<any>>) {
 			const animationProgress = useRef(new Animated.Value(0));
-				const hideModalPromise = useRef<Promise<DispatchResult> | null>(null);
+			const hasEntered = useRef(false);
 			const { onLayout, height } = useLayout();
 
-			const realHideModal = useRef(props.navigator.hideModal);
-
-			const hideModal = useCallback(() => {
-				if (hideModalPromise.current) {
-					return hideModalPromise.current;
-				}
-
-					hideModalPromise.current = new Promise<DispatchResult>(resolve => {
+			useSceneExitHandler({
+				onExit: () =>
+					new Promise<void>((resolve, reject) => {
+						animationProgress.current.stopAnimation();
+						Animated.timing(animationProgress.current, {
+							toValue: 0,
+							duration: 220,
+							easing: Easing.in(Easing.cubic),
+							useNativeDriver: true,
+						}).start(({ finished }) => {
+							if (finished) {
+								resolve();
+							} else {
+								reject(new Error('Bottom modal exit animation was interrupted.'));
+							}
+						});
+					}),
+				onRestore: () => {
+					animationProgress.current.stopAnimation();
 					Animated.timing(animationProgress.current, {
-						toValue: 0,
-						duration: 220,
-						easing: Easing.in(Easing.cubic),
+						toValue: 1,
+						duration: 180,
+						easing: Easing.out(Easing.cubic),
 						useNativeDriver: true,
-					}).start(({ finished }) => {
-						if (finished) {
-							resolve(realHideModal.current());
-						} else {
-							hideModalPromise.current = null;
-								resolve({ ok: false, code: 'intercepted' });
-						}
-					});
-				});
-
-				return hideModalPromise.current;
-			}, []);
-
-			props.navigator.hideModal = hideModal;
+					}).start();
+				},
+			});
 
 			useEffect(() => {
-				if (height !== 0) {
+				if (height !== 0 && !hasEntered.current) {
+					hasEntered.current = true;
 					Animated.timing(animationProgress.current, {
 						toValue: 1,
 						duration: 260,
@@ -63,12 +64,14 @@ export default function withBottomModal({
 				}
 			}, [height]);
 
-			const handleHardwareBackPress = useCallback(() => {
-				cancelable && hideModal();
+			const handleCancel = useCallback(() => {
+				if (cancelable) {
+					props.navigator.closeSelf();
+				}
 				return true;
-			}, [hideModal]);
+			}, [props.navigator]);
 
-			useBackHandler(handleHardwareBackPress);
+			useBackHandler(handleCancel);
 
 			const translateY = animationProgress.current.interpolate({
 				inputRange: [0, 1],
@@ -77,7 +80,7 @@ export default function withBottomModal({
 
 			return (
 				<View style={styles.container}>
-					<TouchableWithoutFeedback onPress={handleHardwareBackPress}>
+					<TouchableWithoutFeedback onPress={handleCancel}>
 						<Animated.View
 							style={[
 								styles.backdrop,
@@ -103,7 +106,7 @@ export default function withBottomModal({
 			);
 		}
 
-			const FC = React.forwardRef<ComponentType<any>, NavigationProps>(BottomModal);
+		const FC = React.forwardRef<ComponentType<any>, NavigationProps>(BottomModal);
 		const name = WrappedComponent.displayName || WrappedComponent.name;
 		FC.displayName = `withBottomModal(${name})`;
 
