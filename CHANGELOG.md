@@ -3,6 +3,7 @@
 ## 未发布
 
 - 新增 `DefaultOptions.injectInitialMetrics`，默认关闭。开启后，iOS 和 Android 可向符合条件的全屏 React 页面提供首帧安全区 `initialMetrics`，并保留调用方显式传入的值。
+- 新增页面级 `NavigationItem.prewarmPush`，支持按页显式开启或关闭 `push` 首帧预热，未设置时继承全局 `DefaultOptions.prewarmPush`。
 
 ## 5.3.0
 

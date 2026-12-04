@@ -27,6 +27,7 @@ export interface NavigationOption {
 
 export interface NavigationItem extends NavigationOption {
 	animatedTransition?: boolean;
+	prewarmPush?: boolean; // 是否对当前页面的有动画同向全屏主栈 push 启用离屏首帧预热，未设置时继承 DefaultOptions.prewarmPush
 	tabItem?: TabItem;
 }
 

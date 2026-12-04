@@ -59,13 +59,22 @@ public class ReactFragment extends HybridFragment implements ReactManager.ReactB
 		return false;
 	}
 
+	@SuppressWarnings("deprecation")
+	private boolean shouldPrewarmPush() {
+		Object value = getOptions().get("prewarmPush");
+		if (value instanceof Boolean) {
+			return (Boolean) value;
+		}
+		return getReactManager().getGlobalStyle().isPrewarmPush();
+	}
+
 	public boolean prepareForAnimatedPush(
 		@NonNull StackFragment stackFragment,
 		@NonNull View container,
 		long timeoutMs,
 		@NonNull Runnable onReady
 	) {
-		if (!getReactManager().getGlobalStyle().isPrewarmPush()
+		if (!shouldPrewarmPush()
 			|| !isReactModuleRegisterCompleted()
 			|| !shouldAnimatedTransition()
 			|| reactSurface != null) {

@@ -247,8 +247,16 @@
     }
 }
 
+- (BOOL)shouldPrewarmPush {
+    id value = self.options[@"prewarmPush"];
+    if ([value isKindOfClass:[NSNumber class]]) {
+        return [value boolValue];
+    }
+    return [self hbd_globalStyle].prewarmPush;
+}
+
 - (BOOL)prepareForAnimatedPushInView:(UIView *)hostView timeout:(NSTimeInterval)timeout completion:(dispatch_block_t)completion {
-    if (![self hbd_globalStyle].prewarmPush || !completion || !hostView.window || CGRectIsEmpty(hostView.bounds) || ![self canUseCurrentWindowGeometry]) {
+    if (![self shouldPrewarmPush] || !completion || !hostView.window || CGRectIsEmpty(hostView.bounds) || ![self canUseCurrentWindowGeometry]) {
         return NO;
     }
 

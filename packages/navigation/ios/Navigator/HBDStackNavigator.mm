@@ -147,8 +147,8 @@ static const NSTimeInterval HBDPushPrewarmTimeoutSeconds = 0.18;
 
     NSString *sceneId = vc.hbd_sceneId;
     if (animated) {
-        BOOL canPrewarm = [HBDReactBridgeManager get].globalStyle.prewarmPush &&
-            [vc isKindOfClass:[HBDReactViewController class]] &&
+        BOOL canPrewarm = [vc isKindOfClass:[HBDReactViewController class]] &&
+            [(HBDReactViewController *)vc shouldPrewarmPush] &&
             nav.tabBarController == nil &&
             nav.presentingViewController == nil &&
             nav.view.window != nil &&
