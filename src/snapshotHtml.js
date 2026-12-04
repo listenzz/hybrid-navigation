@@ -202,7 +202,7 @@ function buildSnapshotHtml(snapshot, capturedAt) {
   <div class="toolbar">
     <input id="search" class="search" type="search" placeholder="Filter keys or values..." autocomplete="off" />
     <button id="expandAll" class="btn" type="button">Expand all</button>
-    <button id="collapseAll" class="btn" type="button">Collapse</button>
+    <button id="collapseAll" class="btn" type="button">Collapse all</button>
     <button id="copyBtn" class="btn btn-primary" type="button">Copy JSON</button>
     <button id="downloadBtn" class="btn" type="button">Download</button>
   </div>

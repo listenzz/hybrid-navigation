@@ -33,7 +33,7 @@ function Noninteractive({ navigator, sceneId }: NavigationProps) {
 	return (
 		<View style={styles.screen}>
 			<TopBar
-				title="Back Interactive"
+				title="Back Gesture"
 				navigator={navigator}
 				showBackWhenPossible={backInteractive}
 			/>
@@ -44,12 +44,12 @@ function Noninteractive({ navigator, sceneId }: NavigationProps) {
 			>
 				<View style={styles.container}>
 					<DemoHeroCard
-						eyebrow="Back gesture control"
+						eyebrow="Back gesture"
 						title={backInteractive ? 'Gesture Enabled' : 'Gesture Locked'}
 						subtitle={
 							backInteractive
-								? 'Edge swipe back and top bar back button are active.'
-								: 'Edge swipe and hardware back are blocked; use the explicit action below.'
+								? 'Swipe back, system back, and the top bar back button are enabled.'
+								: 'Swipe back, system back, and the top bar back button are disabled.'
 						}
 						statusLabel={backInteractive ? 'Unlocked' : 'Locked'}
 						statusActive={backInteractive}
@@ -68,8 +68,8 @@ function Noninteractive({ navigator, sceneId }: NavigationProps) {
 						<DemoSection title="Manual navigation">
 							<DemoActionRow
 								icon={icons.back}
-								title="Back"
-								description="Pop this scene using the explicit action."
+								title="Go back"
+								description="Pop this scene manually."
 								onPress={handleBackClick}
 							/>
 						</DemoSection>

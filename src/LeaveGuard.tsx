@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
-import { Alert, ScrollView, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { ScrollView, View } from 'react-native';
 import Navigation, {
 	BeforeRemoveSource,
 	LeaveAction,
+	Navigator,
 	NavigationProps,
 	useBeforeRemove,
 	useSceneState,
@@ -36,26 +37,34 @@ export default function LeaveGuard({ navigator, sceneId }: NavigationProps<'Leav
 	const [blockedCount, setBlockedCount] = useState(0);
 	const [lastAction, setLastAction] = useState<LeaveAction>();
 	const [lastSource, setLastSource] = useState<BeforeRemoveSource>();
+	const promptingRef = useRef(false);
 
 	const guarded = guardMode === 'guarded';
 
 	useBeforeRemove(guarded, async event => {
+		if (promptingRef.current) {
+			return;
+		}
+		promptingRef.current = true;
 		setBlockedCount(count => count + 1);
 		setLastAction(event.action);
 		setLastSource(event.source);
-		const leave = await new Promise<boolean>(resolve => {
-			Alert.alert(
-				'Leave this scene?',
-				`Intercepted "${event.action}" (source: "${event.source}") via useBeforeRemove. Choose Leave anyway to proceed.`,
-				[
-					{ text: 'Stay', style: 'cancel', onPress: () => resolve(false) },
-					{ text: 'Leave anyway', style: 'destructive', onPress: () => resolve(true) },
-				],
-				{ onDismiss: () => resolve(false) },
-			);
-		});
-		if (leave) {
-			await event.proceed();
+		try {
+			const host = (await Navigator.current()) ?? navigator;
+			const result = await host.showModal('ConfirmModal', {
+				title: 'Leave this scene?',
+				message: 'This leave action was intercepted by the leave guard. Leave anyway?',
+				action: event.action,
+				source: event.source,
+				cancelText: 'Stay',
+				confirmText: 'Leave anyway',
+				destructive: true,
+			});
+			if (result.status === 'ok' && result.data?.confirmed) {
+				await event.proceed();
+			}
+		} finally {
+			promptingRef.current = false;
 		}
 	});
 
@@ -93,12 +102,12 @@ export default function LeaveGuard({ navigator, sceneId }: NavigationProps<'Leav
 			>
 				<View style={styles.container}>
 					<DemoHeroCard
-						eyebrow="useBeforeRemove"
+						eyebrow="Leave guard"
 						title={guarded ? 'Guard Active' : 'Guard Disabled'}
 						subtitle={
 							guarded
-								? 'Swipe back, press hardware back, or tap any leave action below to trigger confirmation.'
-								: 'Back gestures and navigation actions proceed immediately.'
+								? 'Swipe back, press back, or tap an action below to prompt for confirmation.'
+								: 'Back gestures and leave actions proceed immediately.'
 						}
 						statusLabel={visible ? 'visible' : 'hidden'}
 						statusActive={visible}
@@ -118,18 +127,18 @@ export default function LeaveGuard({ navigator, sceneId }: NavigationProps<'Leav
 						/>
 					</DemoHeroCard>
 
-					<DemoSection title="Leave triggers" plain>
+					<DemoSection title="Leave actions" plain>
 						<DemoTileRow>
 							<DemoActionTile
 								icon={icons.back}
 								title="Close self"
-								description="source: self"
+								description="Close current scene"
 								onPress={closeSelf}
 							/>
 							<DemoActionTile
 								icon={icons.unlock}
-								title="Close (bypass)"
-								description="Skip guard via bypassBeforeRemove"
+								title="Force close"
+								description="Bypass leave guard"
 								onPress={closeSelfBypass}
 							/>
 						</DemoTileRow>
@@ -137,13 +146,13 @@ export default function LeaveGuard({ navigator, sceneId }: NavigationProps<'Leav
 							<DemoActionTile
 								icon={icons.home}
 								title="Pop to root"
-								description="Stack popToRoot"
+								description="Collapse stack"
 								onPress={popToRoot}
 							/>
 							<DemoActionTile
 								icon={icons.pop}
 								title="Close externally"
-								description="Navigation.dispatch · source: external"
+								description="Trigger external close"
 								onPress={closeExternally}
 							/>
 						</DemoTileRow>
@@ -153,7 +162,7 @@ export default function LeaveGuard({ navigator, sceneId }: NavigationProps<'Leav
 						<DemoActionRow
 							icon={icons.push}
 							title="Push another guarded scene"
-							description="Stack multiple guarded scenes to test multi-page popToRoot."
+							description="Stack multiple guarded scenes to test multi-scene pop to root."
 							onPress={pushAnother}
 						/>
 					</DemoSection>

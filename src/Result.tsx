@@ -73,7 +73,7 @@ function Result({ navigator, sceneId }: NavigationProps<'Result'>) {
 	return (
 		<View style={styles.screen}>
 			<TopBar
-				title="RN result"
+				title="Result"
 				navigator={navigator}
 				rightAction={
 					isRoot
@@ -118,9 +118,9 @@ function Result({ navigator, sceneId }: NavigationProps<'Result'>) {
 							style={localStyles.sendButton}
 							onPress={sendResult}
 							accessibilityRole="button"
-							accessibilityLabel="Send data back"
+							accessibilityLabel="Send result"
 						>
-							<Text style={localStyles.sendButtonText}>Send data back</Text>
+							<Text style={localStyles.sendButtonText}>Send result</Text>
 						</TouchableOpacity>
 					</View>
 				</DemoSection>
@@ -130,13 +130,13 @@ function Result({ navigator, sceneId }: NavigationProps<'Result'>) {
 						<DemoActionTile
 							icon={icons.push}
 							title="Push result"
-							description="Push on this stack"
+							description="Push onto this stack"
 							onPress={pushToReact}
 						/>
 						<DemoActionTile
 							icon={icons.home}
-							title="Pop to home"
-							description="Return to root"
+							title="Pop to root"
+							description="Collapse stack"
 							onPress={popToRoot}
 							disabled={isRoot}
 						/>
@@ -144,8 +144,8 @@ function Result({ navigator, sceneId }: NavigationProps<'Result'>) {
 					<DemoTileRow>
 						<DemoActionTile
 							icon={icons.present}
-							title="Present"
-							description="Nested Result scene"
+							title="Present result"
+							description="Nested presentation"
 							onPress={present}
 						/>
 						<DemoActionTile
@@ -161,7 +161,7 @@ function Result({ navigator, sceneId }: NavigationProps<'Result'>) {
 					<DemoActionRow
 						icon={icons.graph}
 						title="Navigation snapshot"
-						description="Inspect the current route and its layers."
+						description="Inspect the current route and layers."
 						onPress={showNavigationSnapshotOverlay}
 					/>
 				</DemoSection>

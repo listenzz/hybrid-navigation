@@ -9,7 +9,7 @@ import { DemoHeroCard } from './DemoUI';
 export default function PassOptions({ navigator }: NavigationProps) {
 	return (
 		<View style={styles.screen}>
-			<TopBar title="Pass Options" navigator={navigator} />
+			<TopBar title="Custom Top Bar" navigator={navigator} />
 			<ScrollView
 				contentInsetAdjustmentBehavior="never"
 				automaticallyAdjustContentInsets={false}
@@ -17,12 +17,12 @@ export default function PassOptions({ navigator }: NavigationProps) {
 			>
 				<View style={styles.container}>
 					<DemoHeroCard
-						eyebrow="Navigation options"
-						title="Shared RN TopBar"
-						subtitle="This scene receives navigation options and renders seamlessly with the shared React Native top bar."
-						statusLabel="Configured"
+						eyebrow="Top bar"
+						title="Shared RN Top Bar"
+						subtitle="A lightweight scene rendered with the shared React Native header and synced safe-area insets."
+						statusLabel="Active"
 						chips={[
-							{ label: 'Bar', value: 'Custom RN' },
+							{ label: 'Header', value: 'Custom RN' },
 							{ label: 'Safe area', value: 'Synced' },
 						]}
 					/>

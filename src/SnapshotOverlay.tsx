@@ -375,7 +375,7 @@ function SnapshotOverlayContent({
 				setBrowserStatus('idle');
 				Alert.alert(
 					'Browser preview unavailable',
-					'Desktop viewer is unreachable and SnapshotBrowser native module is not linked.',
+					'Could not reach the desktop viewer or open the in-app browser preview.',
 				);
 				return;
 			}

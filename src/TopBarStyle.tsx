@@ -66,7 +66,7 @@ function TopBarStyle({ navigator, sceneId }: NavigationProps) {
 	return (
 		<View style={styles.screen}>
 			<TopBar
-				title="StatusBar Style"
+				title="Status Bar Style"
 				navigator={navigator}
 				backgroundColor={darkContent ? demoTheme.colors.surface : demoTheme.colors.dark}
 				titleColor={darkContent ? demoTheme.colors.text : demoTheme.colors.textOnDark}
@@ -80,10 +80,10 @@ function TopBarStyle({ navigator, sceneId }: NavigationProps) {
 			>
 				<View style={styles.container}>
 					<DemoHeroCard
-						eyebrow="Status bar appearance"
+						eyebrow="Status bar"
 						title={darkContent ? 'Dark Content' : 'Light Content'}
-						subtitle="Switch system status bar foreground and matching top bar surface. Android below 6.0 always uses light content."
-						statusLabel={darkContent ? 'Light bar' : 'Dark bar'}
+						subtitle="Switch the status bar text style and matching top bar theme."
+						statusLabel={darkContent ? 'Light theme' : 'Dark theme'}
 						statusActive={!darkContent}
 					>
 						<DemoSegmentedControl<BarMode>
@@ -100,14 +100,14 @@ function TopBarStyle({ navigator, sceneId }: NavigationProps) {
 						<DemoTileRow>
 							<DemoActionTile
 								icon={icons.push}
-								title="Push TopBarStyle"
-								description="Stack another style demo"
+								title="Push scene"
+								description="Stack another style scene"
 								onPress={topBarStyle}
 							/>
 							<DemoActionTile
 								icon={icons.modal}
 								title="Show modal"
-								description="Test over current bar"
+								description="Test over current style"
 								onPress={showModal}
 							/>
 						</DemoTileRow>

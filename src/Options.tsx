@@ -209,13 +209,13 @@ function Options({ sceneId, navigator }: NavigationProps<'Options'>) {
 							<DemoActionTile
 								icon={icons.status}
 								title="Status bar style"
-								description="Light & dark bars"
+								description="Light and dark themes"
 								onPress={statusBarStyle}
 							/>
 							<DemoActionTile
 								icon={icons.status}
 								title="Status bar hidden"
-								description="Edge-to-edge toggle"
+								description="Show or hide status bar"
 								onPress={statusBarHidden}
 							/>
 						</DemoTileRow>
@@ -223,13 +223,13 @@ function Options({ sceneId, navigator }: NavigationProps<'Options'>) {
 							<DemoActionTile
 								icon={icons.rotate}
 								title="Landscape"
-								description="Orientation studio"
+								description="Portrait, landscape, auto"
 								onPress={landscape}
 							/>
 							<DemoActionTile
 								icon={icons.screen}
-								title="Pass options"
-								description="Shared RN TopBar"
+								title="Custom top bar"
+								description="Shared RN header"
 								onPress={passOptions}
 							/>
 						</DemoTileRow>
@@ -239,7 +239,7 @@ function Options({ sceneId, navigator }: NavigationProps<'Options'>) {
 						<DemoActionRow
 							icon={icons.lock}
 							title="Leave guard"
-							description="Confirm or cancel leaving a scene."
+							description="Ask for confirmation before leaving a scene."
 							onPress={() => navigator.push('LeaveGuard')}
 						/>
 						<DemoActionRow
@@ -247,15 +247,15 @@ function Options({ sceneId, navigator }: NavigationProps<'Options'>) {
 							title={
 								menuInteractive ? 'Disable drawer gesture' : 'Enable drawer gesture'
 							}
-							description="Toggle drawer swipe via setMenuInteractive."
+							description="Allow or block edge swipe to open the drawer."
 							badge={menuInteractive ? 'On' : 'Off'}
 							badgeActive={menuInteractive}
 							onPress={toggleMenuInteractive}
 						/>
 						<DemoActionRow
 							icon={icons.lock}
-							title="Back interactive"
-							description="Test locking and unlocking the back gesture."
+							title="Back gesture"
+							description="Lock or unlock swipe back and system back."
 							onPress={backInteractive}
 						/>
 					</DemoSection>
@@ -265,15 +265,15 @@ function Options({ sceneId, navigator }: NavigationProps<'Options'>) {
 							<DemoActionTile
 								icon={icons.badge}
 								title={badgeShown ? 'Hide tab badge' : 'Show tab badge'}
-								description="Dot & count badge"
+								description="Dot and count badges"
 								badge={badgeShown ? 'On' : 'Off'}
 								active={badgeShown}
 								onPress={toggleTabBadge}
 							/>
 							<DemoActionTile
 								icon={icons.image}
-								title="Replace tab icon"
-								description="Switch active asset"
+								title="Switch tab icon"
+								description="Default ↔ Flower"
 								badge={usingFlowerIcon ? 'Flower' : 'Default'}
 								active={usingFlowerIcon}
 								onPress={replaceTabIcon}
@@ -282,7 +282,7 @@ function Options({ sceneId, navigator }: NavigationProps<'Options'>) {
 						<DemoTileRow>
 							<DemoActionTile
 								icon={icons.palette}
-								title="Replace item color"
+								title="Tab item color"
 								description="Cobalt ↔ Teal"
 								swatchColor={activeItemColor}
 								active={activeItemColor === demoTheme.colors.accent}
@@ -290,7 +290,7 @@ function Options({ sceneId, navigator }: NavigationProps<'Options'>) {
 							/>
 							<DemoActionTile
 								icon={icons.palette}
-								title="Replace bar color"
+								title="Tab bar color"
 								description="White ↔ Soft tint"
 								swatchColor={activeBarColor}
 								active={activeBarColor === demoTheme.colors.surfaceTint}

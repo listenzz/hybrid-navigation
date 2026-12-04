@@ -41,9 +41,9 @@ function StatusBarHidden({ navigator, sceneId }: NavigationProps) {
 				contentContainerStyle={styles.container}
 			>
 				<DemoHeroCard
-					eyebrow="System chrome"
+					eyebrow="Status bar"
 					title={mode === 'hidden' ? 'Status Bar Hidden' : 'Status Bar Visible'}
-					subtitle="Toggle system status bar visibility dynamically without disturbing scene insets."
+					subtitle="Toggle system status bar visibility while keeping layout insets stable."
 					statusLabel={mode === 'hidden' ? 'Hidden' : 'Visible'}
 					statusActive={mode === 'visible'}
 				>
@@ -61,7 +61,7 @@ function StatusBarHidden({ navigator, sceneId }: NavigationProps) {
 					<DemoActionRow
 						icon={icons.push}
 						title="Push hidden scene"
-						description="Open another StatusBarHidden scene on this stack."
+						description="Push another scene with a hidden status bar."
 						onPress={statusBarHiddenPage}
 					/>
 					<DemoActionRow

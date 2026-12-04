@@ -26,25 +26,25 @@ export default function Menu({ navigator }: NavigationProps<'Menu'>) {
 
 	const quickActions = [
 		{
-			label: 'Leave guard (useBeforeRemove)',
+			label: 'Leave guard',
 			onPress: () => {
 				openFromActiveScene(current => current.push('LeaveGuard'));
 			},
 		},
 		{
-			label: 'Landscape orientation',
+			label: 'Landscape',
 			onPress: () => {
 				openFromActiveScene(current => current.push('Landscape'));
 			},
 		},
 		{
-			label: 'Present Result scene',
+			label: 'Present result',
 			onPress: () => {
 				openFromActiveScene(current => current.present('Result'));
 			},
 		},
 		{
-			label: 'Show bottom modal',
+			label: 'Show modal',
 			onPress: () => {
 				openFromActiveScene(current => current.showModal('ReactModal'));
 			},
@@ -61,8 +61,8 @@ export default function Menu({ navigator }: NavigationProps<'Menu'>) {
 			<View style={menuStyles.header}>
 				<Image source={BRAND_MARK} style={menuStyles.markImage} />
 				<View style={menuStyles.headerText}>
-					<Text style={menuStyles.title}>Hybrid</Text>
-					<Text style={menuStyles.subtitle}>Navigation demo</Text>
+					<Text style={menuStyles.title}>Hybrid Navigation</Text>
+					<Text style={menuStyles.subtitle}>Example app</Text>
 				</View>
 			</View>
 
@@ -109,11 +109,11 @@ export default function Menu({ navigator }: NavigationProps<'Menu'>) {
 				accessibilityLabel="Options"
 			>
 				<View style={menuStyles.footerAvatar}>
-					<Text style={menuStyles.footerAvatarText}>L</Text>
+					<Text style={menuStyles.footerAvatarText}>O</Text>
 				</View>
 				<View style={menuStyles.footerText}>
-					<Text style={menuStyles.footerTitle}>Local demo</Text>
-					<Text style={menuStyles.footerSubtitle}>Open Options tab</Text>
+					<Text style={menuStyles.footerTitle}>Options</Text>
+					<Text style={menuStyles.footerSubtitle}>Appearance & controls</Text>
 				</View>
 			</TouchableOpacity>
 		</View>

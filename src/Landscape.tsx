@@ -75,9 +75,9 @@ function Landscape({ sceneId }: NavigationProps<'Landscape'>) {
 			>
 				<View style={styles.container}>
 					<DemoHeroCard
-						eyebrow="Orientation coordinator"
+						eyebrow="Screen orientation"
 						title="Landscape Scene"
-						subtitle="Static landscape entry with runtime three-state orientation switching."
+						subtitle="Starts in landscape and lets you switch orientation at runtime."
 						statusLabel={sceneState}
 						statusActive={sceneState === 'visible'}
 						chips={[{ label: 'Mode', value: orientation }]}
@@ -98,13 +98,13 @@ function Landscape({ sceneId }: NavigationProps<'Landscape'>) {
 							<DemoActionTile
 								icon={icons.modal}
 								title="Show modal"
-								description="Inherit current orientation"
+								description="Match current orientation"
 								onPress={showModal}
 							/>
 							<DemoActionTile
 								icon={icons.modal}
 								title="Portrait modal"
-								description="Override to portrait"
+								description="Lock modal to portrait"
 								onPress={showPortraitModal}
 							/>
 						</DemoTileRow>
@@ -114,7 +114,7 @@ function Landscape({ sceneId }: NavigationProps<'Landscape'>) {
 						<DemoActionRow
 							icon={icons.back}
 							title="Back"
-							description="Return to the previous portrait scene."
+							description="Return to the previous scene."
 							onPress={back}
 						/>
 					</DemoSection>

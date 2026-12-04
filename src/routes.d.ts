@@ -12,6 +12,18 @@ declare module 'hybrid-navigation' {
 		StatusBarHidden: ScreenRoute;
 		TopBarStyle: ScreenRoute<{ who?: string }>;
 		ReactModal: ScreenRoute<Record<never, never>, { text?: string; backId?: string }>;
+		ConfirmModal: ScreenRoute<
+			{
+				title: string;
+				message: string;
+				action?: string;
+				source?: string;
+				confirmText?: string;
+				cancelText?: string;
+				destructive?: boolean;
+			},
+			{ confirmed: boolean }
+		>;
 		Landscape: ScreenRoute;
 	}
 }

@@ -142,7 +142,7 @@ function NavigationScreen({ navigator, sceneId, popToId }: NavigationProps<'Navi
 		if (text === undefined) {
 			return null;
 		}
-		return <Text style={styles.result}>received text：{text}</Text>;
+		return <Text style={styles.result}>Received text: {text}</Text>;
 	}
 
 	function renderError() {
@@ -157,7 +157,7 @@ function NavigationScreen({ navigator, sceneId, popToId }: NavigationProps<'Navi
 	return (
 		<View style={styles.screen}>
 			<TopBar
-				title="RN navigation"
+				title="Navigation"
 				navigator={navigator}
 				leftAction={{
 					label: 'Menu',
@@ -177,17 +177,17 @@ function NavigationScreen({ navigator, sceneId, popToId }: NavigationProps<'Navi
 				<View style={styles.container}>
 					<DemoHeroCard
 						eyebrow={isRoot ? 'Root scene' : 'Stack scene'}
-						title={isRoot ? 'Hybrid Navigation' : 'Pushed Navigation'}
+						title={isRoot ? 'Hybrid Navigation' : 'Stacked Scene'}
 						subtitle={
 							isRoot
 								? 'Native stack, drawer, tabs, and modal transitions.'
-								: 'Use stack actions below to pop, redirect, or return to root.'
+								: 'Pop, redirect, or return to the root scene.'
 						}
 						statusLabel={sceneState}
 						statusActive={sceneState === 'visible'}
 						chips={[
 							{ label: 'ID', value: shortSceneId },
-							...(popToId ? [{ label: 'Target', value: 'First pushed' }] : []),
+							...(popToId ? [{ label: 'Pop target', value: 'First pushed' }] : []),
 						]}
 					/>
 
@@ -196,7 +196,7 @@ function NavigationScreen({ navigator, sceneId, popToId }: NavigationProps<'Navi
 							<DemoActionTile
 								icon={icons.push}
 								title="Push scene"
-								description="Push a new Navigation scene onto the current stack."
+								description="Add a new scene to the stack"
 								emphasis="primary"
 								onPress={push}
 							/>
@@ -240,7 +240,7 @@ function NavigationScreen({ navigator, sceneId, popToId }: NavigationProps<'Navi
 							<DemoActionTile
 								icon={icons.present}
 								title="Present result"
-								description="Open & await text"
+								description="Open and return text"
 								onPress={present}
 							/>
 							<DemoActionTile
@@ -258,7 +258,7 @@ function NavigationScreen({ navigator, sceneId, popToId }: NavigationProps<'Navi
 						<DemoActionRow
 							icon={icons.graph}
 							title="Navigation snapshot"
-							description="Inspect the current route and its layers."
+							description="Inspect the current route and layers."
 							onPress={showNavigationSnapshotOverlay}
 						/>
 					</DemoSection>

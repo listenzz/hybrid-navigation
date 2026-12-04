@@ -16,6 +16,7 @@ import PassOptions from './PassOptions';
 import Noninteractive from './Noninteractive';
 import TopBarStyle from './TopBarStyle';
 import ReactModal from './ReactModal';
+import ConfirmModal from './ConfirmModal';
 import StatusBarHidden from './StatusBarHidden';
 import Landscape from './Landscape';
 import SafeAreaContextHOC from './SafeAreaContextHOC';
@@ -63,6 +64,7 @@ Navigation.registerComponent('ReactModal', () => ReactModal, {
 	path: '/modal',
 	mode: 'modal',
 });
+Navigation.registerComponent('ConfirmModal', () => ConfirmModal);
 
 Navigation.registerComponent('Landscape', () => Landscape);
 
