@@ -1,8 +1,9 @@
 # Changelog
 
-## 未发布
+## 5.4.0
 
-- 新增 `DefaultOptions.injectInitialMetrics`，默认关闭。开启后，iOS 和 Android 可向符合条件的全屏 React 页面提供首帧安全区 `initialMetrics`，并保留调用方显式传入的值。
+### 新增
+
 - 新增页面级 `NavigationItem.prewarmPush`，支持按页显式开启或关闭 `push` 首帧预热，未设置时继承全局 `DefaultOptions.prewarmPush`。
 
 ## 5.3.0
@@ -18,6 +19,7 @@
 - `navigator.closeSelf({ result })` 支持关闭当前场景并回传结果。自绘弹层可用 `useSceneExitHandler` 注册退场动画。iOS 和 Android 均在弹层退场完成后派发结果。
 - `Navigation.navigationSnapshot()` 返回当前路由和分层布局，`Navigation.isSceneCovered(sceneId)` 可查询指定场景是否被遮挡。Tab 支持按 key 切换和更新。
 - 新增 `prewarmPush` 选项，可为有动画的同向全屏 push 预热首帧，默认关闭。
+- 新增 `DefaultOptions.injectInitialMetrics`，默认关闭。开启后，iOS 和 Android 可向符合条件的全屏 React 页面提供首帧安全区 `initialMetrics`，并保留调用方显式传入的值。
 
 ## 5.0.0
 
