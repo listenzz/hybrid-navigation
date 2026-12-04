@@ -42,6 +42,25 @@ export function useSceneState(): SceneLifecycleState {
 	return state;
 }
 
+export function useSceneVisible(): boolean {
+	const navigator = useNavigator();
+	const [visible, setVisible] = useState<boolean>(
+		() => Navigation.getSceneState(navigator.sceneId) === 'visible',
+	);
+
+	useEffect(() => {
+		setVisible(Navigation.getSceneState(navigator.sceneId) === 'visible');
+		const subscription = Navigation.addLifecycleListener(navigator.sceneId, nextState => {
+			setVisible(nextState === 'visible');
+		});
+		return () => {
+			subscription.remove();
+		};
+	}, [navigator.sceneId]);
+
+	return visible;
+}
+
 export function useSceneExitHandler(handler: SceneExitHandler | null | undefined) {
 	const navigator = useNavigator();
 	const enabled = Boolean(handler);

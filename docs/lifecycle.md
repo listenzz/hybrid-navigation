@@ -1,6 +1,6 @@
 # 生命周期与可见性
 
-v5.0 在双端引入单一事实来源的 **Scene Lifecycle FSM**（场景生命周期状态机），通过统一的 `onSceneStateChange` 事件驱动 `useSceneState`、`useVisibleEffect`、`navigator.lifecycleState` 与待结算结果的自动清理。
+v5.0 在双端引入单一事实来源的 **Scene Lifecycle FSM**（场景生命周期状态机），通过统一的 `onSceneStateChange` 事件驱动 `useSceneState`、`useSceneVisible`、`useVisibleEffect`、`navigator.lifecycleState` 与待结算结果的自动清理。
 
 ## 场景生命周期状态
 
@@ -36,6 +36,20 @@ import { useSceneState } from 'hybrid-navigation';
 function MyScreen() {
   const sceneState = useSceneState();
   return <Text>State: {sceneState}</Text>;
+}
+```
+
+## useSceneVisible
+
+订阅当前页面是否可见（返回 `boolean`），仅 `visible` 时为 `true`，`created`、`invisible`、`destroyed` 均为 `false`。相比 `useSceneState() === 'visible'`，它只在 `false ↔ true` 切换时触发重渲染，适合参与多条件 `useEffect`、传给子 Hook 或控制渲染。
+
+```tsx
+import { Text } from 'react-native';
+import { useSceneVisible } from 'hybrid-navigation';
+
+function MyScreen() {
+  const visible = useSceneVisible();
+  return <Text>{visible ? '可见' : '不可见'}</Text>;
 }
 ```
 
