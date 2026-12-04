@@ -9,6 +9,7 @@ const {createSnapshotViewerMiddleware} = require('./scripts/snapshot-viewer-serv
  */
 const config = {
 	server: {
+		port: 8085,
 		enhanceMiddleware: createSnapshotViewerMiddleware(),
 	},
 };

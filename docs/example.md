@@ -13,7 +13,7 @@ yarn install --frozen-lockfile
 yarn start
 ```
 
-保持 Metro 运行，在另一个终端从仓库根目录执行对应平台的命令。
+保持 Metro 运行（默认监听 `localhost:8085`），在另一个终端从仓库根目录执行对应平台的命令。
 
 ## Android
 
@@ -23,7 +23,7 @@ yarn start
 yarn android
 ```
 
-通过 USB 调试时，如果设备连不上本机 Metro，可执行 `adb reverse tcp:8081 tcp:8081`，再重新加载应用。
+示例 Android 端默认连接 `localhost:8085`。通过 Android Studio 或 USB 调试时，如果设备或模拟器连不上本机 Metro，可执行 `adb reverse tcp:8085 tcp:8085`，再重新加载应用。
 
 ## iOS
 

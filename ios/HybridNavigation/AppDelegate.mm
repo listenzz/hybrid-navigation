@@ -19,11 +19,35 @@
 
 @end
 
+#if DEBUG
+static NSString *const kDefaultMetroLocation = @"localhost:8085";
+
+static RCTBundleURLProvider *HBDDefaultBundleURLProvider(void) {
+	RCTBundleURLProvider *settings = [RCTBundleURLProvider sharedSettings];
+	if (settings.jsLocation.length == 0) {
+		settings.jsLocation = kDefaultMetroLocation;
+	}
+	return settings;
+}
+#endif
+
 @implementation ReactNativeDelegate
 
 - (NSURL *)bundleURL {
 #if DEBUG
-	return [[RCTBundleURLProvider sharedSettings] jsBundleURLForBundleRoot:@"index"];
+	RCTBundleURLProvider *settings = HBDDefaultBundleURLProvider();
+	NSString *packagerHost = settings.jsLocation;
+	if (![RCTBundleURLProvider isPackagerRunning:packagerHost scheme:settings.packagerScheme]) {
+		return nil;
+	}
+	return [RCTBundleURLProvider jsBundleURLForBundleRoot:@"index"
+	                                         packagerHost:packagerHost
+	                                       packagerScheme:settings.packagerScheme
+	                                            enableDev:settings.enableDev
+	                                   enableMinification:settings.enableMinification
+	                                      inlineSourceMap:settings.inlineSourceMap
+	                                          modulesOnly:NO
+	                                            runModule:YES];
 #else
 	return [[NSBundle mainBundle] URLForResource:@"main" withExtension:@"jsbundle"];
 #endif
@@ -62,6 +86,9 @@
 
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
     RCTSetLogThreshold(RCTLogLevelInfo);
+#if DEBUG
+	HBDDefaultBundleURLProvider();
+#endif
 	
 	ReactNativeDelegate *delegate = [[ReactNativeDelegate alloc] init];
 	RCTReactNativeFactory *factory = [[RCTReactNativeFactory alloc] initWithDelegate:delegate];

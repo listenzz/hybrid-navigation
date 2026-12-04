@@ -4,9 +4,9 @@
 	"version": "2.0.0",
 	"private": true,
 	"scripts": {
-		"start": "react-native start --reset-cache",
-		"android": "react-native run-android",
-		"ios": "react-native run-ios",
+		"start": "react-native start --port 8085 --reset-cache",
+		"android": "react-native run-android --port 8085",
+		"ios": "react-native run-ios --port 8085",
 		"test": "jest",
 		"tsc": "tsc",
 		"lint": "eslint . --fix --ext .js,.jsx,.ts,.tsx",
