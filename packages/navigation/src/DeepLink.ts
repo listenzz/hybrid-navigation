@@ -4,7 +4,8 @@ import { router } from './router';
 class DeepLinkImpl {
 	private active = 0;
 	private uriPrefixes: string[] = [];
-	private hasHandleInitialURL = false;
+	private hasCheckedInitialURL = false;
+	private pendingInitialUrl: string | null = null;
 	private subscription: EmitterSubscription | null = null;
 
 	activate(uriPrefix: string | string[]) {
@@ -12,25 +13,34 @@ class DeepLinkImpl {
 		if (prefixes.length === 0) {
 			throw new Error('must pass `uriPrefix` when activate router.');
 		}
-		this.uriPrefixes = prefixes;
-		if (this.active === 0) {
-			if (!this.hasHandleInitialURL) {
-				this.hasHandleInitialURL = true;
+		this.uriPrefixes = [...prefixes].sort((a, b) => b.length - a.length);
+		const wasInactive = this.active === 0;
+		this.active++;
+		if (wasInactive) {
+			this.subscription = Linking.addEventListener('url', this.handleLinking);
+			if (this.pendingInitialUrl) {
+				const url = this.pendingInitialUrl;
+				this.pendingInitialUrl = null;
+				this.openUrl(url);
+			} else if (!this.hasCheckedInitialURL) {
+				this.hasCheckedInitialURL = true;
 				Linking.getInitialURL()
 					.then(url => {
-						if (url && this.active > 0) {
-							console.info(`deeplink:${url}`);
-							const path = this.extractPath(url);
-							if (path) {
-								return router.open(path);
-							}
+						if (!url) {
+							return;
 						}
+						if (this.active > 0) {
+							return this.openUrl(url);
+						}
+						this.pendingInitialUrl = url;
 					})
-					.catch(err => console.error('An error occurred', err));
+					.catch(err => {
+						if (__DEV__) {
+							console.error('An error occurred', err);
+						}
+					});
 			}
-			this.subscription = Linking.addEventListener('url', this.handleLinking);
 		}
-		this.active++;
 	}
 
 	deactivate() {
@@ -44,6 +54,20 @@ class DeepLinkImpl {
 
 		if (this.active < 0) {
 			this.active = 0;
+		}
+	}
+
+	private openUrl(url: string) {
+		if (__DEV__) {
+			console.info(`deeplink:${url}`);
+		}
+		const path = this.extractPath(url);
+		if (path) {
+			return router.open(path).catch(err => {
+				if (__DEV__) {
+					console.error('An error occurred', err);
+				}
+			});
 		}
 	}
 
@@ -76,11 +100,7 @@ class DeepLinkImpl {
 	}
 
 	private handleLinking = (event: { url: string }) => {
-		console.info(`deeplink:${event.url}`);
-		const path = this.extractPath(event.url);
-		if (path) {
-			router.open(path);
-		}
+		this.openUrl(event.url);
 	};
 }
 

@@ -14,8 +14,13 @@ function getNavigator(sceneId: string) {
 	return navigators.get(sceneId);
 }
 
+function clearNavigators() {
+	navigators.clear();
+}
+
 export default {
 	addNavigator,
 	removeNavigator,
 	getNavigator,
+	clearNavigators,
 };

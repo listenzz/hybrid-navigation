@@ -15,14 +15,26 @@ export default class LayoutCommandHandler {
 
 	handleRootLayoutChange(onWillSetRoot?: () => void) {
 		NativeEvent.willSetRoot(() => {
-			onWillSetRoot?.();
+			try {
+				onWillSetRoot?.();
+			} catch (error) {
+				console.error('[hybrid-navigation] Root reset cleanup threw an error.', error);
+			}
 			for (const listener of this.listeners.slice()) {
-				listener.willSetRoot?.();
+				try {
+					listener.willSetRoot?.();
+				} catch (error) {
+					console.error('[hybrid-navigation] willSetRoot listener threw an error.', error);
+				}
 			}
 		});
 		NativeEvent.didSetRoot(() => {
 			for (const listener of this.listeners.slice()) {
-				listener.didSetRoot?.();
+				try {
+					listener.didSetRoot?.();
+				} catch (error) {
+					console.error('[hybrid-navigation] didSetRoot listener threw an error.', error);
+				}
 			}
 		});
 	}

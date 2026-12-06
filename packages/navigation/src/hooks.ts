@@ -1,6 +1,12 @@
-import { useContext, useEffect, useEffectEvent, useLayoutEffect, useState } from 'react';
+import {
+	useCallback,
+	useContext,
+	useEffect,
+	useEffectEvent,
+	useLayoutEffect,
+	useSyncExternalStore,
+} from 'react';
 import { registerExitHandler } from './handler/SceneExitHandler';
-import Navigation from './Navigation';
 import { Navigator, NavigationContext } from './Navigator';
 import type {
 	BeforeRemoveListener,
@@ -23,48 +29,39 @@ export function useNavigator<Name extends RouteName = RouteName>(): Navigator<Na
 	return navigator;
 }
 
-export function useSceneState(): SceneLifecycleState {
+const selectSceneState = (state: SceneLifecycleState) => state;
+const selectSceneVisible = (state: SceneLifecycleState) => state === 'visible';
+
+function useSceneLifecycleStore<T>(selector: (state: SceneLifecycleState) => T): T {
 	const navigator = useNavigator();
-	const [state, setState] = useState<SceneLifecycleState>(() =>
-		Navigation.getSceneState(navigator.sceneId),
+	const subscribe = useCallback(
+		(onStoreChange: () => void) => {
+			const subscription = navigator.addLifecycleListener(onStoreChange);
+			return () => {
+				subscription.remove();
+			};
+		},
+		[navigator],
 	);
+	const getSnapshot = useCallback(
+		() => selector(navigator.lifecycleState),
+		[navigator, selector],
+	);
+	return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+}
 
-	useEffect(() => {
-		setState(Navigation.getSceneState(navigator.sceneId));
-		const subscription = Navigation.addLifecycleListener(navigator.sceneId, nextState => {
-			setState(nextState);
-		});
-		return () => {
-			subscription.remove();
-		};
-	}, [navigator.sceneId]);
-
-	return state;
+export function useSceneState(): SceneLifecycleState {
+	return useSceneLifecycleStore(selectSceneState);
 }
 
 export function useSceneVisible(): boolean {
-	const navigator = useNavigator();
-	const [visible, setVisible] = useState<boolean>(
-		() => Navigation.getSceneState(navigator.sceneId) === 'visible',
-	);
-
-	useEffect(() => {
-		setVisible(Navigation.getSceneState(navigator.sceneId) === 'visible');
-		const subscription = Navigation.addLifecycleListener(navigator.sceneId, nextState => {
-			setVisible(nextState === 'visible');
-		});
-		return () => {
-			subscription.remove();
-		};
-	}, [navigator.sceneId]);
-
-	return visible;
+	return useSceneLifecycleStore(selectSceneVisible);
 }
 
 export function useSceneExitHandler(handler: SceneExitHandler | null | undefined) {
 	const navigator = useNavigator();
 	const enabled = Boolean(handler);
-	const exitTimeoutMs = handler?.exitTimeoutMs;
+	const getExitTimeoutMs = useEffectEvent(() => handler?.exitTimeoutMs);
 	const onExit = useEffectEvent(() => handler?.onExit());
 	const onRestore = useEffectEvent((reason: SceneExitRestoreReason) => {
 		handler?.onRestore?.(reason);
@@ -77,9 +74,11 @@ export function useSceneExitHandler(handler: SceneExitHandler | null | undefined
 		return registerExitHandler(navigator.sceneId, {
 			onExit: () => onExit(),
 			onRestore: reason => onRestore(reason),
-			...(exitTimeoutMs !== undefined ? { exitTimeoutMs } : {}),
+			get exitTimeoutMs() {
+				return getExitTimeoutMs();
+			},
 		});
-	}, [enabled, exitTimeoutMs, navigator.sceneId]);
+	}, [enabled, navigator.sceneId]);
 }
 
 export function useBeforeRemove(
@@ -96,15 +95,14 @@ export function useBeforeRemove(
 			return;
 		}
 		const actions = actionsKey?.split(',').filter(Boolean) as BeforeRemoveOptions['actions'];
-		const subscription = Navigation.addBeforeRemoveListener(
-			navigator.sceneId,
+		const subscription = navigator.addBeforeRemoveListener(
 			event => eventCallback(event),
 			actions ? { actions } : undefined,
 		);
 		return () => {
 			subscription.remove();
 		};
-	}, [enabled, navigator.sceneId, actionsKey]);
+	}, [enabled, navigator, actionsKey]);
 }
 
 export function useVisibleEffect(callback: VisibleEffectCallback) {
@@ -114,6 +112,13 @@ export function useVisibleEffect(callback: VisibleEffectCallback) {
 	useEffect(() => {
 		let active = false;
 		let cleanup: ReturnType<VisibleEffectCallback>;
+		function runCleanup() {
+			const prevCleanup = cleanup;
+			cleanup = undefined;
+			if (typeof prevCleanup === 'function') {
+				prevCleanup();
+			}
+		}
 		function update(state: SceneLifecycleState) {
 			const visible = state === 'visible';
 			if (active === visible) return;
@@ -121,15 +126,19 @@ export function useVisibleEffect(callback: VisibleEffectCallback) {
 			if (visible) {
 				cleanup = event();
 			} else {
-				if (typeof cleanup === 'function') cleanup();
-				cleanup = undefined;
+				runCleanup();
 			}
 		}
-		const subscription = Navigation.addLifecycleListener(navigator.sceneId, update);
-		update(navigator.lifecycleState);
+		const subscription = navigator.addLifecycleListener(update);
+		try {
+			update(navigator.lifecycleState);
+		} catch (error) {
+			subscription.remove();
+			throw error;
+		}
 		return () => {
 			subscription.remove();
-			if (typeof cleanup === 'function') cleanup();
+			runCleanup();
 		};
 	}, [navigator]);
 }

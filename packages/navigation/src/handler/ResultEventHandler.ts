@@ -1,8 +1,11 @@
 import type { CancelReason, NavigationResult, ResultMap } from '../Route';
 import NativeEvent from '../NativeEvent';
 import NativeNavigation from '../NativeNavigation';
+import { lifecycleHandler } from './LifecycleEventHandler';
 
-export const { RESULT_CANCEL, RESULT_OK, RESULT_BLOCK } = NativeNavigation.getConstants();
+const nativeConstants = NativeNavigation.getConstants();
+export const RESULT_OK = nativeConstants.RESULT_OK;
+export const RESULT_CANCEL = 0 as const;
 
 export type ResultEventListener<T = unknown> = (result: NavigationResult<T>) => void;
 export type PreparedResult<T = unknown> = {
@@ -11,21 +14,28 @@ export type PreparedResult<T = unknown> = {
 };
 
 export default class ResultEventHandler {
-	private listenerRecords: Record<string, Record<number, Array<ResultEventListener<any>>>> = {};
+	private listenerRecords = new Map<string, Map<number, Array<ResultEventListener<any>>>>();
 
 	handleComponentResult() {
 		NativeEvent.onResult(({ sceneId, requestCode, resultCode, resultData }) => {
-			const listeners = this.listenerRecords[sceneId]?.[requestCode];
-			if (listeners) {
-				delete this.listenerRecords[sceneId][requestCode];
-				if (Object.keys(this.listenerRecords[sceneId]).length === 0) {
-					delete this.listenerRecords[sceneId];
+			const sceneRecords = this.listenerRecords.get(sceneId);
+			const listeners = sceneRecords?.get(requestCode);
+			if (listeners && sceneRecords) {
+				sceneRecords.delete(requestCode);
+				if (sceneRecords.size === 0) {
+					this.listenerRecords.delete(sceneId);
 				}
 				const result: NavigationResult<any> =
 					resultCode === RESULT_CANCEL
-						? { status: 'cancel', code: RESULT_CANCEL, reason: 'dismissed' }
-						: { status: 'ok', code: resultCode, data: resultData };
-				listeners.forEach(l => l(result));
+						? { status: 'cancel', code: 0, reason: 'dismissed' }
+						: { status: 'ok', code: resultCode, data: resultData ?? null };
+				for (const listener of listeners.slice()) {
+					try {
+						listener(result);
+					} catch (error) {
+						console.error('[hybrid-navigation] Result listener threw an error.', error);
+					}
+				}
 			}
 		});
 	}
@@ -35,15 +45,19 @@ export default class ResultEventHandler {
 		requestCode: number,
 		listener: ResultEventListener<any>,
 	) {
-		if (!this.listenerRecords[sceneId]) {
-			this.listenerRecords[sceneId] = {};
+		let sceneRecords = this.listenerRecords.get(sceneId);
+		if (!sceneRecords) {
+			sceneRecords = new Map();
+			this.listenerRecords.set(sceneId, sceneRecords);
 		}
 
-		if (!this.listenerRecords[sceneId][requestCode]) {
-			this.listenerRecords[sceneId][requestCode] = [];
+		let listeners = sceneRecords.get(requestCode);
+		if (!listeners) {
+			listeners = [];
+			sceneRecords.set(requestCode, listeners);
 		}
 
-		this.listenerRecords[sceneId][requestCode].push(listener);
+		listeners.push(listener);
 	}
 
 	private removeResultEventListener(
@@ -51,55 +65,79 @@ export default class ResultEventHandler {
 		requestCode: number,
 		listener: ResultEventListener<any>,
 	) {
-		const sceneRecords = this.listenerRecords[sceneId];
-		const listeners = sceneRecords?.[requestCode];
-		if (!listeners) {
+		const sceneRecords = this.listenerRecords.get(sceneId);
+		const listeners = sceneRecords?.get(requestCode);
+		if (!listeners || !sceneRecords) {
 			return;
 		}
 
-		const nextListeners = listeners.filter(l => l !== listener);
-		if (nextListeners.length > 0) {
-			sceneRecords[requestCode] = nextListeners;
-		} else {
-			delete sceneRecords[requestCode];
-			if (Object.keys(sceneRecords).length === 0) {
-				delete this.listenerRecords[sceneId];
+		const index = listeners.indexOf(listener);
+		if (index >= 0) {
+			listeners.splice(index, 1);
+		}
+		if (listeners.length === 0) {
+			sceneRecords.delete(requestCode);
+			if (sceneRecords.size === 0) {
+				this.listenerRecords.delete(sceneId);
 			}
 		}
 	}
 
 	invalidateResultEventListener(sceneId: string, reason: CancelReason = 'unmounted') {
-		const sceneRecords = this.listenerRecords[sceneId];
+		const sceneRecords = this.listenerRecords.get(sceneId);
 		if (!sceneRecords) {
 			return;
 		}
-		delete this.listenerRecords[sceneId];
+		this.listenerRecords.delete(sceneId);
 		const cancelled: NavigationResult<never> = {
 			status: 'cancel',
 			code: RESULT_CANCEL,
 			reason,
 		};
-		for (const listeners of Object.values(sceneRecords)) {
-			listeners.forEach(l => l(cancelled));
+		for (const listeners of sceneRecords.values()) {
+			for (const listener of listeners.slice()) {
+				try {
+					listener(cancelled);
+				} catch (error) {
+					console.error('[hybrid-navigation] Result listener threw an error.', error);
+				}
+			}
 		}
 	}
 
 	invalidateAll(reason: CancelReason = 'root_reset') {
 		const allRecords = this.listenerRecords;
-		this.listenerRecords = {};
+		this.listenerRecords = new Map();
 		const cancelled: NavigationResult<never> = {
 			status: 'cancel',
 			code: RESULT_CANCEL,
 			reason,
 		};
-		for (const sceneRecords of Object.values(allRecords)) {
-			for (const listeners of Object.values(sceneRecords)) {
-				listeners.forEach(l => l(cancelled));
+		for (const sceneRecords of allRecords.values()) {
+			for (const listeners of sceneRecords.values()) {
+				for (const listener of listeners.slice()) {
+					try {
+						listener(cancelled);
+					} catch (error) {
+						console.error('[hybrid-navigation] Result listener threw an error.', error);
+					}
+				}
 			}
 		}
 	}
 
 	prepareResult<T = unknown>(sceneId: string, requestCode: number): PreparedResult<T> {
+		if (lifecycleHandler.getSceneState(sceneId) === 'destroyed') {
+			return {
+				promise: Promise.resolve({
+					status: 'cancel',
+					code: RESULT_CANCEL,
+					reason: 'unmounted',
+				}),
+				cancel: () => {},
+			};
+		}
+
 		let settled = false;
 		let listenerRef: ResultEventListener<T> | undefined;
 		const promise = new Promise<NavigationResult<T>>(resolve => {
@@ -153,10 +191,6 @@ export default class ResultEventHandler {
 	): void {
 		const normalized = this.normalizePendingResult({ code: resultCode, data });
 		NativeNavigation.setResult(sceneId, normalized.code, normalized.data);
-	}
-
-	waitResult<T = unknown>(sceneId: string, requestCode: number): Promise<NavigationResult<T>> {
-		return this.prepareResult<T>(sceneId, requestCode).promise;
 	}
 }
 

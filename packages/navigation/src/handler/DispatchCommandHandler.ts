@@ -1,8 +1,8 @@
 import NativeNavigation, { DispatchResultWire } from '../NativeNavigation';
 import { NavigationItem } from '../Options';
-import type { DispatchResult, DispatchResultCode, Layout } from '../Route';
-import { leaveGuardHandler, BEFORE_REMOVE_SOURCE_PROP } from './LeaveGuardHandler';
-import { closeWithExitHandler } from './SceneExitHandler';
+import type { DispatchResult, DispatchResultCode } from '../Route';
+import { leaveGuardHandler, type DispatchGuardOptions } from './LeaveGuardHandler';
+import { closeWithExitHandler, getPendingExit } from './SceneExitHandler';
 
 const VALID_DISPATCH_CODES = new Set<DispatchResultCode>([
 	'ok',
@@ -41,7 +41,6 @@ export interface DispatchParams {
 	moduleName?: string;
 	from?: string | number;
 	to?: string | number;
-	layout?: Layout;
 	popToRoot?: boolean;
 	requestCode?: number;
 	props?: object;
@@ -62,14 +61,21 @@ export type NavigationInterceptor = (
 ) => boolean | Promise<boolean>;
 
 export default class DispatchCommandHandler {
-	private interceptors: NavigationInterceptor[] = [];
+	private interceptors: Array<{ fn: NavigationInterceptor }> = [];
 
 	async dispatch(
 		sceneId: string,
 		action: string,
 		params: DispatchParams,
+		options?: DispatchGuardOptions,
 	): Promise<DispatchResult> {
-		return leaveGuardHandler.middleware(sceneId, action, params, this.dispatchApproved);
+		if (action === 'close') {
+			const pendingExit = getPendingExit(sceneId);
+			if (pendingExit) {
+				return pendingExit;
+			}
+		}
+		return leaveGuardHandler.middleware(sceneId, action, params, this.dispatchApproved, options);
 	}
 
 	private dispatchApproved = async (
@@ -77,7 +83,6 @@ export default class DispatchCommandHandler {
 		action: string,
 		params: DispatchParams,
 	): Promise<DispatchResult> => {
-		const { [BEFORE_REMOVE_SOURCE_PROP]: _source, ...nativeParams } = params;
 		const { from, to, props } = params;
 		const intercepted = await this.intercept(action, {
 			sceneId,
@@ -90,16 +95,30 @@ export default class DispatchCommandHandler {
 			return { ok: false, code: 'intercepted' };
 		}
 		const dispatchNative = async () =>
-			normalizeDispatchResult(await NativeNavigation.dispatch(sceneId, action, nativeParams));
-		const closingOwnLayer = params.target === 'self' && (action === 'dismiss' || action === 'hideModal');
-		return action === 'close' || closingOwnLayer
-			? closeWithExitHandler(sceneId, dispatchNative)
-			: dispatchNative();
+			normalizeDispatchResult(await NativeNavigation.dispatch(sceneId, action, params));
+		if (action === 'close') {
+			return closeWithExitHandler(sceneId, dispatchNative);
+		}
+		if (action === 'dismiss') {
+			const pendingExit = getPendingExit(sceneId);
+			if (pendingExit && params.target !== 'presented') {
+				const plan = await NativeNavigation.planRemoval(sceneId, 'dismiss', params);
+				if (
+					plan.status === 'ok' &&
+					plan.dismissTarget === 'self' &&
+					plan.sceneIds.length === 1 &&
+					plan.sceneIds[0] === sceneId
+				) {
+					return pendingExit;
+				}
+			}
+		}
+		return dispatchNative();
 	};
 
 	private async intercept(action: string, params: InterceptParams): Promise<boolean> {
-		for (const interceptor of this.interceptors.slice()) {
-			const result = interceptor(action, params);
+		for (const { fn } of this.interceptors.slice()) {
+			const result = fn(action, params);
 			const intercepted = result instanceof Promise ? await result : result;
 			if (intercepted) {
 				return true;
@@ -108,12 +127,15 @@ export default class DispatchCommandHandler {
 		return false;
 	}
 
-	addInterceptor(interceptor: NavigationInterceptor) {
-		this.interceptors.push(interceptor);
-	}
-
-	removeInterceptor(interceptor: NavigationInterceptor) {
-		this.interceptors = this.interceptors.filter(item => item !== interceptor);
+	addInterceptor(interceptor: NavigationInterceptor): () => void {
+		const entry = { fn: interceptor };
+		this.interceptors.push(entry);
+		return () => {
+			const index = this.interceptors.indexOf(entry);
+			if (index >= 0) {
+				this.interceptors.splice(index, 1);
+			}
+		};
 	}
 }
 

@@ -1,4 +1,12 @@
-import { LayoutMode, RouteGraph, RouteHandler, RouteHandleResult, RouteInfo } from '../Route';
+import {
+	LayoutMode,
+	RouteGraph,
+	RouteHandler,
+	RouteHandleResult,
+	RouteInfo,
+	RouteProcessContext,
+} from '../Route';
+import { pushRouteChain, resolveProcessContext } from './helpers';
 
 export interface ScreenGraph extends RouteGraph {
 	layout: 'screen';
@@ -14,10 +22,9 @@ export function isScreenGraph(graph: RouteGraph): graph is ScreenGraph {
 function extractModuleNames(graph: RouteGraph, set: string[]) {
 	if (isScreenGraph(graph)) {
 		set.push(graph.moduleName);
-	} else {
-		const children = graph.children!;
-		for (let i = 0; i < children.length; i++) {
-			extractModuleNames(children[i], set);
+	} else if (Array.isArray(graph.children)) {
+		for (let i = 0; i < graph.children.length; i++) {
+			extractModuleNames(graph.children[i], set);
 		}
 	}
 }
@@ -31,15 +38,35 @@ export function isTargetLocateIn(graph: RouteGraph, target: RouteInfo) {
 }
 
 export class ScreenRouteHandler implements RouteHandler {
-	process(graph: RouteGraph, target: RouteInfo): Promise<RouteHandleResult> {
+	async process(
+		graph: RouteGraph,
+		target: RouteInfo,
+		context?: RouteProcessContext,
+	): Promise<RouteHandleResult> {
 		if (!isScreenGraph(graph)) {
 			throw new Error(`${graph} is Not a ScreenGraph`);
 		}
 
 		if (graph.moduleName === target.moduleName) {
-			return Promise.resolve([true, null, { ok: true, code: 'ok' }]);
+			return [true, null, { ok: true, code: 'ok' }];
 		}
 
-		return Promise.resolve([false, graph]);
+		const depIndex = target.dependencies.lastIndexOf(graph.moduleName);
+		if (depIndex >= 0) {
+			const resolved = await resolveProcessContext(context);
+			if (!resolved.ok) {
+				return [true, null, resolved.result];
+			}
+			const result = await pushRouteChain(
+				graph.sceneId,
+				graph.moduleName,
+				target.dependencies.slice(depIndex + 1),
+				target,
+				resolved.context,
+			);
+			return [true, null, result];
+		}
+
+		return [false, graph];
 	}
 }

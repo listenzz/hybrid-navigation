@@ -22,12 +22,16 @@ export class TabsRouteHandler implements RouteHandler {
 		}
 
 		const { children, selectedIndex } = graph;
+		if (!Array.isArray(children) || children.length === 0) {
+			return [false, graph];
+		}
 
 		for (let i = 0; i < children.length; i++) {
 			if (isTargetLocateIn(children[i], target)) {
 				if (selectedIndex !== i) {
+					const dispatchSceneId = children[selectedIndex]?.sceneId ?? graph.sceneId;
 					const result = await Navigation.dispatch(
-						children[selectedIndex].sceneId,
+						dispatchSceneId,
 						'switchTab',
 						{
 							from: selectedIndex,

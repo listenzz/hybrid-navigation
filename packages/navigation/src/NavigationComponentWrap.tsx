@@ -1,5 +1,4 @@
 import React, { useEffect } from 'react';
-import type { NavigationItem } from './Options';
 import type { HasTypedRoutes, InitialMetrics, RouteName, RoutePropsOf } from './Route';
 import { Navigator, NavigationContext } from './Navigator';
 import NativeNavigation from './NativeNavigation';
@@ -9,6 +8,7 @@ export type NavigationProps<Name extends RouteName = RouteName> = (HasTypedRoute
 	: Record<string, any>) & {
 	navigator: Navigator<Name>;
 	initialMetrics?: InitialMetrics;
+	tabBarInset?: number;
 	sceneId: string;
 };
 
@@ -49,20 +49,5 @@ export function withNavigation(moduleName: string) {
 
 		FC.displayName = `withNavigation(${getDisplayName(WrappedComponent)})`;
 		return FC;
-	};
-}
-
-export function withNavigationItem(item: NavigationItem) {
-	return function (WrappedComponent: React.ComponentType<any>): React.ComponentType<any> {
-		const navigationItem = (WrappedComponent as any).navigationItem;
-		if (navigationItem) {
-			(WrappedComponent as any).navigationItem = {
-				...navigationItem,
-				...item,
-			};
-		} else {
-			(WrappedComponent as any).navigationItem = item;
-		}
-		return WrappedComponent;
 	};
 }

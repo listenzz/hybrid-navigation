@@ -3,13 +3,20 @@ import { createContext } from 'react';
 import store from './store';
 import NativeNavigation from './NativeNavigation';
 import { dispatchHandler } from './handler/DispatchCommandHandler';
-import { lifecycleHandler } from './handler/LifecycleEventHandler';
-import { RESULT_BLOCK, resultHandler } from './handler/ResultEventHandler';
+import { leaveGuardHandler } from './handler/LeaveGuardHandler';
+import {
+	lifecycleHandler,
+	type SceneLifecycleListener,
+} from './handler/LifecycleEventHandler';
+import { resultHandler } from './handler/ResultEventHandler';
+import { isSceneCoveredInLayers } from './routeGraph';
+import type { NavigationSubscription } from './Navigation';
 import type { NavigationOption, TabBarStyle, TabItemInfo } from './Options';
 import type {
+	BeforeRemoveListener,
+	BeforeRemoveOptions,
 	CloseSelfOptions,
 	DispatchResult,
-	Layout,
 	NavigationResult,
 	RouteName,
 	RouteResultOf,
@@ -39,7 +46,11 @@ export class Navigator<CurrentRoute extends RouteName = RouteName> {
 	): Promise<Navigator<Name> | undefined> {
 		const sceneId = await NativeNavigation.findSceneIdByModuleName(moduleName);
 		if (sceneId) {
-			return Navigator.of<Name>(sceneId);
+			const navigator = Navigator.of<Name>(sceneId);
+			if (!navigator.moduleName) {
+				navigator.moduleName = moduleName;
+			}
+			return navigator;
 		}
 	}
 
@@ -48,7 +59,11 @@ export class Navigator<CurrentRoute extends RouteName = RouteName> {
 		if (!route) {
 			return undefined;
 		}
-		return Navigator.of(route.sceneId);
+		const navigator = Navigator.of(route.sceneId);
+		if (!navigator.moduleName && route.moduleName) {
+			navigator.moduleName = route.moduleName;
+		}
+		return navigator;
 	}
 
 	constructor(public sceneId: string, public moduleName?: string) {}
@@ -79,7 +94,7 @@ export class Navigator<CurrentRoute extends RouteName = RouteName> {
 			if (warnOnFailure) {
 				console.warn(warnOnFailure(result.code));
 			}
-			return { status: 'blocked', code: RESULT_BLOCK, reason: result.code };
+			return { status: 'blocked', reason: result.code };
 		}
 		return promise;
 	};
@@ -95,15 +110,6 @@ export class Navigator<CurrentRoute extends RouteName = RouteName> {
 			to: moduleName,
 			props: props as object,
 			options,
-		});
-	};
-
-	pushLayout = async <T = unknown>(
-		layout: Layout,
-	): Promise<NavigationResult<T>> => {
-		return this.dispatchForResult<T>('pushLayout', {
-			from: this.moduleName,
-			layout,
 		});
 	};
 
@@ -156,19 +162,6 @@ export class Navigator<CurrentRoute extends RouteName = RouteName> {
 		);
 	};
 
-	presentLayout = async <T = unknown>(
-		layout: Layout,
-	): Promise<NavigationResult<T>> => {
-		return this.dispatchForResult<T>(
-			'presentLayout',
-			{
-				layout,
-				from: this.moduleName,
-			},
-			code => `presentLayout from:${this.moduleName} failed (${code}).`,
-		);
-	};
-
 	dismiss = (): Promise<DispatchResult> =>
 		dispatchHandler.dispatch(this.sceneId, 'dismiss', { from: this.moduleName });
 
@@ -197,39 +190,20 @@ export class Navigator<CurrentRoute extends RouteName = RouteName> {
 		);
 	};
 
-	showModalLayout = async <T = unknown>(
-		layout: Layout,
-	): Promise<NavigationResult<T>> => {
-		return this.dispatchForResult<T>(
-			'showModalLayout',
-			{
-				from: this.moduleName,
-				layout,
-			},
-			code => `showModalLayout from:${this.moduleName} failed (${code}).`,
-		);
-	};
-
-	hideModal = (): Promise<DispatchResult> =>
-		dispatchHandler.dispatch(this.sceneId, 'hideModal', { from: this.moduleName });
-
 	setResult = (
 		resultCode: number,
 		data: SetResultData<CurrentRoute> | null = null,
 	): void => resultHandler.setResult(this.sceneId, resultCode, data);
 
-	switchTab = async (
+	switchTab = (
 		target: number | string,
 		popToRoot: boolean = false,
-	): Promise<DispatchResult> => {
-		const from = await NativeNavigation.currentTab(this.sceneId);
-		return dispatchHandler.dispatch(this.sceneId, 'switchTab', {
-			from,
+	): Promise<DispatchResult> =>
+		dispatchHandler.dispatch(this.sceneId, 'switchTab', {
+			from: this.moduleName,
 			to: target,
-			...(typeof target === 'string' && { tabKey: target }),
 			popToRoot,
 		});
-	};
 
 	toggleMenu = (): Promise<DispatchResult> =>
 		dispatchHandler.dispatch(this.sceneId, 'toggleMenu', {
@@ -259,5 +233,29 @@ export class Navigator<CurrentRoute extends RouteName = RouteName> {
 		NativeNavigation.setTabItem(this.sceneId, items);
 	};
 
-	isStackRoot = () => NativeNavigation.isStackRoot(this.sceneId);
+	isStackRoot = (): Promise<boolean> => NativeNavigation.isStackRoot(this.sceneId);
+
+	currentTab = (): Promise<number> => NativeNavigation.currentTab(this.sceneId);
+
+	isCovered = async (): Promise<boolean> => {
+		try {
+			const { layers } = await NativeNavigation.navigationSnapshot();
+			return isSceneCoveredInLayers(layers, this.sceneId);
+		} catch {
+			return false;
+		}
+	};
+
+	addLifecycleListener = (listener: SceneLifecycleListener): NavigationSubscription => {
+		const remove = lifecycleHandler.addLifecycleListener(this.sceneId, listener);
+		return { remove };
+	};
+
+	addBeforeRemoveListener = (
+		listener: BeforeRemoveListener,
+		options?: BeforeRemoveOptions,
+	): NavigationSubscription => {
+		const remove = leaveGuardHandler.addListener(this.sceneId, listener, options);
+		return { remove };
+	};
 }

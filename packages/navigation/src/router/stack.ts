@@ -1,4 +1,5 @@
 import { ScreenGraph, isScreenGraph, isTargetLocateIn } from './screen';
+import { checkRootSnapshot, pushRouteChain, resolveProcessContext } from './helpers';
 import {
 	DispatchResult,
 	LayoutMode,
@@ -6,6 +7,7 @@ import {
 	RouteHandler,
 	RouteHandleResult,
 	RouteInfo,
+	RouteProcessContext,
 } from '../Route';
 import Navigation from '../Navigation';
 
@@ -21,7 +23,11 @@ export function isStackGraph(graph: RouteGraph): graph is StackGraph {
 }
 
 export class StackRouteHandler implements RouteHandler {
-	async process(graph: RouteGraph, target: RouteInfo): Promise<RouteHandleResult> {
+	async process(
+		graph: RouteGraph,
+		target: RouteInfo,
+		context?: RouteProcessContext,
+	): Promise<RouteHandleResult> {
 		if (!isStackGraph(graph)) {
 			throw new Error(`${graph} is Not a StackGraph`);
 		}
@@ -31,16 +37,13 @@ export class StackRouteHandler implements RouteHandler {
 		for (let i = children.length - 1; i > -1; i--) {
 			const childGraph = children[i];
 			if (isTargetLocateIn(childGraph, target)) {
+				const isTop = i === children.length - 1;
 				if (isScreenGraph(childGraph)) {
-					const result = await this.navigateTo(
-						childGraph,
-						target,
-						i === children.length - 1,
-					);
+					const result = await this.navigateTo(childGraph, target, isTop, context);
 					return [true, null, result];
 				}
 
-				const popResult = await this.popToIfNeeded(childGraph, i === children.length - 1);
+				const popResult = await this.popToIfNeeded(childGraph, isTop);
 				if (!popResult.ok) {
 					return [true, null, popResult];
 				}
@@ -67,6 +70,7 @@ export class StackRouteHandler implements RouteHandler {
 		childGraph: ScreenGraph,
 		target: RouteInfo,
 		isLastChildAtStack: boolean,
+		context?: RouteProcessContext,
 	): Promise<DispatchResult> {
 		const { moduleName, dependencies, props, options } = target;
 		const expectations = [...dependencies, moduleName];
@@ -74,9 +78,7 @@ export class StackRouteHandler implements RouteHandler {
 		const pendings = expectations.slice(index + 1);
 		const sceneId = childGraph.sceneId;
 
-		const moduleExisting = pendings.length === 0;
-
-		if (moduleExisting) {
+		if (pendings.length === 0) {
 			const hasProps = props && Object.keys(props).length > 0;
 			const hasOptions = options && Object.keys(options).length > 0;
 			if (!hasProps && !hasOptions) {
@@ -88,57 +90,42 @@ export class StackRouteHandler implements RouteHandler {
 					});
 				}
 				return { ok: true, code: 'ok' };
-			} else {
-				return await Navigation.dispatch(sceneId, 'redirectTo', {
-					moduleName,
-					from: childGraph.moduleName,
-					to: moduleName,
-					props,
-					options,
-				});
 			}
+			return await Navigation.dispatch(sceneId, 'redirectTo', {
+				moduleName,
+				from: childGraph.moduleName,
+				to: moduleName,
+				props,
+				options,
+			});
 		}
+
+		const resolved = await resolveProcessContext(context);
+		if (!resolved.ok) {
+			return resolved.result;
+		}
+		const resolvedContext = resolved.context;
 
 		const popResult = await this.popToIfNeeded(childGraph, isLastChildAtStack);
 		if (!popResult.ok) {
 			return popResult;
 		}
-		const finalAction =
-			target.mode === 'present'
-				? 'present'
-				: target.mode === 'modal'
-					? 'showModal'
-					: 'push';
-		let currentSceneId = sceneId;
-		let fromModule = childGraph.moduleName;
-		let lastResult: DispatchResult = { ok: true, code: 'ok' };
-		for (let i = 0; i < pendings.length; i++) {
-			const isLast = i === pendings.length - 1;
-			const targetModule = isLast ? moduleName : pendings[i];
-			lastResult = isLast
-				? await Navigation.dispatch(currentSceneId, finalAction, {
-						moduleName,
-						from: fromModule,
-						to: moduleName,
-						props,
-						options,
-					})
-				: await Navigation.dispatch(currentSceneId, 'push', {
-						moduleName: targetModule,
-						from: fromModule,
-						to: targetModule,
-					});
-			if (!lastResult.ok) {
-				return lastResult;
-			}
-			fromModule = targetModule;
-			if (!isLast) {
-				const current = await Navigation.currentRoute();
-				if (current?.sceneId) {
-					currentSceneId = current.sceneId;
-				}
+		if (!isLastChildAtStack) {
+			const check = await checkRootSnapshot(
+				resolvedContext.rootGeneration,
+				resolvedContext.isSuperseded,
+			);
+			if (!check.ok) {
+				return check.result;
 			}
 		}
-		return lastResult;
+
+		return await pushRouteChain(
+			sceneId,
+			childGraph.moduleName,
+			pendings.slice(0, -1),
+			target,
+			resolvedContext,
+		);
 	}
 }

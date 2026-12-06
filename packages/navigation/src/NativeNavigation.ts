@@ -15,7 +15,6 @@ export interface Route {
 	moduleName: string;
 	mode: LayoutMode;
 	presentingId: string | null;
-	requestCode: number;
 }
 
 export interface NavigationSnapshot {
@@ -31,11 +30,17 @@ export interface RouteGraph {
 	children?: RouteGraph[];
 }
 
+export interface RemovalPlanWire {
+	status: string;
+	sceneIds: string[];
+	effectiveAction?: string;
+	dismissTarget?: string;
+}
+
 export interface Spec extends TurboModule {
 	getConstants: () => {
 		RESULT_OK: number;
 		RESULT_CANCEL: number;
-		RESULT_BLOCK: number;
 	};
 
 	startRegisterReactComponent: () => void;
@@ -53,15 +58,22 @@ export interface Spec extends TurboModule {
 		action: string,
 		params: CodegenTypes.UnsafeObject,
 	) => Promise<DispatchResultWire>;
+	planRemoval: (
+		sceneId: string,
+		action: string,
+		params: CodegenTypes.UnsafeObject,
+	) => Promise<RemovalPlanWire>;
 	currentTab: (sceneId: string) => Promise<number>;
 	isStackRoot: (sceneId: string) => Promise<boolean>;
 	findSceneIdByModuleName: (moduleName: string) => Promise<string | null>;
 	currentRoute: () => Promise<Route | null>;
-	/** @deprecated Use navigationSnapshot() and read its layers. */
-	routeGraph: () => Promise<RouteGraph[]>;
 	navigationSnapshot: () => Promise<NavigationSnapshot>;
 
-	setBeforeRemoveEnabled: (sceneId: string, enabled: boolean) => void;
+	setBeforeRemovePolicy: (
+		sceneId: string,
+		interceptPop: boolean,
+		interceptDismiss: boolean,
+	) => void;
 	setDefaultOptions: (options: CodegenTypes.UnsafeObject) => void;
 	updateOptions: (sceneId: string, options: CodegenTypes.UnsafeObject) => void;
 	updateTabBar: (sceneId: string, item: CodegenTypes.UnsafeObject) => void;

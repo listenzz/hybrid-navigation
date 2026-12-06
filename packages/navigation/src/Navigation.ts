@@ -1,40 +1,32 @@
 import type React from 'react';
 import { AppRegistry, ComponentProvider } from 'react-native';
 
-import type { DefaultOptions, NavigationOption, TabBarStyle, TabItemInfo } from './Options';
+import type { DefaultOptions } from './Options';
 import type {
-	BeforeRemoveListener,
-	BeforeRemoveOptions,
 	DispatchResult,
 	Layout,
-	NavigationResult,
 	NavigationSnapshot,
-	ResultMap,
 	Route,
 	RouteConfig,
-	RouteGraph,
 	RouteName,
-	SceneLifecycleState,
 	SetRootOptions,
 } from './Route';
 
 import { layoutHandler, RootLayoutListener } from './handler/LayoutCommandHandler';
 import { dispatchHandler } from './handler/DispatchCommandHandler';
-import {
-	RESULT_BLOCK,
-	RESULT_CANCEL,
-	RESULT_OK,
-	resultHandler,
-} from './handler/ResultEventHandler';
+import { RESULT_CANCEL, RESULT_OK, resultHandler } from './handler/ResultEventHandler';
 import {
 	GlobalSceneLifecycleListener,
 	lifecycleHandler,
-	SceneLifecycleListener,
 } from './handler/LifecycleEventHandler';
 
-import { leaveGuardHandler, BEFORE_REMOVE_SOURCE_PROP } from './handler/LeaveGuardHandler';
+import { leaveGuardHandler } from './handler/LeaveGuardHandler';
+import {
+	cleanupSceneExitHandler,
+	clearExitHandlers,
+	setExitHandlerPresenceListener,
+} from './handler/SceneExitHandler';
 import NativeNavigation from './NativeNavigation';
-import { isSceneCoveredInLayers } from './sceneCoverage';
 import store from './store';
 import { withNavigation } from './NavigationComponentWrap';
 import {
@@ -55,7 +47,7 @@ export type {
 } from './handler/LifecycleEventHandler';
 export type { RootLayoutListener } from './handler/LayoutCommandHandler';
 
-export { RESULT_CANCEL, RESULT_OK, RESULT_BLOCK };
+export { RESULT_CANCEL, RESULT_OK };
 
 export type NavigationSubscription = {
 	remove: () => void;
@@ -72,56 +64,45 @@ export interface Navigation {
 		routeConfig?: RouteConfig,
 	): void;
 
-	addLifecycleListener(sceneId: string, listener: SceneLifecycleListener): NavigationSubscription;
-	addGlobalLifecycleListener(listener: GlobalSceneLifecycleListener): NavigationSubscription;
-	getSceneState(sceneId: string): SceneLifecycleState;
-
-	dispatch(sceneId: string, action: string, params?: DispatchParams): Promise<DispatchResult>;
-	addInterceptor(interceptor: NavigationInterceptor): NavigationSubscription;
-	setResult<T extends ResultMap = ResultMap>(
-		sceneId: string,
-		resultCode: number,
-		data?: T | null,
-	): void;
-	result<T = unknown>(sceneId: string, requestCode: number): Promise<NavigationResult<T>>;
+	setDefaultOptions(options: DefaultOptions): void;
 	setRoot(layout: Layout, options?: SetRootOptions): Promise<DispatchResult>;
 	addRootLayoutUpdateListener(
 		willSetRoot?: RootLayoutListener,
 		didSetRoot?: RootLayoutListener,
 	): NavigationSubscription;
 
-	currentTab(sceneId: string): Promise<number>;
-	findSceneIdByModuleName(moduleName: RouteName): Promise<string | null>;
-	isStackRoot(sceneId: string): Promise<boolean>;
+	dispatch(sceneId: string, action: string, params?: DispatchParams): Promise<DispatchResult>;
+	addInterceptor(interceptor: NavigationInterceptor): NavigationSubscription;
+
 	currentRoute(): Promise<Route | null>;
 	navigationSnapshot(): Promise<NavigationSnapshot>;
-	addBeforeRemoveListener(
-		sceneId: string,
-		listener: BeforeRemoveListener,
-		options?: BeforeRemoveOptions,
-	): NavigationSubscription;
-	isSceneCovered(sceneId: string): Promise<boolean>;
-	/** @deprecated Use (await navigationSnapshot()).layers instead. */
-	routeGraph(): Promise<RouteGraph[]>;
-
-	setDefaultOptions(options: DefaultOptions): void;
-	updateOptions(sceneId: string, options: NavigationOption): void;
-	updateTabBar(sceneId: string, options: TabBarStyle): void;
-	setTabItem(sceneId: string, item: TabItemInfo | TabItemInfo[]): void;
-	setMenuInteractive(sceneId: string, enabled: boolean): Promise<DispatchResult>;
+	addGlobalLifecycleListener(listener: GlobalSceneLifecycleListener): NavigationSubscription;
 }
 
 class NavigationImpl implements Navigation {
 	constructor() {
-		leaveGuardHandler.setDispatcher((sceneId, action, params) => dispatchHandler.dispatch(sceneId, action, params));
-		leaveGuardHandler.handleNativeBeforeRemoveRequests();
+		setExitHandlerPresenceListener((sceneId, active) => {
+			leaveGuardHandler.setExitHandlerActive(sceneId, active);
+		});
+		leaveGuardHandler.handleNativeBeforeRemoveRequests(sceneId =>
+			dispatchHandler.dispatch(
+				sceneId,
+				'close',
+				{ from: store.getNavigator(sceneId)?.moduleName },
+				{ source: 'back' },
+			),
+		);
 		layoutHandler.handleRootLayoutChange(() => {
 			leaveGuardHandler.onRootReset();
+			lifecycleHandler.clearVisibleHolds();
 			resultHandler.invalidateAll('root_reset');
+			clearExitHandlers();
+			store.clearNavigators();
 		});
 		lifecycleHandler.handleSceneLifecycle(sceneId => {
 			leaveGuardHandler.onSceneDestroyed(sceneId);
 			resultHandler.invalidateResultEventListener(sceneId, 'unmounted');
+			cleanupSceneExitHandler(sceneId);
 			store.removeNavigator(sceneId);
 		});
 		resultHandler.handleComponentResult();
@@ -157,83 +138,22 @@ class NavigationImpl implements Navigation {
 		}
 
 		const hoc = this.hoc;
-
-		if (routeConfig?.options !== undefined || routeConfig?.lazy === true) {
-			NativeNavigation.registerReactComponent(appKey, routeConfig.options ?? {});
-			let CachedRootComponent: React.ComponentType<any> | undefined;
-			AppRegistry.registerComponent(appKey, () => {
-				if (!CachedRootComponent) {
-					let WrappedComponent = getComponentFunc();
-					if (__DEV__ && (WrappedComponent as any)?.navigationItem) {
-						console.warn(
-							`[hybrid-navigation] "${appKey}" enabled lazy registration via registerComponent(), so withNavigationItem() on the component is ignored.`,
-						);
-					}
-					if (hoc) {
-						WrappedComponent = hoc(WrappedComponent);
-					}
-					CachedRootComponent = withNavigation(appKey)(WrappedComponent);
+		NativeNavigation.registerReactComponent(appKey, routeConfig?.options ?? {});
+		let CachedRootComponent: React.ComponentType<any> | undefined;
+		AppRegistry.registerComponent(appKey, () => {
+			if (!CachedRootComponent) {
+				let WrappedComponent = getComponentFunc();
+				if (hoc) {
+					WrappedComponent = hoc(WrappedComponent);
 				}
-				return CachedRootComponent;
-			});
-			return;
-		}
-
-		let WrappedComponent = getComponentFunc();
-		if (hoc) {
-			WrappedComponent = hoc(WrappedComponent);
-		}
-
-		const options: object = (WrappedComponent as any).navigationItem || {};
-		NativeNavigation.registerReactComponent(appKey, options);
-
-		const RootComponent = withNavigation(appKey)(WrappedComponent);
-		AppRegistry.registerComponent(appKey, () => RootComponent);
+				CachedRootComponent = withNavigation(appKey)(WrappedComponent);
+			}
+			return CachedRootComponent;
+		});
 	}
 
-	addLifecycleListener(
-		sceneId: string,
-		listener: SceneLifecycleListener,
-	): NavigationSubscription {
-		lifecycleHandler.addLifecycleListener(sceneId, listener);
-		return {
-			remove: () => lifecycleHandler.removeLifecycleListener(sceneId, listener),
-		};
-	}
-
-	addGlobalLifecycleListener(listener: GlobalSceneLifecycleListener): NavigationSubscription {
-		lifecycleHandler.addGlobalLifecycleListener(listener);
-		return {
-			remove: () => lifecycleHandler.removeGlobalLifecycleListener(listener),
-		};
-	}
-
-	getSceneState(sceneId: string): SceneLifecycleState {
-		return lifecycleHandler.getSceneState(sceneId);
-	}
-
-
-	dispatch(sceneId: string, action: string, params: DispatchParams = {}) {
-		return dispatchHandler.dispatch(sceneId, action, { ...params, [BEFORE_REMOVE_SOURCE_PROP]: 'external' });
-	}
-
-	addInterceptor(interceptor: NavigationInterceptor): NavigationSubscription {
-		dispatchHandler.addInterceptor(interceptor);
-		return {
-			remove: () => dispatchHandler.removeInterceptor(interceptor),
-		};
-	}
-
-	setResult = <T extends ResultMap = ResultMap>(
-		sceneId: string,
-		resultCode: number,
-		data: T | null = null,
-	): void => {
-		resultHandler.setResult(sceneId, resultCode, data);
-	};
-
-	result<T = unknown>(sceneId: string, requestCode: number) {
-		return resultHandler.waitResult<T>(sceneId, requestCode);
+	setDefaultOptions(options: DefaultOptions) {
+		NativeNavigation.setDefaultOptions(options);
 	}
 
 	setRoot(layout: Layout, options?: SetRootOptions) {
@@ -248,16 +168,13 @@ class NavigationImpl implements Navigation {
 		return { remove };
 	}
 
-	currentTab(sceneId: string) {
-		return NativeNavigation.currentTab(sceneId);
+	dispatch(sceneId: string, action: string, params: DispatchParams = {}) {
+		return dispatchHandler.dispatch(sceneId, action, params, { source: 'external' });
 	}
 
-	findSceneIdByModuleName(moduleName: RouteName) {
-		return NativeNavigation.findSceneIdByModuleName(moduleName);
-	}
-
-	isStackRoot(sceneId: string) {
-		return NativeNavigation.isStackRoot(sceneId);
+	addInterceptor(interceptor: NavigationInterceptor): NavigationSubscription {
+		const remove = dispatchHandler.addInterceptor(interceptor);
+		return { remove };
 	}
 
 	currentRoute(): Promise<Route | null> {
@@ -268,47 +185,9 @@ class NavigationImpl implements Navigation {
 		return NativeNavigation.navigationSnapshot();
 	}
 
-	addBeforeRemoveListener(
-		sceneId: string,
-		listener: BeforeRemoveListener,
-		options?: BeforeRemoveOptions,
-	): NavigationSubscription {
-		const remove = leaveGuardHandler.addListener(sceneId, listener, options);
+	addGlobalLifecycleListener(listener: GlobalSceneLifecycleListener): NavigationSubscription {
+		const remove = lifecycleHandler.addGlobalLifecycleListener(listener);
 		return { remove };
-	}
-
-	async isSceneCovered(sceneId: string): Promise<boolean> {
-		try {
-			const { layers } = await NativeNavigation.navigationSnapshot();
-			return isSceneCoveredInLayers(layers, sceneId, 'visual');
-		} catch {
-			return false;
-		}
-	}
-
-	async routeGraph(): Promise<RouteGraph[]> {
-		return (await NativeNavigation.navigationSnapshot()).layers;
-	}
-
-	setDefaultOptions(options: DefaultOptions) {
-		NativeNavigation.setDefaultOptions(options);
-	}
-
-	updateOptions(sceneId: string, options: NavigationOption) {
-		NativeNavigation.updateOptions(sceneId, options);
-	}
-
-	updateTabBar(sceneId: string, options: TabBarStyle) {
-		NativeNavigation.updateTabBar(sceneId, options);
-	}
-
-	setTabItem(sceneId: string, item: TabItemInfo | TabItemInfo[]) {
-		const items = Array.isArray(item) ? item : [item];
-		NativeNavigation.setTabItem(sceneId, items);
-	}
-
-	setMenuInteractive(sceneId: string, enabled: boolean) {
-		return this.dispatch(sceneId, 'setMenuInteractive', { enabled });
 	}
 }
 

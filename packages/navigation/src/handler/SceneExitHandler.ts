@@ -1,22 +1,36 @@
 import NativeNavigation from '../NativeNavigation';
-import { isSceneCoveredInLayers } from '../sceneCoverage';
+import { lifecycleHandler } from './LifecycleEventHandler';
 import type {
 	DispatchResult,
 	SceneExitHandler,
 	SceneExitRestoreReason,
 } from '../Route';
 
+type PresenceListener = (sceneId: string, active: boolean) => void;
+
 const handlers = new Map<string, SceneExitHandler[]>();
 const pending = new Map<string, Promise<DispatchResult>>();
+let presenceListener: PresenceListener | null = null;
+
+export function setExitHandlerPresenceListener(listener: PresenceListener | null) {
+	presenceListener = listener;
+}
 
 export function registerExitHandler(sceneId: string, handler: SceneExitHandler) {
 	const stack = handlers.get(sceneId) ?? [];
+	const wasEmpty = stack.length === 0;
 	stack.push(handler);
 	handlers.set(sceneId, stack);
+	if (wasEmpty) {
+		presenceListener?.(sceneId, true);
+	}
 	return () => {
 		const index = stack.indexOf(handler);
 		if (index >= 0) stack.splice(index, 1);
-		if (!stack.length && handlers.get(sceneId) === stack) handlers.delete(sceneId);
+		if (!stack.length && handlers.get(sceneId) === stack) {
+			handlers.delete(sceneId);
+			presenceListener?.(sceneId, false);
+		}
 	};
 }
 
@@ -46,8 +60,15 @@ async function exitAndClose(
 	handler: SceneExitHandler,
 	close: () => Promise<DispatchResult>,
 ): Promise<DispatchResult> {
-	const { layers } = await NativeNavigation.navigationSnapshot();
-	if (isSceneCoveredInLayers(layers, sceneId, 'close')) return { ok: false, code: 'covered' };
+	if (lifecycleHandler.getSceneState(sceneId) === 'destroyed') {
+		return { ok: false, code: 'scene_not_found' };
+	}
+	const plan = await NativeNavigation.planRemoval(sceneId, 'close', {});
+	if (plan.status === 'scene_not_found') return { ok: false, code: 'scene_not_found' };
+	if (plan.status === 'covered') return { ok: false, code: 'covered' };
+	if (plan.status !== 'ok') {
+		return { ok: false, code: 'invalid_action', message: 'Target scene cannot be closed.' };
+	}
 	if (!handlers.get(sceneId)?.includes(handler)) return close();
 
 	function restore(reason: SceneExitRestoreReason) {
@@ -59,6 +80,10 @@ async function exitAndClose(
 	} catch (error) {
 		restore('exit_error');
 		return { ok: false, code: 'invalid_action', message: String(error) };
+	}
+
+	if (lifecycleHandler.getSceneState(sceneId) === 'destroyed') {
+		return { ok: false, code: 'scene_not_found' };
 	}
 
 	// Native closeSelf rechecks coverage before committing the supplied result.
@@ -73,14 +98,40 @@ async function exitAndClose(
 	return result;
 }
 
-export function closeWithExitHandler(sceneId: string, close: () => Promise<DispatchResult>) {
+export function cleanupSceneExitHandler(sceneId: string) {
+	const hadHandler = handlers.delete(sceneId);
+	pending.delete(sceneId);
+	if (hadHandler) {
+		presenceListener?.(sceneId, false);
+	}
+}
+
+export function clearExitHandlers() {
+	handlers.clear();
+	pending.clear();
+}
+
+export function getPendingExit(sceneId: string): Promise<DispatchResult> | undefined {
+	return pending.get(sceneId);
+}
+
+export function closeWithExitHandler(
+	sceneId: string,
+	close: () => Promise<DispatchResult>,
+): Promise<DispatchResult> {
 	const existing = pending.get(sceneId);
-	if (existing) return existing;
+	if (existing) {
+		return existing;
+	}
 	const stack = handlers.get(sceneId);
 	const handler = stack?.[stack.length - 1];
 	if (!handler) return close();
 
-	const request = exitAndClose(sceneId, handler, close).finally(() => pending.delete(sceneId));
-	pending.set(sceneId, request);
-	return request;
+	const promise = exitAndClose(sceneId, handler, close).finally(() => {
+		if (pending.get(sceneId) === promise) {
+			pending.delete(sceneId);
+		}
+	});
+	pending.set(sceneId, promise);
+	return promise;
 }

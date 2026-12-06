@@ -41,7 +41,6 @@ export type LeaveAction =
 	| 'popTo'
 	| 'popToRoot'
 	| 'dismiss'
-	| 'hideModal'
 	| 'close'
 	| 'redirectTo';
 
@@ -58,6 +57,12 @@ export interface BeforeRemoveOptions {
 	actions?: LeaveAction[];
 }
 
+/**
+ * Before-remove guard listener.
+ * Call `await event.proceed()` before returning to allow leaving.
+ * Async confirmations must be awaited inside the listener; calling `event.proceed()` after
+ * the listener has settled without proceeding is ignored and resolves to `intercepted`.
+ */
 export type BeforeRemoveListener = (event: BeforeRemoveEvent) => void | Promise<void>;
 
 export interface InitialMetrics {
@@ -82,9 +87,9 @@ export interface SetRootOptions {
 export type CancelReason = 'dismissed' | 'unmounted' | 'root_reset';
 
 export type NavigationResult<T = unknown> =
-	| { status: 'ok'; code: number; data: T }
-	| { status: 'cancel'; code: number; reason: CancelReason }
-	| { status: 'blocked'; code: number; reason: DispatchResultCode };
+	| { status: 'ok'; code: number; data: T | null }
+	| { status: 'cancel'; code: 0; reason: CancelReason }
+	| { status: 'blocked'; reason: DispatchResultCode };
 
 export type ScreenRoute<
 	Props extends Record<string, any> = Record<never, never>,
@@ -149,13 +154,21 @@ export type ScreenPropsArgs<Name extends string> = HasTypedRoutes extends true
 
 export type Screen<Name extends RouteName = RouteName> = HasTypedRoutes extends true
 	? Name extends RouteName
-		? {
-				screen: {
-					moduleName: Name;
-					props?: RoutePropsOf<Name>;
-					options?: NavigationItem;
-				};
-			}
+		? IsPropsRequired<RoutePropsOf<Name>> extends true
+			? {
+					screen: {
+						moduleName: Name;
+						props: RoutePropsOf<Name>;
+						options?: NavigationItem;
+					};
+				}
+			: {
+					screen: {
+						moduleName: Name;
+						props?: RoutePropsOf<Name>;
+						options?: NavigationItem;
+					};
+				}
 		: never
 	: {
 			screen: {
@@ -164,8 +177,6 @@ export type Screen<Name extends RouteName = RouteName> = HasTypedRoutes extends 
 				options?: NavigationItem;
 			};
 		};
-
-export type TypedScreen = Screen<RouteName>;
 
 export interface Stack {
 	stack: {
@@ -202,7 +213,7 @@ export type CustomLayout = HasCustomLayouts extends true
 		}[Extract<keyof CustomLayoutMap, string>]
 	: never;
 
-export type BuiltInLayout = TypedScreen | Stack | Tabs | Drawer;
+export type BuiltInLayout = Screen | Stack | Tabs | Drawer;
 export type Layout = BuiltInLayout | CustomLayout;
 
 export type RouteMode = 'modal' | 'present' | 'push';
@@ -213,7 +224,6 @@ export interface Route {
 	moduleName: string;
 	mode: LayoutMode;
 	presentingId: string | null;
-	requestCode: number;
 }
 
 export interface NavigationSnapshot {
@@ -234,12 +244,10 @@ export interface RouteConfig {
 	dependency?: RouteName;
 	mode?: RouteMode;
 	options?: NavigationItem;
-	lazy?: boolean;
 }
 
 export interface RouteData {
 	moduleName: string;
-	regexp?: RegExp;
 	path?: string;
 	dependency?: string;
 	mode: RouteMode;
@@ -250,7 +258,12 @@ export interface RouteInfo {
 	mode: RouteMode;
 	dependencies: string[];
 	props: object;
-	options: object;
+	options: NavigationItem;
+}
+
+export interface RouteProcessContext {
+	rootGeneration: number;
+	isSuperseded: () => boolean;
 }
 
 export type RouteHandleResult = [boolean, RouteGraph | null, DispatchResult?];
@@ -259,9 +272,14 @@ export interface RouteHandler {
 	/**
 	 * @param graph - current RouteGraph to process
 	 * @param target - route may add to the graph
+	 * @param context - active navigation session context
 	 * @returns [boolean, RouteGraph | null, DispatchResult?] - if the route is handled, return true and childGraph for next Handler to process, [false, graph] otherwise
 	 */
-	process: (graph: RouteGraph, target: RouteInfo) => Promise<RouteHandleResult>;
+	process: (
+		graph: RouteGraph,
+		target: RouteInfo,
+		context?: RouteProcessContext,
+	) => Promise<RouteHandleResult>;
 }
 
 export type RouteInterceptor = (path: string) => boolean | Promise<boolean>;
