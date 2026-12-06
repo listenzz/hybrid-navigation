@@ -4,8 +4,8 @@ import android.content.Context;
 import android.content.res.TypedArray;
 import android.graphics.Color;
 import android.graphics.Point;
+import android.os.Build;
 import android.util.TypedValue;
-import android.view.View;
 import android.view.WindowManager;
 
 public class AppUtils {
@@ -31,8 +31,15 @@ public class AppUtils {
         return Color.alpha(color) == 255;
     }
 
+    @SuppressWarnings("deprecation")
     public static int getScreenWidth(Context context) {
         WindowManager wm = (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
+        if (wm == null) {
+            return context.getResources().getDisplayMetrics().widthPixels;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            return wm.getCurrentWindowMetrics().getBounds().width();
+        }
         Point size = new Point();
         wm.getDefaultDisplay().getSize(size);
         return size.x;

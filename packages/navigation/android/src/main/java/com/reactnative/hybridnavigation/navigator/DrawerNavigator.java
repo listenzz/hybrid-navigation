@@ -30,6 +30,11 @@ public class DrawerNavigator implements Navigator {
     }
 
     @Override
+    public boolean handles(@NonNull AwesomeFragment fragment) {
+        return getClass() == DrawerNavigator.class && fragment instanceof DrawerFragment;
+    }
+
+    @Override
     @Nullable
     public AwesomeFragment createFragment(@NonNull ReadableMap layout) {
         if (!layout.hasKey(name())) {
@@ -63,7 +68,7 @@ public class DrawerNavigator implements Navigator {
         drawerFragment.setMenuFragment(menuFragment);
         drawerFragment.setContentFragment(contentFragment);
 
-        if (drawer.hasKey("options")) {
+        if (drawer.hasKey("options") && !drawer.isNull("options")) {
             setDrawerOptions(drawer, drawerFragment);
         }
 
@@ -76,17 +81,17 @@ public class DrawerNavigator implements Navigator {
             throw new IllegalArgumentException("options should be an object");
         }
 
-        if (options.hasKey("maxDrawerWidth")) {
+        if (options.hasKey("maxDrawerWidth") && !options.isNull("maxDrawerWidth")) {
             int maxDrawerWidth = options.getInt("maxDrawerWidth");
             drawerFragment.setMaxDrawerWidth(maxDrawerWidth);
         }
 
-        if (options.hasKey("minDrawerMargin")) {
+        if (options.hasKey("minDrawerMargin") && !options.isNull("minDrawerMargin")) {
             int minDrawerMargin = options.getInt("minDrawerMargin");
             drawerFragment.setMinDrawerMargin(minDrawerMargin);
         }
 
-        if (options.hasKey("menuInteractive")) {
+        if (options.hasKey("menuInteractive") && !options.isNull("menuInteractive")) {
             boolean interactive = options.getBoolean("menuInteractive");
             drawerFragment.setMenuInteractive(interactive);
         }
@@ -105,6 +110,7 @@ public class DrawerNavigator implements Navigator {
         graph.putString("sceneId", fragment.getSceneId());
         graph.putParcelableArrayList("children", children);
         graph.putString("mode", Navigator.Util.getMode(fragment));
+        graph.putBoolean("menuOpened", drawerFragment.isMenuOpened());
         return graph;
     }
 
@@ -159,7 +165,7 @@ public class DrawerNavigator implements Navigator {
                 drawerFragment.closeMenu(() -> callback.invoke(DispatchResult.ok()));
                 break;
             case "setMenuInteractive":
-                boolean enabled = extras.hasKey("enabled") && extras.getBoolean("enabled");
+                boolean enabled = extras.hasKey("enabled") && !extras.isNull("enabled") && extras.getBoolean("enabled");
                 drawerFragment.setMenuInteractive(enabled);
                 callback.invoke(DispatchResult.ok());
                 break;

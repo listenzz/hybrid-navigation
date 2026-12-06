@@ -78,8 +78,7 @@ public class TabBarItem implements Parcelable {
 
     protected TabBarItem(Parcel in) {
         String title = in.readString();
-        assert title != null;
-        this.title = title;
+        this.title = title != null ? title : "";
         this.iconUri = in.readString();
         this.unselectedIconUri = in.readString();
         this.iconRes = in.readInt();

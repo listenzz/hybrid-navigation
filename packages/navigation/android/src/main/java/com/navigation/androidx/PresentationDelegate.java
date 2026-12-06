@@ -6,12 +6,8 @@ import android.os.Bundle;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.fragment.app.FragmentManager;
 
 public class PresentationDelegate {
-
-    private static final String SAVED_STATE_DEFINES_PRESENTATION_CONTEXT = "defines_presentation_context";
-    private static final String ARGS_PRESENTING_TARGET_SCENE_ID = "nav_presenting_target_scene_id";
 
     private final AwesomeFragment mFragment;
 
@@ -25,36 +21,12 @@ public class PresentationDelegate {
         mPresentableActivity = presentableActivity;
     }
 
-    private boolean mDefinesPresentationContext;
-
-    public boolean definesPresentationContext() {
-        return mDefinesPresentationContext;
-    }
-
-    public void setDefinesPresentationContext(boolean defines) {
-        mDefinesPresentationContext = defines;
-    }
-
-    public void onCreate(@Nullable Bundle savedInstanceState) {
-        if (savedInstanceState != null) {
-            mDefinesPresentationContext = savedInstanceState.getBoolean(SAVED_STATE_DEFINES_PRESENTATION_CONTEXT, false);
-        }
-    }
-
-    public void onSaveInstanceState(@NonNull Bundle outState) {
-        outState.putBoolean(SAVED_STATE_DEFINES_PRESENTATION_CONTEXT, mDefinesPresentationContext);
-    }
-
     public void presentFragment(@NonNull final AwesomeFragment presented, final int requestCode, @NonNull Runnable completion, @NonNull TransitionAnimation animation) {
         memoForResult(presented);
 
         AwesomeFragment parent = mFragment.getParentAwesomeFragment();
         if (parent != null) {
-            if (definesPresentationContext() && presented.getPresentationStyle() == PresentationStyle.CurrentContext) {
-                presentFragmentInternal(mFragment, presented, requestCode, completion);
-            } else {
-                parent.presentFragment(presented, requestCode, completion, animation);
-            }
+            parent.presentFragment(presented, requestCode, completion, animation);
             return;
         }
 
@@ -63,7 +35,10 @@ public class PresentationDelegate {
             args.putInt(ARGS_REQUEST_CODE, requestCode);
             presented.setArguments(args);
             mPresentableActivity.presentFragment(presented, completion, animation);
+            return;
         }
+
+        completion.run();
     }
 
     private void memoForResult(AwesomeFragment presented) {
@@ -75,47 +50,15 @@ public class PresentationDelegate {
         }
     }
 
-    private void presentFragmentInternal(final AwesomeFragment presenting, final AwesomeFragment presented, final int requestCode, @NonNull Runnable completion) {
-        FragmentManager fragmentManager = presenting.getParentFragmentManager();
-        Bundle args = FragmentHelper.getArguments(presented);
-        args.putInt(ARGS_REQUEST_CODE, requestCode);
-        args.putString(ARGS_PRESENTING_TARGET_SCENE_ID, presenting.getSceneId());
-        presented.setArguments(args);
-        presented.setDefinesPresentationContext(true);
-        FragmentHelper.handlePresentFragment(fragmentManager, presenting.getContainerId(), presented, TransitionAnimation.Present);
-        completion.run();
-    }
-
     public void dismissFragment(@NonNull Runnable completion, @NonNull TransitionAnimation animation) {
         AwesomeFragment parent = mFragment.getParentAwesomeFragment();
         if (parent != null) {
-            if (definesPresentationContext() && mFragment.getPresentationStyle() == PresentationStyle.CurrentContext) {
-                dismissFragmentInternal(completion, animation);
-            } else {
-                parent.dismissFragment(completion, animation);
-            }
+            parent.dismissFragment(completion, animation);
             return;
         }
 
         if (mPresentableActivity != null) {
             mPresentableActivity.dismissFragment(mFragment, completion, animation);
-        }
-    }
-
-    private void dismissFragmentInternal(@NonNull Runnable completion, @NonNull TransitionAnimation animation) {
-        if (SystemUI.isImeVisible(mFragment.getWindow())) {
-            SystemUI.hideIme(mFragment.getWindow());
-        }
-
-        AwesomeFragment presented = getPresentedFragment();
-        if (presented != null) {
-            FragmentHelper.handleDismissFragment(mFragment, presented, null, animation, completion);
-            return;
-        }
-
-        AwesomeFragment presenting = getPresentingFragment();
-        if (presenting != null) {
-            FragmentHelper.handleDismissFragment(presenting, mFragment, mFragment, animation, completion);
             return;
         }
 
@@ -126,9 +69,6 @@ public class PresentationDelegate {
     public AwesomeFragment getPresentedFragment() {
         AwesomeFragment parent = mFragment.getParentAwesomeFragment();
         if (parent != null) {
-            if (definesPresentationContext()) {
-                return getPresentedFragmentInternal();
-            }
             return parent.getPresentedFragment();
         }
 
@@ -140,38 +80,9 @@ public class PresentationDelegate {
     }
 
     @Nullable
-    private AwesomeFragment getPresentedFragmentInternal() {
-        if (FragmentHelper.getIndexAtBackStack(mFragment) == -1) {
-            return getFragmentFromBackStackAtZeroIndex();
-        }
-        return FragmentHelper.getFragmentAfter(mFragment);
-    }
-
-    @Nullable
-    private AwesomeFragment getFragmentFromBackStackAtZeroIndex() {
-        AwesomeFragment parent = mFragment.getParentAwesomeFragment();
-        assert parent != null;
-        if (FragmentHelper.getBackStackEntryCount(parent) == 0) {
-            return null;
-        }
-
-        FragmentManager fragmentManager = mFragment.getParentFragmentManager();
-        FragmentManager.BackStackEntry backStackEntry = fragmentManager.getBackStackEntryAt(0);
-        AwesomeFragment presented = (AwesomeFragment) fragmentManager.findFragmentByTag(backStackEntry.getName());
-        if (presented != null && presented.isAdded()) {
-            return presented;
-        }
-
-        return null;
-    }
-
-    @Nullable
     public AwesomeFragment getPresentingFragment() {
         AwesomeFragment parent = mFragment.getParentAwesomeFragment();
         if (parent != null) {
-            if (definesPresentationContext()) {
-                return getPresentingFragmentInternal();
-            }
             return parent.getPresentingFragment();
         }
 
@@ -179,19 +90,6 @@ public class PresentationDelegate {
             return mPresentableActivity.getPresentingFragment(mFragment);
         }
 
-        return null;
-    }
-
-    @Nullable
-    private AwesomeFragment getPresentingFragmentInternal() {
-        String targetSceneId = FragmentHelper.getArguments(mFragment).getString(ARGS_PRESENTING_TARGET_SCENE_ID);
-        if (targetSceneId == null) {
-            return null;
-        }
-        FragmentManager fragmentManager = mFragment.getParentFragmentManager();
-        if (fragmentManager.findFragmentByTag(targetSceneId) instanceof AwesomeFragment target && target.isAdded()) {
-            return target;
-        }
         return null;
     }
 

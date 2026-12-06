@@ -24,6 +24,7 @@ import java.util.List;
 public class ReactTabBarProvider extends com.navigation.androidx.DefaultTabBarProvider {
 
     private ReactTabBarFragment tabBarFragment;
+    private int shadowLoadGeneration;
 
     @Override
     public View onCreateTabBar(@NonNull List<TabBarItem> tabBarItems, @NonNull TabBarFragment tabBarFragment, @Nullable Bundle savedInstanceState) {
@@ -32,7 +33,17 @@ public class ReactTabBarProvider extends com.navigation.androidx.DefaultTabBarPr
     }
 
     @Override
+    public void onDestroyTabBar() {
+        shadowLoadGeneration++;
+        this.tabBarFragment = null;
+        super.onDestroyTabBar();
+    }
+
+    @Override
     public void updateTabBar(@NonNull Bundle options) {
+        if (tabBarFragment == null || !tabBarFragment.isAdded()) {
+            return;
+        }
         String action = options.getString(ARG_ACTION);
         if (action == null) {
             return;
@@ -49,14 +60,27 @@ public class ReactTabBarProvider extends com.navigation.androidx.DefaultTabBarPr
     }
 
     private void setTabItem(@Nullable ArrayList<Bundle> options) {
-        if (options == null) {
+        if (options == null || tabBarFragment == null || !tabBarFragment.isAdded()) {
             return;
         }
 
         TabBar tabBar = tabBarFragment.getTabBar();
+        if (tabBar == null) {
+            return;
+        }
 
         for (Bundle option : options) {
-            int index = (int) option.getDouble("index");
+            if (option == null) {
+                continue;
+            }
+            Object rawIndex = option.get("index");
+            if (!(rawIndex instanceof Number indexNumber)) {
+                continue;
+            }
+            int index = indexNumber.intValue();
+            if (index < 0) {
+                continue;
+            }
             TabBarItem tabBarItem = tabBar.getTabBarItem(index);
             if (tabBarItem == null) {
                 continue;
@@ -90,12 +114,12 @@ public class ReactTabBarProvider extends com.navigation.androidx.DefaultTabBarPr
         }
 
         Bundle selected = icon.getBundle("selected");
-        tabBarItem.iconUri = selected.getString("uri");
+        if (selected != null) {
+            tabBarItem.iconUri = selected.getString("uri");
+        }
 
         Bundle unselected = icon.getBundle("unselected");
-        if (unselected != null) {
-            tabBarItem.unselectedIconUri = unselected.getString("uri");
-        }
+        tabBarItem.unselectedIconUri = unselected != null ? unselected.getString("uri") : null;
     }
 
     private void setTabItemTitle(Bundle option, TabBarItem tabBarItem) {
@@ -106,12 +130,15 @@ public class ReactTabBarProvider extends com.navigation.androidx.DefaultTabBarPr
     }
 
     private void updateTabBarStyle(@Nullable Bundle options) {
-        if (options == null) {
+        if (options == null || tabBarFragment == null || !tabBarFragment.isAdded()) {
             return;
         }
 
         tabBarFragment.setOptions(mergeOptions(tabBarFragment.getOptions(), options));
         TabBar tabBar = tabBarFragment.getTabBar();
+        if (tabBar == null) {
+            return;
+        }
 
         String tabBarBackgroundColor = options.getString("tabBarBackgroundColor");
         Bundle shadowImage = options.getBundle("tabBarShadowImage");
@@ -122,16 +149,18 @@ public class ReactTabBarProvider extends com.navigation.androidx.DefaultTabBarPr
             tabBar.setBarBackgroundColor(tabBarBackgroundColor);
 
             Style style = tabBarFragment.getStyle();
-            style.setTabBarBackgroundColor(tabBarBackgroundColor);
+            if (style != null) {
+                style.setTabBarBackgroundColor(tabBarBackgroundColor);
+            }
             tabBarFragment.setNeedsNavigationBarAppearanceUpdate();
         }
 
         if (shadowImage != null) {
+            int generation = ++shadowLoadGeneration;
             tabBar.setShadowDrawable(Utils.createTabBarShadow(tabBarFragment.requireContext(), shadowImage));
             Utils.loadTabBarShadow(tabBarFragment.requireContext(), shadowImage, drawable -> {
-                if (drawable != null && tabBarFragment != null && tabBarFragment.isAdded()) {
+                if (drawable != null && generation == shadowLoadGeneration && tabBarFragment != null && tabBarFragment.isAdded() && tabBarFragment.getTabBar() == tabBar) {
                     tabBar.setShadowDrawable(drawable);
-                    tabBar.initialise(tabBar.getCurrentSelectedPosition());
                 }
             });
         }

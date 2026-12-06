@@ -23,13 +23,17 @@ public interface Navigator {
 
     class Util {
         public static String getMode(@NonNull AwesomeFragment fragment) {
-            if (fragment.getPresentationStyle() == PresentationStyle.OverFullScreen) {
-                return MODE_MODAL;
-            } else if (fragment.getPresentingFragment() != null) {
-                return MODE_PRESENT;
-            } else {
-                return MODE_NORMAL;
+            AwesomeFragment current = fragment;
+            while (current != null) {
+                if (current.getPresentationStyle() == PresentationStyle.OverFullScreen) {
+                    return MODE_MODAL;
+                }
+                current = current.getParentAwesomeFragment();
             }
+            if (fragment.getPresentingFragment() != null) {
+                return MODE_PRESENT;
+            }
+            return MODE_NORMAL;
         }
     }
 
@@ -49,5 +53,17 @@ public interface Navigator {
     HybridFragment primaryFragment(@NonNull AwesomeFragment fragment);
 
     void handleNavigation(@NonNull AwesomeFragment target, @NonNull String action, @NonNull ReadableMap extras, @NonNull Callback callback);
+
+    @NonNull
+    default RemovalPlan planRemoval(@NonNull AwesomeFragment target, @NonNull String action, @NonNull ReadableMap extras) {
+        return RemovalPlan.noop();
+    }
+
+    default boolean handles(@NonNull AwesomeFragment fragment) {
+        return false;
+    }
+
+    default void invalidate() {
+    }
 
 }

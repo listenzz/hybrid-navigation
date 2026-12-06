@@ -11,8 +11,8 @@ import androidx.annotation.NonNull;
 
 public class Style implements Cloneable {
 
-    public static int INVALID_COLOR = Integer.MAX_VALUE;
-    private static final Drawable defaultShadow = new ColorDrawable(Color.parseColor("#F0F0F0"));
+    public static final int INVALID_COLOR = Integer.MAX_VALUE;
+    private static final int DEFAULT_SHADOW_COLOR = Color.parseColor("#F0F0F0");
 
     private int screenBackgroundColor = Color.WHITE;
 
@@ -25,7 +25,7 @@ public class Style implements Cloneable {
     private String tabBarBackgroundColor = "#FFFFFF";
     private String tabBarItemColor = null;
     private String tabBarUnselectedItemColor = null;
-    private Drawable tabBarShadow = defaultShadow;
+    private Drawable tabBarShadow = new ColorDrawable(DEFAULT_SHADOW_COLOR);
 
     private String tabBarBadgeColor = "#FF3B30";
 
@@ -136,6 +136,10 @@ public class Style implements Cloneable {
     @NonNull
     @Override
     public Style clone() throws CloneNotSupportedException {
-        return (Style) super.clone();
+        Style cloned = (Style) super.clone();
+        if (cloned.tabBarShadow != null && cloned.tabBarShadow.getConstantState() != null) {
+            cloned.tabBarShadow = cloned.tabBarShadow.getConstantState().newDrawable();
+        }
+        return cloned;
     }
 }

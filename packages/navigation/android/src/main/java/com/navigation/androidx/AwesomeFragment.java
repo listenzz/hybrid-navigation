@@ -36,11 +36,17 @@ public abstract class AwesomeFragment extends Fragment {
 
     static final String ARGS_REQUEST_CODE = "nav_request_code";
     static final String ARGS_CONTAINER_ID = "nav_args_container_id";
+    static final String ARGS_PUSH_CALLER_SCENE_ID = "nav_push_caller_scene_id";
 
     private static final String SAVED_TAB_BAR_ITEM = "nav_tab_bar_item";
     private static final String SAVED_SCENE_ID = "nav_scene_id";
     private static final String SAVED_PRESENTATION_STYLE = "presentation_style";
     private static final String SAVED_CONTAINER_ID = "nav_container_id";
+    private static final String SAVED_RESULT_CODE = "nav_result_code";
+    private static final String SAVED_RESULT_DATA = "nav_result_data";
+    private static final String SAVED_HAS_LOCAL_RESULT = "nav_has_local_result";
+    private static final String SAVED_INTERCEPT_BACK_POP = "nav_intercept_back_pop";
+    private static final String SAVED_INTERCEPT_BACK_DISMISS = "nav_intercept_back_dismiss";
 
     private PresentableActivity mPresentableActivity;
     private final LifecycleDelegate mLifecycleDelegate = new LifecycleDelegate(this);
@@ -59,10 +65,6 @@ public abstract class AwesomeFragment extends Fragment {
         if (activity instanceof PresentableActivity presentableActivity) {
             mPresentableActivity = presentableActivity;
             mPresentationDelegate.setPresentableActivity(mPresentableActivity);
-            inflateStyle();
-            if (mBeforeRemoveEnabled) {
-                setNeedsBackPressedCallbackUpdate();
-            }
         }
     }
 
@@ -80,13 +82,24 @@ public abstract class AwesomeFragment extends Fragment {
             mSceneId = savedInstanceState.getString(SAVED_SCENE_ID);
             mTabBarItem = BundleCompat.getParcelable(savedInstanceState, SAVED_TAB_BAR_ITEM, TabBarItem.class);
             mContainerId = savedInstanceState.getInt(SAVED_CONTAINER_ID, View.NO_ID);
+            mResultCode = savedInstanceState.getInt(SAVED_RESULT_CODE, 0);
+            mResult = savedInstanceState.getBundle(SAVED_RESULT_DATA);
+            mHasLocalResult = savedInstanceState.getBoolean(SAVED_HAS_LOCAL_RESULT, false);
+            mInterceptBackPop = savedInstanceState.getBoolean(SAVED_INTERCEPT_BACK_POP, false);
+            mInterceptBackDismiss = savedInstanceState.getBoolean(SAVED_INTERCEPT_BACK_DISMISS, false);
             String style = savedInstanceState.getString(SAVED_PRESENTATION_STYLE);
             if (style != null) {
-                setPresentationStyle(PresentationStyle.valueOf(style));
+                try {
+                    setPresentationStyle(PresentationStyle.valueOf(style));
+                } catch (IllegalArgumentException ignored) {
+                    setPresentationStyle(PresentationStyle.CurrentContext);
+                }
             }
         }
 
-        mPresentationDelegate.onCreate(savedInstanceState);
+        if (mInterceptBackPop || mInterceptBackDismiss) {
+            setNeedsBackPressedCallbackUpdate();
+        }
     }
 
     @Override
@@ -96,7 +109,11 @@ public abstract class AwesomeFragment extends Fragment {
         outState.putParcelable(SAVED_TAB_BAR_ITEM, mTabBarItem);
         outState.putString(SAVED_PRESENTATION_STYLE, mPresentationStyle.name());
         outState.putInt(SAVED_CONTAINER_ID, mContainerId);
-        mPresentationDelegate.onSaveInstanceState(outState);
+        outState.putInt(SAVED_RESULT_CODE, mResultCode);
+        outState.putBundle(SAVED_RESULT_DATA, mResult);
+        outState.putBoolean(SAVED_HAS_LOCAL_RESULT, mHasLocalResult);
+        outState.putBoolean(SAVED_INTERCEPT_BACK_POP, mInterceptBackPop);
+        outState.putBoolean(SAVED_INTERCEPT_BACK_DISMISS, mInterceptBackDismiss);
     }
 
     @Override
@@ -186,8 +203,18 @@ public abstract class AwesomeFragment extends Fragment {
         return true;
     }
 
+    protected final Style ensureStyle() {
+        if (mStyle == null) {
+            inflateStyle();
+        }
+        return mStyle;
+    }
+
     private void setBackgroundDrawable() {
-        requireView().setBackground(new ColorDrawable(mStyle.getScreenBackgroundColor()));
+        Style style = ensureStyle();
+        if (style != null) {
+            requireView().setBackground(new ColorDrawable(style.getScreenBackgroundColor()));
+        }
     }
 
     @NonNull
@@ -233,25 +260,46 @@ public abstract class AwesomeFragment extends Fragment {
     }
 
     @Override
+    @CallSuper
+    public void onDestroyView() {
+        mStackDelegate.cancelScrim();
+        super.onDestroyView();
+    }
+
+    @Override
     public void onConfigurationChanged(@NonNull Configuration newConfig) {
         if (isResumed() && isLeafAwesomeFragment()) {
-            setDisplayCutoutWhenLandscape(newConfig.orientation);
+            setNeedsLayoutInDisplayCutoutModeUpdate();
         }
         super.onConfigurationChanged(newConfig);
     }
 
-    public void setNeedsLayoutInDisplayCutoutModeUpdate() {
-        int orientation = getResources().getConfiguration().orientation;
-        setDisplayCutoutWhenLandscape(orientation);
+    protected boolean preferredDisplayCutoutWhenLandscape() {
+        AwesomeFragment child = childFragmentForAppearance();
+        if (child != null) {
+            return child.preferredDisplayCutoutWhenLandscape();
+        }
+        Style style = ensureStyle();
+        return style == null || style.isDisplayCutoutWhenLandscape();
     }
 
-    private void setDisplayCutoutWhenLandscape(int orientation) {
-        boolean displayCutout = mStyle.isDisplayCutoutWhenLandscape() || orientation == Configuration.ORIENTATION_PORTRAIT;
+    public void setNeedsLayoutInDisplayCutoutModeUpdate() {
+        if (!isResumed()) {
+            return;
+        }
+        AwesomeFragment parent = getParentAwesomeFragment();
+        if (parent != null) {
+            parent.setNeedsLayoutInDisplayCutoutModeUpdate();
+            return;
+        }
+        int orientation = getResources().getConfiguration().orientation;
+        boolean displayCutout = preferredDisplayCutoutWhenLandscape() || orientation == Configuration.ORIENTATION_PORTRAIT;
         SystemUI.setRenderContentInShortEdgeCutoutAreas(getWindow(), displayCutout);
     }
 
     private TransitionAnimation mAnimation = null;
-    private boolean mBeforeRemoveEnabled = false;
+    private boolean mInterceptBackPop = false;
+    private boolean mInterceptBackDismiss = false;
 
     public void setAnimation(@Nullable TransitionAnimation animation) {
         mAnimation = animation;
@@ -282,12 +330,17 @@ public abstract class AwesomeFragment extends Fragment {
         return anim;
     }
 
-    public boolean isBeforeRemoveEnabled() {
-        return mBeforeRemoveEnabled;
+    public boolean isInterceptBackPop() {
+        return mInterceptBackPop;
     }
 
-    public void setBeforeRemoveEnabled(boolean enabled) {
-        mBeforeRemoveEnabled = enabled;
+    public boolean isInterceptBackDismiss() {
+        return mInterceptBackDismiss;
+    }
+
+    public void setBeforeRemovePolicy(boolean interceptPop, boolean interceptDismiss) {
+        mInterceptBackPop = interceptPop;
+        mInterceptBackDismiss = interceptDismiss;
         setNeedsBackPressedCallbackUpdate();
     }
 
@@ -315,8 +368,14 @@ public abstract class AwesomeFragment extends Fragment {
         return null;
     }
 
-    public void scheduleTaskAtStarted(Runnable runnable) {
-        mLifecycleDelegate.scheduleTaskAtStarted(runnable);
+    @NonNull
+    public Runnable scheduleTaskAtStarted(Runnable runnable) {
+        return mLifecycleDelegate.scheduleTaskAtStarted(runnable);
+    }
+
+    @NonNull
+    public Runnable scheduleTaskAtStarted(@NonNull Runnable runnable, @Nullable Runnable onCancelled) {
+        return mLifecycleDelegate.scheduleTaskAtStarted(runnable, onCancelled);
     }
 
     public void setActivityRootFragment(AwesomeFragment root) {
@@ -341,9 +400,6 @@ public abstract class AwesomeFragment extends Fragment {
 
     protected final boolean dispatchBackPressed() {
         FragmentManager fragmentManager = getChildFragmentManager();
-        if (onPresentationContextBackPressed(fragmentManager)) {
-            return true;
-        }
 
         Fragment fragment = fragmentManager.getPrimaryNavigationFragment();
         if (fragment instanceof AwesomeFragment) {
@@ -354,7 +410,8 @@ public abstract class AwesomeFragment extends Fragment {
         int count = fragmentManager.getBackStackEntryCount();
         if (count > 0) {
             FragmentManager.BackStackEntry backStackEntry = fragmentManager.getBackStackEntryAt(count - 1);
-            AwesomeFragment child = (AwesomeFragment) fragmentManager.findFragmentByTag(backStackEntry.getName());
+            Fragment found = fragmentManager.findFragmentByTag(backStackEntry.getName());
+            AwesomeFragment child = found instanceof AwesomeFragment awesomeFragment ? awesomeFragment : null;
             return (child != null && child.dispatchBackPressed()) || onBackPressed();
         }
 
@@ -365,53 +422,25 @@ public abstract class AwesomeFragment extends Fragment {
         return dispatchBackPressed();
     }
 
-    private boolean onPresentationContextBackPressed(FragmentManager fragmentManager) {
-        Fragment fragment = fragmentManager.getPrimaryNavigationFragment();
-        if (!(fragment instanceof AwesomeFragment)) {
-            return false;
-        }
-
-        if (!((AwesomeFragment) fragment).definesPresentationContext()) {
-            return false;
-        }
-
-        int count = fragmentManager.getBackStackEntryCount();
-        if (count == 0) {
-            return false;
-        }
-
-        FragmentManager.BackStackEntry backStackEntry = fragmentManager.getBackStackEntryAt(count - 1);
-        AwesomeFragment child = (AwesomeFragment) fragmentManager.findFragmentByTag(backStackEntry.getName());
-        if (child == null) {
-            return false;
-        }
-
-        boolean processed = child.dispatchBackPressed() || onBackPressed();
-        if (!processed) {
-            child.dismissFragment();
-        }
-        return true;
-    }
-
     public boolean canInterceptBeforeRemoveBack() {
-        if (!isBeforeRemoveEnabled()) {
+        if (!isBackInteractive()) {
             return false;
         }
         StackFragment stackFragment = getStackFragment();
         if (stackFragment != null && !isStackRoot()) {
-            return true;
+            return mInterceptBackPop;
         }
-        AwesomeFragment host = this;
-        while (host.getParentAwesomeFragment() != null && !host.definesPresentationContext()) {
-            host = host.getParentAwesomeFragment();
-        }
-        return host.getPresentingFragment() != null;
+        return getPresentingFragment() != null && mInterceptBackDismiss;
     }
 
     protected boolean onBackPressed() {
         View root = getView();
         if (root != null && SystemUI.isImeVisible(root)) {
             SystemUI.hideIme(getWindow());
+            return true;
+        }
+
+        if (!isBackInteractive()) {
             return true;
         }
 
@@ -430,9 +459,6 @@ public abstract class AwesomeFragment extends Fragment {
         FragmentManager fragmentManager = getChildFragmentManager();
         Fragment primary = fragmentManager.getPrimaryNavigationFragment();
         if (primary instanceof AwesomeFragment primaryAwesome) {
-            if (primaryAwesome.definesPresentationContext() && fragmentManager.getBackStackEntryCount() > 0) {
-                return true;
-            }
             if (primaryAwesome.canConsumeBackPressed()) {
                 return true;
             }
@@ -440,8 +466,8 @@ public abstract class AwesomeFragment extends Fragment {
             int count = fragmentManager.getBackStackEntryCount();
             if (count > 0) {
                 FragmentManager.BackStackEntry backStackEntry = fragmentManager.getBackStackEntryAt(count - 1);
-                AwesomeFragment child = (AwesomeFragment) fragmentManager.findFragmentByTag(backStackEntry.getName());
-                if (child != null && child.canConsumeBackPressed()) {
+                Fragment found = fragmentManager.findFragmentByTag(backStackEntry.getName());
+                if (found instanceof AwesomeFragment child && child.canConsumeBackPressed()) {
                     return true;
                 }
             }
@@ -466,26 +492,26 @@ public abstract class AwesomeFragment extends Fragment {
     private int mRequestCode;
     private int mResultCode;
     private Bundle mResult;
+    private boolean mHasLocalResult;
+
+    public boolean hasLocalResult() {
+        return mHasLocalResult;
+    }
 
     public void setLocalResult(int resultCode, Bundle data) {
         mResult = data;
         mResultCode = resultCode;
+        mHasLocalResult = true;
+    }
+
+    public void restoreLocalResult(boolean hasLocalResult, int resultCode, @Nullable Bundle data) {
+        mHasLocalResult = hasLocalResult;
+        mResultCode = hasLocalResult ? resultCode : 0;
+        mResult = hasLocalResult ? data : null;
     }
 
     public void setResult(int resultCode, Bundle data) {
         setLocalResult(resultCode, data);
-        if (definesPresentationContext()) {
-            return;
-        }
-
-        if (getPresentingFragment() == null) {
-            return;
-        }
-
-        AwesomeFragment parent = getParentAwesomeFragment();
-        if (parent != null) {
-            parent.setResult(resultCode, data);
-        }
     }
 
     public void setRequestCode(int requestCode) {
@@ -503,6 +529,24 @@ public abstract class AwesomeFragment extends Fragment {
             mRequestCode = args.getInt(ARGS_REQUEST_CODE);
         }
         return mRequestCode;
+    }
+
+    public void setPushCallerSceneId(@Nullable String sceneId) {
+        Bundle args = FragmentHelper.getArguments(this);
+        if (sceneId != null && !sceneId.isEmpty()) {
+            args.putString(ARGS_PUSH_CALLER_SCENE_ID, sceneId);
+        } else {
+            args.remove(ARGS_PUSH_CALLER_SCENE_ID);
+        }
+        if (!isStateSaved()) {
+            setArguments(args);
+        }
+    }
+
+    @Nullable
+    public String getPushCallerSceneId() {
+        Bundle args = getArguments();
+        return args != null ? args.getString(ARGS_PUSH_CALLER_SCENE_ID) : null;
     }
 
     public int getResultCode() {
@@ -527,8 +571,8 @@ public abstract class AwesomeFragment extends Fragment {
             return;
         }
 
-        if (this instanceof DrawerFragment) {
-            AwesomeFragment child = ((DrawerFragment) this).getContentFragment();
+        if (this instanceof DrawerFragment drawer) {
+            AwesomeFragment child = drawer.isMenuPrimary() ? drawer.getMenuFragment() : drawer.getContentFragment();
             dispatchChildFragmentResult(requestCode, resultCode, data, child);
             return;
         }
@@ -584,18 +628,10 @@ public abstract class AwesomeFragment extends Fragment {
         return mPresentationDelegate.getPresentingFragment();
     }
 
-    public void setDefinesPresentationContext(boolean defines) {
-        mPresentationDelegate.setDefinesPresentationContext(defines);
-    }
-
-    public boolean definesPresentationContext() {
-        return mPresentationDelegate.definesPresentationContext();
-    }
-
     private PresentationStyle mPresentationStyle = PresentationStyle.CurrentContext;
 
-    public void setPresentationStyle(PresentationStyle style) {
-        mPresentationStyle = style;
+    public void setPresentationStyle(@Nullable PresentationStyle style) {
+        mPresentationStyle = style != null ? style : PresentationStyle.CurrentContext;
     }
 
     public PresentationStyle getPresentationStyle() {
@@ -616,7 +652,8 @@ public abstract class AwesomeFragment extends Fragment {
             return child.preferredStatusBarStyle();
         }
 
-        return mStyle.getStatusBarStyle();
+        Style style = ensureStyle();
+        return style != null ? style.getStatusBarStyle() : BarStyle.DarkContent;
     }
 
     protected boolean preferredStatusBarHidden() {
@@ -625,7 +662,8 @@ public abstract class AwesomeFragment extends Fragment {
             return child.preferredStatusBarHidden();
         }
 
-        return mStyle.isStatusBarHidden();
+        Style style = ensureStyle();
+        return style != null && style.isStatusBarHidden();
     }
 
     public void setNeedsStatusBarAppearanceUpdate() {
@@ -663,11 +701,15 @@ public abstract class AwesomeFragment extends Fragment {
             return Color.TRANSPARENT;
         }
 
-        if (mStyle.getNavigationBarColor() != Style.INVALID_COLOR) {
-            return mStyle.getNavigationBarColor();
+        Style style = ensureStyle();
+        if (style == null) {
+            return Color.WHITE;
+        }
+        if (style.getNavigationBarColor() != Style.INVALID_COLOR) {
+            return style.getNavigationBarColor();
         }
 
-        return mStyle.getScreenBackgroundColor();
+        return style.getScreenBackgroundColor();
     }
 
     @NonNull
@@ -677,7 +719,21 @@ public abstract class AwesomeFragment extends Fragment {
             return child.preferredNavigationBarStyle();
         }
 
-        if (AppUtils.isDark(preferredNavigationBarColor()) && AppUtils.isOpaque(preferredNavigationBarColor())) {
+        int navColor = preferredNavigationBarColor();
+        if (navColor == Color.TRANSPARENT) {
+            Style style = ensureStyle();
+            if (style == null) {
+                return BarStyle.DarkContent;
+            }
+            int bgColor = style.getNavigationBarColor() != Style.INVALID_COLOR
+                    ? style.getNavigationBarColor()
+                    : style.getScreenBackgroundColor();
+            return AppUtils.isDark(bgColor) && AppUtils.isOpaque(bgColor)
+                    ? BarStyle.LightContent
+                    : BarStyle.DarkContent;
+        }
+
+        if (AppUtils.isDark(navColor) && AppUtils.isOpaque(navColor)) {
             return BarStyle.LightContent;
         }
 
@@ -690,7 +746,8 @@ public abstract class AwesomeFragment extends Fragment {
             return child.preferredNavigationBarHidden();
         }
 
-        return mStyle.isNavigationBarHidden();
+        Style style = ensureStyle();
+        return style != null && style.isNavigationBarHidden();
     }
 
     public void setNeedsNavigationBarAppearanceUpdate() {
@@ -757,10 +814,6 @@ public abstract class AwesomeFragment extends Fragment {
 
     public boolean isStackRoot() {
         return mStackDelegate.isStackRoot();
-    }
-
-    protected boolean shouldHideBackButton() {
-        return false;
     }
 
     protected boolean isBackInteractive() {

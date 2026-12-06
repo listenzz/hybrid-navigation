@@ -31,35 +31,46 @@ public class ReactStackFragment extends StackFragment {
 
     @Override
     protected void pushFragmentSync(AwesomeFragment fragment, @NonNull Runnable completion, @NonNull TransitionAnimation animation) {
-        if (fragment instanceof HybridFragment hybridFragment) {
-            if (!hybridFragment.shouldAnimatedTransition()) {
-                super.pushFragmentSync(fragment, completion, TransitionAnimation.None);
-                return;
-            }
+        if (fragment instanceof HybridFragment hybridFragment && !hybridFragment.shouldAnimatedTransition()) {
+            super.pushFragmentSync(fragment, completion, TransitionAnimation.None);
+            return;
         }
         super.pushFragmentSync(fragment, completion, animation);
     }
 
     @Override
     protected void popToFragmentSync(AwesomeFragment fragment, @NonNull Runnable completion, @NonNull TransitionAnimation animation) {
-        AwesomeFragment topFragment = getTopFragment();
-        if (topFragment instanceof HybridFragment hybridFragment) {
-            if (!hybridFragment.shouldAnimatedTransition()) {
-                super.popToFragmentSync(fragment, completion, TransitionAnimation.None);
-                return;
-            }
+        if (shouldDisablePopAnimation(getTopFragment(), fragment)) {
+            super.popToFragmentSync(fragment, completion, TransitionAnimation.None);
+            return;
         }
         super.popToFragmentSync(fragment, completion, animation);
     }
 
     @Override
     protected void redirectToFragmentSync(@NonNull AwesomeFragment fragment, @NonNull Runnable completion, @NonNull TransitionAnimation animation, @Nullable AwesomeFragment from) {
-        if (fragment instanceof HybridFragment hybridFragment) {
-            if (!hybridFragment.shouldAnimatedTransition()) {
-                super.redirectToFragmentSync(fragment, completion, TransitionAnimation.None, from);
-                return;
-            }
+        if (fragment instanceof HybridFragment hybridFragment && !hybridFragment.shouldAnimatedTransition()) {
+            super.redirectToFragmentSync(fragment, completion, TransitionAnimation.None, from);
+            return;
         }
         super.redirectToFragmentSync(fragment, completion, animation, from);
+    }
+
+    private boolean shouldDisablePopAnimation(@Nullable AwesomeFragment topFragment, @Nullable AwesomeFragment targetFragment) {
+        if (topFragment instanceof HybridFragment topHybrid && !topHybrid.getOptions().getBoolean("animatedTransition", true)) {
+            return true;
+        }
+        if (targetFragment != null) {
+            HybridFragment targetPrimary = targetFragment instanceof HybridFragment hf
+                    ? hf
+                    : reactManager.primaryFragment(targetFragment);
+            if (targetPrimary != null) {
+                OrientationCoordinator coordinator = targetPrimary.getOrientationCoordinator();
+                if (coordinator != null && coordinator.requiresOrientationChange(targetPrimary)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 }

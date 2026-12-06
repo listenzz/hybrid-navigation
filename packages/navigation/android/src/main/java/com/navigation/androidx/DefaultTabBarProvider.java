@@ -26,7 +26,7 @@ public class DefaultTabBarProvider implements TabBarProvider {
     @Override
     public void onDestroyTabBar() {
         if (mTabBar != null) {
-            mTabBar.setTabSelectedListener(null);
+            mTabBar.destroy();
         }
         mTabBar = null;
         mTabBarFragment = null;

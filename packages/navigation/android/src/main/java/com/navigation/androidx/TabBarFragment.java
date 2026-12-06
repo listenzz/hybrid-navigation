@@ -15,6 +15,7 @@ import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.FragmentTransaction;
 import androidx.lifecycle.Lifecycle;
@@ -60,12 +61,13 @@ public class TabBarFragment extends AwesomeFragment {
 
     private void ensureChildFragments(@Nullable Bundle savedInstanceState) {
         if (savedInstanceState != null) {
+            mFragments = new ArrayList<>();
             mFragmentTags = savedInstanceState.getStringArrayList(SAVED_FRAGMENT_TAGS);
             if (mFragmentTags != null) {
                 FragmentManager fragmentManager = getChildFragmentManager();
                 for (int i = 0, size = mFragmentTags.size(); i < size; i++) {
-                    AwesomeFragment fragment = (AwesomeFragment) fragmentManager.findFragmentByTag(mFragmentTags.get(i));
-                    if (fragment != null) {
+                    Fragment found = fragmentManager.findFragmentByTag(mFragmentTags.get(i));
+                    if (found instanceof AwesomeFragment fragment) {
                         mFragments.add(fragment);
                     }
                 }
@@ -83,11 +85,13 @@ public class TabBarFragment extends AwesomeFragment {
     private void ensureTabBarProvider(@Nullable Bundle savedInstanceState) {
         if (savedInstanceState != null) {
             String providerClassName = savedInstanceState.getString(SAVED_TAB_BAR_PROVIDER_CLASS_NAME);
-            try {
-                Class<?> clazz = Class.forName(providerClassName);
-                mTabBarProvider = (TabBarProvider) clazz.getDeclaredConstructor().newInstance();
-            } catch (Exception e) {
-                e.printStackTrace();
+            if (providerClassName != null && !providerClassName.isEmpty()) {
+                try {
+                    Class<?> clazz = Class.forName(providerClassName);
+                    mTabBarProvider = (TabBarProvider) clazz.getDeclaredConstructor().newInstance();
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
             }
         }
 
@@ -164,6 +168,16 @@ public class TabBarFragment extends AwesomeFragment {
         return getSelectedFragment();
     }
 
+    private int resolveTabBarBackgroundColor() {
+        if (mStyle != null && mStyle.getTabBarBackgroundColor() != null) {
+            try {
+                return Color.parseColor(mStyle.getTabBarBackgroundColor());
+            } catch (IllegalArgumentException ignored) {
+            }
+        }
+        return Color.WHITE;
+    }
+
     @Override
     protected int preferredNavigationBarColor() {
         if (SystemUI.isGestureNavigationEnabled(getContentResolver())) {
@@ -174,7 +188,25 @@ public class TabBarFragment extends AwesomeFragment {
             return mStyle.getNavigationBarColor();
         }
 
-        return Color.parseColor(mStyle.getTabBarBackgroundColor());
+        return resolveTabBarBackgroundColor();
+    }
+
+    @NonNull
+    @Override
+    protected BarStyle preferredNavigationBarStyle() {
+        int navColor = preferredNavigationBarColor();
+        if (navColor == Color.TRANSPARENT) {
+            int bgColor = mStyle.getNavigationBarColor() != Style.INVALID_COLOR
+                    ? mStyle.getNavigationBarColor()
+                    : resolveTabBarBackgroundColor();
+            return AppUtils.isDark(bgColor) && AppUtils.isOpaque(bgColor)
+                    ? BarStyle.LightContent
+                    : BarStyle.DarkContent;
+        }
+        if (AppUtils.isDark(navColor) && AppUtils.isOpaque(navColor)) {
+            return BarStyle.LightContent;
+        }
+        return BarStyle.DarkContent;
     }
 
     public void setChildFragments(AwesomeFragment... fragments) {
@@ -185,7 +217,7 @@ public class TabBarFragment extends AwesomeFragment {
         if (isAdded()) {
             throw new IllegalStateException("TabBarFragment 已经处于 added 状态，不能再设置 childFragments");
         }
-        mFragments = fragments;
+        mFragments = fragments != null ? new ArrayList<>(fragments) : new ArrayList<>();
     }
 
     @NonNull
@@ -261,20 +293,25 @@ public class TabBarFragment extends AwesomeFragment {
     }
 
     private void setSelectedIndexSync(int index, @NonNull Runnable completion) {
+        if (index < 0 || index >= mFragments.size()) {
+            completion.run();
+            return;
+        }
         setTabBarSelectedIndex(index);
 
         if (mSelectedIndex == index) {
             completion.run();
         } else {
             mSelectedIndex = index;
-            AwesomeFragment current = switchChildFragment(index, completion);
+            switchChildFragment(index, completion);
         }
     }
 
     @NonNull
     private AwesomeFragment switchChildFragment(int index, @Nullable Runnable completion) {
         FragmentManager fragmentManager = getChildFragmentManager();
-        AwesomeFragment precursor = (AwesomeFragment) fragmentManager.getPrimaryNavigationFragment();
+        Fragment primary = fragmentManager.getPrimaryNavigationFragment();
+        AwesomeFragment precursor = primary instanceof AwesomeFragment awesomeFragment ? awesomeFragment : null;
         AwesomeFragment current = mFragments.get(index);
         FragmentTransaction transaction = fragmentManager.beginTransaction();
         transaction.setTransition(FragmentTransaction.TRANSIT_FRAGMENT_OPEN);

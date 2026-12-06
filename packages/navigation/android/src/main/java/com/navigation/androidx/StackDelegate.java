@@ -10,7 +10,6 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.Window;
 import android.view.animation.Animation;
-import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -20,6 +19,8 @@ import androidx.fragment.app.FragmentTransaction;
 public class StackDelegate {
 
     private final AwesomeFragment mFragment;
+    @Nullable
+    private ValueAnimator mScrimAnimator;
 
     public StackDelegate(AwesomeFragment fragment) {
         mFragment = fragment;
@@ -29,8 +30,8 @@ public class StackDelegate {
         return mFragment.getWindow();
     }
 
-    private FrameLayout requireView() {
-        return (FrameLayout) mFragment.requireView();
+    private View requireView() {
+        return mFragment.requireView();
     }
 
     private Style getStyle() {
@@ -72,13 +73,29 @@ public class StackDelegate {
         return (parent instanceof StackFragment);
     }
 
-    void drawScrimIfNeeded(int transit, boolean enter, Animation anim) {
-        if (!hasStackParent()) {
+    void cancelScrim() {
+        if (mScrimAnimator != null) {
+            mScrimAnimator.cancel();
+            mScrimAnimator = null;
+        }
+    }
+
+    void drawScrimIfNeeded(int transit, boolean enter, @Nullable Animation anim) {
+        if (!hasStackParent() || anim == null || anim.getDuration() <= 0) {
             return;
         }
-        StackFragment stackFragment = mFragment.requireStackFragment();
+        if (mFragment.getView() == null) {
+            return;
+        }
+        StackFragment stackFragment = mFragment.getStackFragment();
+        if (stackFragment == null || stackFragment.getView() == null) {
+            return;
+        }
 
         TransitionAnimation animation = mFragment.getAnimation();
+        if (animation == TransitionAnimation.None) {
+            return;
+        }
         if (animation.exit == animation.popEnter) {
             if (transit == FragmentTransaction.TRANSIT_FRAGMENT_CLOSE && !enter) {
                 ViewCompat.setTranslationZ(requireView(), -1f);
@@ -94,16 +111,23 @@ public class StackDelegate {
     }
 
     private void drawScrim(@NonNull StackFragment stackFragment, long duration, boolean open) {
-        int vWidth = stackFragment.requireView().getWidth();
-        int vHeight = stackFragment.requireView().getHeight();
+        cancelScrim();
+        View stackView = stackFragment.getView();
+        View root = mFragment.getView();
+        Style style = getStyle();
+        if (stackView == null || root == null || style == null) {
+            return;
+        }
+        int vWidth = stackView.getWidth();
+        int vHeight = stackView.getHeight();
 
         ColorDrawable colorDrawable = new ColorDrawable(0x00000000);
         colorDrawable.setBounds(0, 0, vWidth, vHeight);
 
-        FrameLayout root = requireView();
         root.setForeground(colorDrawable);
-        int scrimAlpha = getStyle().getScrimAlpha();
+        int scrimAlpha = style.getScrimAlpha();
         ValueAnimator valueAnimator = open ? ValueAnimator.ofInt(0, scrimAlpha) : ValueAnimator.ofInt(scrimAlpha, 0);
+        mScrimAnimator = valueAnimator;
         valueAnimator.setDuration(duration);
         valueAnimator.addUpdateListener(animation -> {
             int value = (Integer) animation.getAnimatedValue();
@@ -111,6 +135,9 @@ public class StackDelegate {
         });
         valueAnimator.addListener(new AnimatorListenerAdapter() {
             private void clearScrim() {
+                if (mScrimAnimator == valueAnimator) {
+                    mScrimAnimator = null;
+                }
                 if (root.getForeground() == colorDrawable) {
                     root.setForeground(null);
                 }

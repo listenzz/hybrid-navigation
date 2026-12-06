@@ -19,9 +19,11 @@ import androidx.annotation.ColorRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 
 /**
@@ -80,10 +82,16 @@ public class TabBar extends FrameLayout {
         setClipToPadding(false);
 
         ViewCompat.setOnApplyWindowInsetsListener(this, (v, insets) -> {
-            int bottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
-            v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight(), bottom);
+            Insets systemInsets = insets.getInsets(WindowInsetsCompat.Type.navigationBars() | WindowInsetsCompat.Type.displayCutout());
+            v.setPadding(systemInsets.left, v.getPaddingTop(), systemInsets.right, systemInsets.bottom);
             return insets;
         });
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        ViewCompat.requestApplyInsets(this);
     }
 
     @Override
@@ -111,7 +119,7 @@ public class TabBar extends FrameLayout {
 
     @Nullable
     public TabBarItem getTabBarItem(int index) {
-        if (tabBarItems.size() > index) {
+        if (index >= 0 && tabBarItems.size() > index) {
             return tabBarItems.get(index);
         }
         return null;
@@ -123,7 +131,7 @@ public class TabBar extends FrameLayout {
         if (tabBarItem != null && tabView != null) {
             bindTabWithData(tabBarItem, tabView, this);
             tabView.initialise();
-            post(() -> relayoutTabs(resolveAvailableWidth()));
+            post(() -> relayoutTabs(resolveAvailableWidth(), true));
         }
     }
 
@@ -133,13 +141,24 @@ public class TabBar extends FrameLayout {
         }
     }
 
+    private static int parseColorSafe(@Nullable String color, int fallback) {
+        if (color == null || color.isEmpty()) {
+            return fallback;
+        }
+        try {
+            return Color.parseColor(color);
+        } catch (IllegalArgumentException ignored) {
+            return fallback;
+        }
+    }
+
     public TabBar setSelectedItemColor(@ColorRes int color) {
         this.selectedItemColor = ContextCompat.getColor(getContext(), color);
         return this;
     }
 
     public TabBar setSelectedItemColor(@NonNull String color) {
-        this.selectedItemColor = Color.parseColor(color);
+        this.selectedItemColor = parseColorSafe(color, this.selectedItemColor);
         return this;
     }
 
@@ -149,7 +168,7 @@ public class TabBar extends FrameLayout {
     }
 
     public TabBar setUnselectedItemColor(@NonNull String color) {
-        this.unselectedItemColor = Color.parseColor(color);
+        this.unselectedItemColor = parseColorSafe(color, this.unselectedItemColor);
         return this;
     }
 
@@ -159,7 +178,7 @@ public class TabBar extends FrameLayout {
     }
 
     public TabBar setBadgeColor(String color) {
-        this.badgeColor = Color.parseColor(color);
+        this.badgeColor = parseColorSafe(color, this.badgeColor);
         return this;
     }
 
@@ -169,19 +188,17 @@ public class TabBar extends FrameLayout {
     }
 
     public TabBar setBarBackgroundColor(String backgroundColorCode) {
-        this.barBackgroundColor = Color.parseColor(backgroundColorCode);
+        this.barBackgroundColor = parseColorSafe(backgroundColorCode, this.barBackgroundColor);
         return this;
     }
 
     public void initialise(int firstSelectedPosition) {
         selectedPosition = DEFAULT_SELECTED_POSITION;
         tabs.clear();
+        tabContainer.removeAllViews();
+        setBackgroundColor(barBackgroundColor);
 
         if (!tabBarItems.isEmpty()) {
-            tabContainer.removeAllViews();
-
-            setBackgroundColor(barBackgroundColor);
-
             int availableWidth = resolveAvailableWidth();
             int itemWidth = getTabWidth(getContext(), availableWidth, tabBarItems.size());
 
@@ -197,7 +214,18 @@ public class TabBar extends FrameLayout {
 
             // Re-layout with the actual measured width to keep tab width stable after
             // orientation / split-screen / multi-window size changes.
-            post(() -> relayoutTabs(resolveAvailableWidth()));
+            post(() -> relayoutTabs(resolveAvailableWidth(), true));
+        }
+    }
+
+    public void destroy() {
+        tabSelectedListener = null;
+        for (TabView tab : tabs) {
+            tab.nextIconLoadGeneration();
+        }
+        tabs.clear();
+        if (tabContainer != null) {
+            tabContainer.removeAllViews();
         }
     }
 
@@ -215,7 +243,7 @@ public class TabBar extends FrameLayout {
     }
 
     public TabView getTabView(int index) {
-        if (tabs.size() > index) {
+        if (index >= 0 && tabs.size() > index) {
             return tabs.get(index);
         }
         return null;
@@ -307,17 +335,17 @@ public class TabBar extends FrameLayout {
         if (availableWidth <= 0) {
             availableWidth = AppUtils.getScreenWidth(getContext());
         }
-        return availableWidth;
+        return Math.max(0, availableWidth - getPaddingLeft() - getPaddingRight());
     }
 
     private int resolveMeasuredWidth(int widthMeasureSpec) {
         if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED) {
             return 0;
         }
-        return MeasureSpec.getSize(widthMeasureSpec);
+        return Math.max(0, MeasureSpec.getSize(widthMeasureSpec) - getPaddingLeft() - getPaddingRight());
     }
 
-    private void relayoutTabs(int availableWidth) {
+    private void relayoutTabs(int availableWidth, boolean requestLayout) {
         if (availableWidth <= 0 || tabs.isEmpty() || tabBarItems.isEmpty()) {
             return;
         }
@@ -327,11 +355,15 @@ public class TabBar extends FrameLayout {
         for (TabView tab : tabs) {
             ViewGroup.LayoutParams params = tab.getLayoutParams();
             if (params == null || params.width != itemWidth) {
-                tab.setTabWidth(itemWidth);
+                if (requestLayout || params == null) {
+                    tab.setTabWidth(itemWidth);
+                } else {
+                    params.width = itemWidth;
+                }
                 changed = true;
             }
         }
-        if (changed) {
+        if (changed && requestLayout) {
             tabContainer.requestLayout();
         }
     }
@@ -340,12 +372,13 @@ public class TabBar extends FrameLayout {
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         int measuredWidth = resolveMeasuredWidth(widthMeasureSpec);
         if (measuredWidth > 0) {
-            relayoutTabs(measuredWidth);
+            relayoutTabs(measuredWidth, false);
         }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
-        int actualWidth = getMeasuredWidth();
+        int actualWidth = Math.max(0, getMeasuredWidth() - getPaddingLeft() - getPaddingRight());
         if (actualWidth > 0 && actualWidth != measuredWidth) {
-            relayoutTabs(actualWidth);
+            relayoutTabs(actualWidth, false);
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
         }
     }
 
@@ -353,7 +386,7 @@ public class TabBar extends FrameLayout {
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
         if (w > 0 && w != oldw) {
-            relayoutTabs(w);
+            relayoutTabs(Math.max(0, w - getPaddingLeft() - getPaddingRight()), true);
         }
     }
 
@@ -361,6 +394,7 @@ public class TabBar extends FrameLayout {
 
         Context context = tabBar.getContext();
         int loadGeneration = tab.nextIconLoadGeneration();
+        WeakReference<TabView> tabRef = new WeakReference<>(tab);
         tab.setLabel(tabBarItem.title);
 
         tab.setSelectedColor(tabBar.selectedItemColor);
@@ -373,12 +407,15 @@ public class TabBar extends FrameLayout {
             tab.setIcon(syncIcon);
             if (syncIcon == null && DrawableUtils.isRemoteUri(tabBarItem.iconUri)) {
                 DrawableUtils.loadFromUri(context, tabBarItem.iconUri, drawable -> {
-                    if (drawable != null && tab.getIconLoadGeneration() == loadGeneration) {
-                        tab.setIcon(drawable);
-                        tab.initialise();
+                    TabView target = tabRef.get();
+                    if (drawable != null && target != null && target.getParent() != null && target.getIconLoadGeneration() == loadGeneration) {
+                        target.setIcon(drawable);
+                        target.initialise();
                     }
                 });
             }
+        } else {
+            tab.setIcon(null);
         }
 
         if (tabBarItem.unselectedIconRes > 0) {
@@ -388,12 +425,15 @@ public class TabBar extends FrameLayout {
             tab.setUnselectedIcon(syncUnselected);
             if (syncUnselected == null && DrawableUtils.isRemoteUri(tabBarItem.unselectedIconUri)) {
                 DrawableUtils.loadFromUri(context, tabBarItem.unselectedIconUri, drawable -> {
-                    if (drawable != null && tab.getIconLoadGeneration() == loadGeneration) {
-                        tab.setUnselectedIcon(drawable);
-                        tab.initialise();
+                    TabView target = tabRef.get();
+                    if (drawable != null && target != null && target.getParent() != null && target.getIconLoadGeneration() == loadGeneration) {
+                        target.setUnselectedIcon(drawable);
+                        target.initialise();
                     }
                 });
             }
+        } else {
+            tab.setUnselectedIcon(null);
         }
 
         tab.setBadgeColor(tabBar.badgeColor);

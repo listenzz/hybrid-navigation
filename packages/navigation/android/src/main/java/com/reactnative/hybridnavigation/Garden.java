@@ -6,13 +6,13 @@ import static com.reactnative.hybridnavigation.Parameters.toBundle;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
-import android.text.TextUtils;
 import android.view.View;
 
 import androidx.annotation.NonNull;
 
 import com.facebook.react.bridge.ReadableMap;
 import com.navigation.androidx.BarStyle;
+import com.navigation.androidx.PresentationStyle;
 import com.navigation.androidx.Style;
 
 public class Garden {
@@ -38,9 +38,9 @@ public class Garden {
 
 		Bundle options = fragment.getOptions();
 
-		String screenColor = options.getString("screenBackgroundColor");
-		if (!TextUtils.isEmpty(screenColor)) {
-			style.setScreenBackgroundColor(Color.parseColor(screenColor));
+		Integer screenColor = Utils.parseColorOrNull(options.getString("screenBackgroundColor"));
+		if (screenColor != null) {
+			style.setScreenBackgroundColor(screenColor);
 		}
 
 		applyOptions(options);
@@ -56,9 +56,9 @@ public class Garden {
 			}
 		}
 
-		String navigationBarColor = options.getString("navigationBarColorAndroid");
-		if (!TextUtils.isEmpty(navigationBarColor)) {
-			style.setNavigationBarColor(Color.parseColor(navigationBarColor));
+		Integer navigationBarColor = Utils.parseColorOrNull(options.getString("navigationBarColorAndroid"));
+		if (navigationBarColor != null) {
+			style.setNavigationBarColor(navigationBarColor);
 		}
 
 		if (options.get("navigationBarHiddenAndroid") != null) {
@@ -81,21 +81,28 @@ public class Garden {
 	void updateOptions(@NonNull ReadableMap readableMap) {
 		Bundle patches = toBundle(readableMap);
 		applyOptions(patches);
+		fragment.setOptions(mergeOptions(fragment.getOptions(), patches));
 
 		if (readableMap.hasKey("screenBackgroundColor")) {
-			String color = readableMap.getString("screenBackgroundColor");
-			if (!TextUtils.isEmpty(color)) {
-				int parsedColor = Color.parseColor(color);
-				style.setScreenBackgroundColor(parsedColor);
+			Integer parsedColor = Utils.parseColorOrNull(patches.getString("screenBackgroundColor"));
+			if (parsedColor != null) {
+				int appliedColor = (fragment.getPresentationStyle() == PresentationStyle.OverFullScreen && Color.alpha(parsedColor) == 255)
+					? Color.TRANSPARENT
+					: parsedColor;
+				style.setScreenBackgroundColor(appliedColor);
 				View root = fragment.getView();
 				if (root != null) {
-					root.setBackground(new ColorDrawable(parsedColor));
+					root.setBackground(new ColorDrawable(appliedColor));
 				}
 			}
 		}
 
 		if (shouldUpdateStatusBar(readableMap)) {
 			fragment.setNeedsStatusBarAppearanceUpdate();
+		}
+
+		if (readableMap.hasKey("displayCutoutWhenLandscapeAndroid")) {
+			fragment.setNeedsLayoutInDisplayCutoutModeUpdate();
 		}
 
 		if (shouldUpdateNavigationBar(readableMap)) {
@@ -105,9 +112,6 @@ public class Garden {
 		if (readableMap.hasKey("backInteractive")) {
 			fragment.setNeedsBackPressedCallbackUpdate();
 		}
-
-		Bundle options = mergeOptions(fragment.getOptions(), patches);
-		fragment.setOptions(options);
 
 		if (readableMap.hasKey("orientation")) {
 			fragment.notifyOrientationOptionsUpdated();

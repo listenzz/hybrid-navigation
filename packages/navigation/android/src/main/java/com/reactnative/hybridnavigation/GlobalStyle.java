@@ -2,10 +2,7 @@ package com.reactnative.hybridnavigation;
 
 import android.content.Context;
 import android.graphics.Color;
-import android.graphics.Shader;
-import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
-import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 
 import androidx.annotation.NonNull;
@@ -13,7 +10,6 @@ import androidx.annotation.Nullable;
 
 import com.facebook.common.logging.FLog;
 import com.navigation.androidx.BarStyle;
-import com.navigation.androidx.DrawableUtils;
 import com.navigation.androidx.Style;
 
 import java.util.Objects;
@@ -21,26 +17,21 @@ import java.util.Objects;
 public class GlobalStyle {
 
     private static final String TAG = "Navigation";
+    private static final int DEFAULT_TAB_BAR_SHADOW_COLOR = Color.parseColor("#F0F0F0");
 
     private final Bundle options;
     private final ScreenOrientation defaultOrientation;
     private final boolean injectInitialMetrics;
-    private final boolean prewarmPush;
 
     public GlobalStyle(@Nullable Bundle options) {
         this.options = options != null ? new Bundle(options) : new Bundle();
         ScreenOrientation parsed = ScreenOrientation.fromString(this.options.getString("orientation"));
         this.defaultOrientation = parsed != null ? parsed : ScreenOrientation.PORTRAIT;
         this.injectInitialMetrics = this.options.getBoolean("injectInitialMetrics", false);
-        this.prewarmPush = this.options.getBoolean("prewarmPush", false);
     }
 
     public boolean isInjectInitialMetrics() {
         return injectInitialMetrics;
-    }
-
-    public boolean isPrewarmPush() {
-        return prewarmPush;
     }
 
     @NonNull
@@ -59,10 +50,8 @@ public class GlobalStyle {
             return;
         }
 
-        String screenBackgroundColor = options.getString("screenBackgroundColor");
-        if (screenBackgroundColor != null) {
-            style.setScreenBackgroundColor(Color.parseColor(screenBackgroundColor));
-        }
+        Integer screenBackgroundColor = Utils.parseColorOrNull(options.getString("screenBackgroundColor"));
+        style.setScreenBackgroundColor(screenBackgroundColor != null ? screenBackgroundColor : Color.WHITE);
 
         String statusBarStyle = options.getString("statusBarStyle");
         if (statusBarStyle != null) {
@@ -74,16 +63,12 @@ public class GlobalStyle {
         boolean displayCutout = options.getBoolean("displayCutoutWhenLandscapeAndroid", true);
         style.setDisplayCutoutWhenLandscape(displayCutout);
 
-        String navigationBarColor = options.getString("navigationBarColorAndroid");
-        if (navigationBarColor != null) {
-            style.setNavigationBarColor(Color.parseColor(navigationBarColor));
-        }
+        Integer navigationBarColor = Utils.parseColorOrNull(options.getString("navigationBarColorAndroid"));
+        style.setNavigationBarColor(navigationBarColor != null ? navigationBarColor : Style.INVALID_COLOR);
 
         // --------- tabBar ------------
         String tabBarBackgroundColor = options.getString("tabBarBackgroundColor");
-        if (tabBarBackgroundColor != null) {
-            style.setTabBarBackgroundColor(tabBarBackgroundColor);
-        }
+        style.setTabBarBackgroundColor(tabBarBackgroundColor != null ? tabBarBackgroundColor : "#FFFFFF");
 
         String tabBarItemSelectedColor = options.getString("tabBarItemSelectedColor");
         style.setTabBarItemColor(Objects.requireNonNullElse(tabBarItemSelectedColor, "#FF5722"));
@@ -94,38 +79,15 @@ public class GlobalStyle {
         Bundle shadowImage = options.getBundle("tabBarShadowImage");
         if (shadowImage != null) {
             setTabBarShadowImage(context, style, shadowImage);
+        } else {
+            style.setTabBarShadow(new ColorDrawable(DEFAULT_TAB_BAR_SHADOW_COLOR));
         }
 
         String badgeColor = options.getString("tabBarBadgeColor");
-        if (badgeColor != null) {
-            style.setTabBarBadgeColor(badgeColor);
-        }
+        style.setTabBarBadgeColor(badgeColor != null ? badgeColor : "#FF3B30");
     }
 
     private void setTabBarShadowImage(@NonNull Context context, @NonNull Style style, @NonNull Bundle shadowImage) {
-        Bundle image = shadowImage.getBundle("image");
-        if (image != null) {
-            style.setTabBarShadow(buildDrawableFromImageBundle(context, image));
-            return;
-        }
-
-        String color = shadowImage.getString("color");
-        if (color != null) {
-            style.setTabBarShadow(new ColorDrawable(Color.parseColor(color)));
-        }
-    }
-
-    @Nullable
-    private Drawable buildDrawableFromImageBundle(@NonNull Context context, @NonNull Bundle image) {
-        String uri = image.getString("uri");
-        if (uri == null) {
-            throw new IllegalArgumentException("必须指定 image 的 uri 字段");
-        }
-
-        Drawable drawable = DrawableUtils.fromUri(context, uri);
-        if (drawable instanceof BitmapDrawable bitmapDrawable) {
-            bitmapDrawable.setTileModeX(Shader.TileMode.REPEAT);
-        }
-        return drawable;
+        style.setTabBarShadow(Utils.createTabBarShadow(context, shadowImage));
     }
 }

@@ -4,10 +4,14 @@ import android.os.Bundle;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentManager;
 
 import com.facebook.react.bridge.ReadableArray;
 import com.facebook.react.bridge.ReadableMap;
+import com.facebook.react.bridge.ReadableType;
 import com.navigation.androidx.AwesomeFragment;
+import com.navigation.androidx.FragmentHelper;
 import com.navigation.androidx.StackFragment;
 import com.navigation.androidx.TabBarFragment;
 import com.navigation.androidx.TransitionAnimation;
@@ -16,6 +20,7 @@ import com.reactnative.hybridnavigation.HybridFragment;
 import com.reactnative.hybridnavigation.Navigator;
 import com.reactnative.hybridnavigation.ReactManager;
 import com.reactnative.hybridnavigation.ReactTabBarFragment;
+import com.reactnative.hybridnavigation.RemovalPlan;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -35,6 +40,11 @@ public class TabNavigator implements Navigator {
     @NonNull
     public List<String> supportActions() {
         return supportActions;
+    }
+
+    @Override
+    public boolean handles(@NonNull AwesomeFragment fragment) {
+        return getClass() == TabNavigator.class && fragment instanceof TabBarFragment;
     }
 
     @Override
@@ -62,7 +72,7 @@ public class TabNavigator implements Navigator {
 
         ReactTabBarFragment tabBarFragment = new ReactTabBarFragment();
         tabBarFragment.setChildFragments(fragments);
-        if (tabs.hasKey("options")) {
+        if (tabs.hasKey("options") && !tabs.isNull("options")) {
             setTabsOptions(tabs, tabBarFragment);
         }
 
@@ -76,7 +86,7 @@ public class TabNavigator implements Navigator {
         }
 
         Bundle bundle = new Bundle();
-        if (options.hasKey("selectedIndex")) {
+        if (options.hasKey("selectedIndex") && !options.isNull("selectedIndex")) {
             int selectedIndex = options.getInt("selectedIndex");
             tabBarFragment.setSelectedIndex(selectedIndex);
             bundle.putInt("selectedIndex", selectedIndex);
@@ -139,6 +149,60 @@ public class TabNavigator implements Navigator {
 		return getReactManager().primaryFragment(tabBarFragment.getSelectedFragment());
     }
 
+    private int resolveTargetTabIndex(@NonNull TabBarFragment tabBarFragment, @NonNull ReadableMap extras) {
+        if (!extras.hasKey("to") || extras.isNull("to")) {
+            return -1;
+        }
+        ReadableType toType = extras.getType("to");
+        if (toType == ReadableType.String) {
+            String tabKey = extras.getString("to");
+            return ReactTabBarFragment.tabKeys(tabBarFragment).indexOf(tabKey);
+        }
+        if (toType == ReadableType.Number) {
+            return extras.getInt("to");
+        }
+        return -1;
+    }
+
+    @NonNull
+    @Override
+    public RemovalPlan planRemoval(@NonNull AwesomeFragment target, @NonNull String action, @NonNull ReadableMap extras) {
+        if (!"switchTab".equals(action)) {
+            return RemovalPlan.noop();
+        }
+        boolean popToRoot = extras.hasKey("popToRoot") && !extras.isNull("popToRoot") && extras.getBoolean("popToRoot");
+        if (!popToRoot) {
+            return RemovalPlan.noop();
+        }
+        TabBarFragment tabBarFragment = target.getTabBarFragment();
+        if (tabBarFragment == null) {
+            return RemovalPlan.noop();
+        }
+        int to = resolveTargetTabIndex(tabBarFragment, extras);
+        int tabCount = tabBarFragment.getChildAwesomeFragments().size();
+        if (to < 0 || to >= tabCount || to == tabBarFragment.getSelectedIndex()) {
+            return RemovalPlan.noop();
+        }
+        AwesomeFragment previousTab = tabBarFragment.getSelectedFragment();
+        if (!(previousTab instanceof StackFragment stackFragment)) {
+            return RemovalPlan.noop();
+        }
+        FragmentManager childFm = stackFragment.getChildFragmentManager();
+        int count = childFm.getBackStackEntryCount();
+        if (count <= 1) {
+            return RemovalPlan.noop();
+        }
+        List<String> sceneIds = new ArrayList<>();
+        for (int i = count - 1; i > 0; i--) {
+            FragmentManager.BackStackEntry entry = childFm.getBackStackEntryAt(i);
+            Fragment found = childFm.findFragmentByTag(entry.getName());
+            if (found instanceof AwesomeFragment awesomeFragment) {
+                FragmentHelper.collectLeafSceneIds(awesomeFragment, sceneIds);
+            }
+        }
+        return RemovalPlan.ok(sceneIds, "popToRoot", null);
+    }
+
     @Override
     public void handleNavigation(@NonNull AwesomeFragment target, @NonNull String action, @NonNull ReadableMap extras, @NonNull Callback callback) {
         TabBarFragment tabBarFragment = target.getTabBarFragment();
@@ -155,20 +219,24 @@ public class TabNavigator implements Navigator {
     }
 
     private void handleSwitchTab(@NonNull TabBarFragment tabBarFragment, @NonNull ReadableMap extras, @NonNull Callback callback) {
+        if (!extras.hasKey("to") || extras.isNull("to")) {
+            callback.invoke(DispatchResult.fail(DispatchResult.CODE_INVALID_ACTION, "Tab index or key is required for switchTab."));
+            return;
+        }
         int to;
-        if (extras.hasKey("tabKey") && !extras.isNull("tabKey")) {
-            String tabKey = extras.getString("tabKey");
+        ReadableType toType = extras.getType("to");
+        if (toType == ReadableType.String) {
+            String tabKey = extras.getString("to");
             to = ReactTabBarFragment.tabKeys(tabBarFragment).indexOf(tabKey);
             if (to < 0) {
                 callback.invoke(DispatchResult.fail(DispatchResult.CODE_SCENE_NOT_FOUND, "Can't find tab for key: " + tabKey));
                 return;
             }
-        } else {
-            if (!extras.hasKey("to") || extras.isNull("to")) {
-                callback.invoke(DispatchResult.fail(DispatchResult.CODE_INVALID_ACTION, "Tab index or tabKey is required for switchTab."));
-                return;
-            }
+        } else if (toType == ReadableType.Number) {
             to = extras.getInt("to");
+        } else {
+            callback.invoke(DispatchResult.fail(DispatchResult.CODE_INVALID_ACTION, "Tab index or key is required for switchTab."));
+            return;
         }
         int tabCount = tabBarFragment.getChildAwesomeFragments().size();
         if (to < 0 || to >= tabCount) {
@@ -180,22 +248,17 @@ public class TabNavigator implements Navigator {
             return;
         }
 
-        popToStackRootIfNeeded(extras, tabBarFragment);
+        boolean popToRoot = extras.hasKey("popToRoot") && !extras.isNull("popToRoot") && extras.getBoolean("popToRoot");
+        AwesomeFragment previousTab = popToRoot ? tabBarFragment.getSelectedFragment() : null;
 
-        tabBarFragment.setSelectedIndex(to, () -> callback.invoke(DispatchResult.ok()));
-    }
-
-    private void popToStackRootIfNeeded(@NonNull ReadableMap extras, TabBarFragment tabBarFragment) {
-        boolean popToRoot = extras.hasKey("popToRoot") && extras.getBoolean("popToRoot");
-        if (!popToRoot) {
-            return;
-        }
-
-        StackFragment stackFragment = tabBarFragment.requireSelectedFragment().getStackFragment();
-        if (stackFragment != null && stackFragment.getChildAwesomeFragments().size() > 1) {
-            stackFragment.popToRootFragment(() -> {
-            }, TransitionAnimation.None);
-        }
+        tabBarFragment.setSelectedIndex(to, () -> {
+            StackFragment stackFragment = previousTab instanceof StackFragment stack ? stack : null;
+            if (stackFragment != null && stackFragment.getChildAwesomeFragments().size() > 1) {
+                stackFragment.popToRootFragment(() -> callback.invoke(DispatchResult.ok()), TransitionAnimation.None);
+            } else {
+                callback.invoke(DispatchResult.ok());
+            }
+        });
     }
 
     private ReactManager getReactManager() {

@@ -25,6 +25,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+import kotlin.Unit;
+
 @UiThread
 public class ReactManager {
 
@@ -49,7 +51,6 @@ public class ReactManager {
 
 	private final HashMap<String, Class<? extends HybridFragment>> nativeModules = new HashMap<>();
 	private final HashMap<String, ReadableMap> reactModules = new HashMap<>();
-	private final HashMap<String, WeakReference<ReactFragment>> prewarmingFragments = new HashMap<>();
 	private final CopyOnWriteArrayList<ReactModuleRegisterListener> reactModuleRegisterListeners = new CopyOnWriteArrayList<>();
 	private final CopyOnWriteArrayList<ReactBridgeReloadListener> reactBridgeReloadListeners = new CopyOnWriteArrayList<>();
 	private final NavigatorRegistry navigatorRegistry = new NavigatorRegistry();
@@ -65,6 +66,8 @@ public class ReactManager {
 
 	private boolean reactModuleRegisterCompleted = false;
 	private boolean initialized = false;
+	@Nullable
+	private WeakReference<NativeNavigation> activeNavigationModule;
 
 	public void install(@NonNull ReactHost reactNativeHost) {
 		this.setReactHost(reactNativeHost);
@@ -87,12 +90,16 @@ public class ReactManager {
 			return;
 		}
 		initialized = true;
+		reactHost.addBeforeDestroyListener(() -> {
+			FLog.i(TAG, "React instance is about to be destroyed.");
+			handleBeforeReactHostDestroy();
+			return Unit.INSTANCE;
+		});
 		reactHost.addReactInstanceEventListener(new ReactInstanceEventListener() {
 			@Override
 			public void onReactContextInitialized(@NonNull ReactContext reactContext) {
 				FLog.i(TAG, "React instance context initialized.");
-				reactBridgeReloadListeners.clear();
-				resetStateForReactInit();
+				syncResumedVisibility();
 			}
 		});
 		reactHost.start();
@@ -106,7 +113,7 @@ public class ReactManager {
 
 	@Nullable
 	public ReactContext getCurrentReactContext() {
-		return reactHost.getCurrentReactContext();
+		return reactHost != null ? reactHost.getCurrentReactContext() : null;
 	}
 
 	@Nullable
@@ -127,6 +134,7 @@ public class ReactManager {
 
 	void onActivityResumed(@NonNull ReactAppCompatActivity activity) {
 		commandQueue.onActivityResumed(activity);
+		syncResumedVisibility();
 	}
 
 	@Nullable
@@ -142,44 +150,6 @@ public class ReactManager {
 		return commandQueue.getRootGeneration();
 	}
 
-	public int getCommandGeneration() {
-		return commandQueue.getCommandGeneration();
-	}
-
-	void registerPrewarmingFragment(@NonNull ReactFragment fragment) {
-		String sceneId = fragment.getSceneId();
-		if (sceneId != null && !sceneId.isEmpty()) {
-			prewarmingFragments.put(sceneId, new WeakReference<>(fragment));
-		}
-	}
-
-	void unregisterPrewarmingFragment(@NonNull ReactFragment fragment) {
-		String sceneId = fragment.getSceneId();
-		if (sceneId == null || sceneId.isEmpty()) {
-			return;
-		}
-		WeakReference<ReactFragment> ref = prewarmingFragments.get(sceneId);
-		if (ref != null) {
-			ReactFragment existing = ref.get();
-			if (existing == null || existing == fragment) {
-				prewarmingFragments.remove(sceneId);
-			}
-		}
-	}
-
-	@Nullable
-	ReactFragment findPrewarmingFragmentBySceneId(@NonNull String sceneId) {
-		WeakReference<ReactFragment> ref = prewarmingFragments.get(sceneId);
-		if (ref == null) {
-			return null;
-		}
-		ReactFragment fragment = ref.get();
-		if (fragment == null) {
-			prewarmingFragments.remove(sceneId);
-		}
-		return fragment;
-	}
-
 	boolean hasQueuedSetRoot() {
 		return commandQueue.hasQueuedSetRoot();
 	}
@@ -188,8 +158,8 @@ public class ReactManager {
 		commandQueue.drain();
 	}
 
-	void installRootFragment(@NonNull ReactAppCompatActivity activity, @NonNull Runnable installAction) {
-		commandQueue.installRootFragment(activity, installAction);
+	void installRootFragment(@NonNull ReactAppCompatActivity activity, @NonNull AwesomeFragment fragment, @NonNull Runnable installAction) {
+		commandQueue.installRootFragment(activity, fragment, installAction);
 	}
 
 	@NonNull
@@ -202,14 +172,28 @@ public class ReactManager {
 		ReactAppCompatActivity activity = getActiveActivity();
 		if (activity != null) {
 			activity.inflateStyle();
+			applyGlobalStyleToHierarchy(activity.getSupportFragmentManager(), style);
+		}
+	}
+
+	private void applyGlobalStyleToHierarchy(@NonNull FragmentManager fragmentManager, @NonNull GlobalStyle style) {
+		if (fragmentManager.isDestroyed()) {
+			return;
+		}
+		for (AwesomeFragment fragment : FragmentHelper.getFragments(fragmentManager)) {
+			if (fragment instanceof ReactTabBarFragment tabBarFragment) {
+				tabBarFragment.applyGlobalStyle(style);
+			}
+			applyGlobalStyleToHierarchy(fragment.getChildFragmentManager(), style);
 		}
 	}
 
 	void recordRootLayout(@NonNull ReadableMap layout, boolean sticky) {
+		WritableMap copied = Arguments.fromBundle(Parameters.toBundle(layout));
 		if (sticky && stickyLayout == null) {
-			stickyLayout = layout;
+			stickyLayout = copied;
 		}
-		rootLayout = layout;
+		rootLayout = copied;
 	}
 
 	@Nullable
@@ -245,11 +229,7 @@ public class ReactManager {
 		if (activity == null || !commandQueue.isViewHierarchyReady()) {
 			return null;
 		}
-		AwesomeFragment fragment = FragmentHelper.findAwesomeFragment(activity.getSupportFragmentManager(), sceneId);
-		if (fragment != null) {
-			return fragment;
-		}
-		return findPrewarmingFragmentBySceneId(sceneId);
+		return FragmentHelper.findAwesomeFragment(activity.getSupportFragmentManager(), sceneId);
 	}
 
 	@Nullable
@@ -331,6 +311,7 @@ public class ReactManager {
 		for (ReactModuleRegisterListener listener : reactModuleRegisterListeners) {
 			listener.onReactModuleRegisterCompleted();
 		}
+		syncResumedVisibility();
 	}
 
 	public void addReactModuleRegisterListener(@NonNull ReactModuleRegisterListener listener) {
@@ -349,18 +330,68 @@ public class ReactManager {
 		reactBridgeReloadListeners.remove(listener);
 	}
 
-	public void invalidate() {
-		prewarmingFragments.clear();
-		invokeReloadListeners();
-		setReactModuleRegisterCompleted(false);
-		commandQueue.invalidate("Navigation host was invalidated.");
+	void bindNavigationModule(@NonNull NativeNavigation module) {
+		activeNavigationModule = new WeakReference<>(module);
 	}
 
-	private void resetStateForReactInit() {
-		prewarmingFragments.clear();
+	boolean invalidateForModule(@NonNull NativeNavigation module) {
+		NativeNavigation current = activeNavigationModule != null ? activeNavigationModule.get() : null;
+		if (current != module) {
+			return false;
+		}
+		activeNavigationModule = null;
+		invalidate();
+		return true;
+	}
+
+	public void invalidate() {
+		invokeReloadListeners();
+		setReactModuleRegisterCompleted(false);
 		rootLayout = null;
 		stickyLayout = null;
-		commandQueue.invalidate("React context reinitialized.");
+		commandQueue.invalidate("Navigation host was invalidated.");
+		for (Navigator navigator : navigatorRegistry.allNavigators()) {
+			navigator.invalidate();
+		}
+	}
+
+	private void handleBeforeReactHostDestroy() {
+		ReactAppCompatActivity activity = getActiveActivity();
+		activeNavigationModule = null;
+		invalidate();
+		reactBridgeReloadListeners.clear();
+		rootLayout = null;
+		stickyLayout = null;
+		if (activity != null && !activity.isFinishingOrDestroyed()) {
+			activity.clearFragments();
+		}
+	}
+
+	private void syncResumedVisibility() {
+		ReactAppCompatActivity activity = getActiveActivity();
+		if (activity == null) {
+			return;
+		}
+		FragmentManager fragmentManager = activity.getSupportFragmentManager();
+		syncResumedVisibility(fragmentManager, true);
+		syncResumedVisibility(fragmentManager, false);
+	}
+
+	private void syncResumedVisibility(@NonNull FragmentManager fragmentManager, boolean pauseOnly) {
+		if (fragmentManager.isDestroyed()) {
+			return;
+		}
+		List<AwesomeFragment> fragments = FragmentHelper.getFragments(fragmentManager);
+		for (AwesomeFragment fragment : fragments) {
+			if (fragment instanceof HybridFragment hybridFragment) {
+				if (pauseOnly) {
+					hybridFragment.syncPausedVisibilityOnReactContextResumed();
+				} else {
+					hybridFragment.syncVisibilityOnReactContextResumed();
+				}
+			}
+			syncResumedVisibility(fragment.getChildFragmentManager(), pauseOnly);
+		}
 	}
 
 	private void invokeReloadListeners() {
@@ -402,11 +433,13 @@ public class ReactManager {
 
 	@Nullable
 	public HybridFragment primaryFragment(@NonNull FragmentManager fragmentManager) {
-		Fragment fragment = fragmentManager.findFragmentById(android.R.id.content);
-		if (fragment instanceof AwesomeFragment) {
-			return primaryFragment((AwesomeFragment) fragment);
+		List<AwesomeFragment> fragments = FragmentHelper.getFragments(fragmentManager);
+		for (int i = fragments.size() - 1; i >= 0; i--) {
+			HybridFragment primary = primaryFragment(fragments.get(i));
+			if (primary != null) {
+				return primary;
+			}
 		}
-
 		return null;
 	}
 
@@ -414,13 +447,6 @@ public class ReactManager {
 	public HybridFragment primaryFragment(@Nullable AwesomeFragment fragment) {
 		if (fragment == null) {
 			return null;
-		}
-
-		if (fragment.definesPresentationContext()) {
-			AwesomeFragment presented = fragment.getPresentedFragment();
-			if (presented != null) {
-				return primaryFragment(presented);
-			}
 		}
 
 		String layout = navigatorRegistry.layoutForFragment(fragment);
@@ -448,6 +474,24 @@ public class ReactManager {
 		} else {
 			callback.invoke(DispatchResult.fail(DispatchResult.CODE_INVALID_ACTION, "No navigator registered for action: " + action));
 		}
+	}
+
+	@NonNull
+	public RemovalPlan planRemoval(
+		@NonNull FragmentManager fragmentManager,
+		@NonNull String sceneId,
+		@NonNull String action,
+		@NonNull ReadableMap extras
+	) {
+		AwesomeFragment target = FragmentHelper.findAwesomeFragment(fragmentManager, sceneId);
+		if (target == null || !target.isAdded() || FragmentHelper.isRemoving(target)) {
+			return RemovalPlan.fail(DispatchResult.CODE_SCENE_NOT_FOUND);
+		}
+		Navigator navigator = navigatorRegistry.navigatorForAction(action);
+		if (navigator == null) {
+			return RemovalPlan.fail(DispatchResult.CODE_INVALID_ACTION);
+		}
+		return navigator.planRemoval(target, action, extras);
 	}
 
 	// ---- Fragment factory ----
@@ -519,10 +563,10 @@ public class ReactManager {
 		}
 
 		ReadableMap readableMap = reactModuleOptionsForKey(moduleName);
-		WritableMap writableMap = Arguments.createMap();
-		writableMap.merge(readableMap);
-		writableMap.merge(Arguments.fromBundle(options));
-		return Arguments.toBundle(writableMap);
+		if (readableMap == null) {
+			return options;
+		}
+		return Parameters.mergeOptions(Parameters.toBundle(readableMap), options);
 	}
 
 	@NonNull
@@ -539,7 +583,7 @@ public class ReactManager {
 		try {
 			return fragmentClass.getDeclaredConstructor().newInstance();
 		} catch (Exception e) {
-			throw new IllegalArgumentException("无法创建名为 " + moduleName + " 的模块。");
+			throw new IllegalArgumentException("无法创建名为 " + moduleName + " 的模块。", e);
 		}
 	}
 

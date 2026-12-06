@@ -11,7 +11,6 @@ import androidx.lifecycle.Lifecycle;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 
 public class FragmentHelper {
 
@@ -105,8 +104,8 @@ public class FragmentHelper {
         }
 
         FragmentManager.BackStackEntry backStackEntry = fragmentManager.getBackStackEntryAt(index + 1);
-        AwesomeFragment successor = (AwesomeFragment) fragmentManager.findFragmentByTag(backStackEntry.getName());
-        if (successor != null && successor.isAdded()) {
+        Fragment found = fragmentManager.findFragmentByTag(backStackEntry.getName());
+        if (found instanceof AwesomeFragment successor && successor.isAdded()) {
             return successor;
         }
         return null;
@@ -125,8 +124,8 @@ public class FragmentHelper {
         }
 
         FragmentManager.BackStackEntry backStackEntry = fragmentManager.getBackStackEntryAt(index - 1);
-        AwesomeFragment precursor = (AwesomeFragment) fragmentManager.findFragmentByTag(backStackEntry.getName());
-        if (precursor != null && precursor.isAdded()) {
+        Fragment found = fragmentManager.findFragmentByTag(backStackEntry.getName());
+        if (found instanceof AwesomeFragment precursor && precursor.isAdded()) {
             return precursor;
         }
 
@@ -134,6 +133,9 @@ public class FragmentHelper {
     }
 
     public static int getIndexAtBackStack(@NonNull AwesomeFragment fragment) {
+        if (!fragment.isAdded()) {
+            return -1;
+        }
         FragmentManager fragmentManager = fragment.getParentFragmentManager();
         int count = fragmentManager.getBackStackEntryCount();
         for (int i = 0; i < count; i++) {
@@ -212,7 +214,7 @@ public class FragmentHelper {
                 continue;
             }
 
-            if (fragment.getClass().isAssignableFrom(type)) {
+            if (type.isInstance(fragment)) {
                 return fragment;
             }
 
@@ -226,6 +228,10 @@ public class FragmentHelper {
     }
 
     public static void handlePresentFragment(@NonNull FragmentManager fragmentManager, int containerId, @NonNull AwesomeFragment fragment, @NonNull TransitionAnimation animation) {
+        handlePresentFragment(fragmentManager, containerId, fragment, animation, null);
+    }
+
+    public static void handlePresentFragment(@NonNull FragmentManager fragmentManager, int containerId, @NonNull AwesomeFragment fragment, @NonNull TransitionAnimation animation, @Nullable AwesomeFragment presenting) {
         if (fragmentManager.isDestroyed()) {
             return;
         }
@@ -234,7 +240,33 @@ public class FragmentHelper {
         FragmentTransaction transaction = fragmentManager.beginTransaction();
         transaction.setReorderingAllowed(true);
         transaction.setTransition(FragmentTransaction.TRANSIT_FRAGMENT_OPEN);
-        AwesomeFragment topFragment = (AwesomeFragment) fragmentManager.findFragmentById(containerId);
+        AwesomeFragment topFragment = null;
+        if (presenting != null && presenting.isAdded() && presenting.getParentFragmentManager() == fragmentManager) {
+            topFragment = presenting;
+        }
+        if (topFragment == null) {
+            int backStackCount = fragmentManager.getBackStackEntryCount();
+            for (int i = backStackCount - 1; i >= 0; i--) {
+                FragmentManager.BackStackEntry entry = fragmentManager.getBackStackEntryAt(i);
+                Fragment found = fragmentManager.findFragmentByTag(entry.getName());
+                if (found instanceof AwesomeFragment awesomeFragment && awesomeFragment.isAdded() && awesomeFragment.getContainerId() == containerId) {
+                    topFragment = awesomeFragment;
+                    break;
+                }
+            }
+        }
+        if (topFragment == null) {
+            Fragment primary = fragmentManager.getPrimaryNavigationFragment();
+            if (primary instanceof AwesomeFragment primaryAwesome && primaryAwesome.isAdded() && primaryAwesome.getId() == containerId) {
+                topFragment = primaryAwesome;
+            }
+        }
+        if (topFragment == null) {
+            Fragment found = fragmentManager.findFragmentById(containerId);
+            if (found instanceof AwesomeFragment awesomeFragment) {
+                topFragment = awesomeFragment;
+            }
+        }
         if (topFragment != null && topFragment.isAdded()) {
             topFragment.setAnimation(animation);
             transaction.setMaxLifecycle(topFragment, Lifecycle.State.STARTED);
@@ -256,35 +288,106 @@ public class FragmentHelper {
     }
 
     public static void handleDismissFragment(@NonNull AwesomeFragment presenting, @NonNull AwesomeFragment presented, @Nullable AwesomeFragment top, @NonNull TransitionAnimation animation, @Nullable Runnable completion) {
-        AwesomeFragment result = getResultFragment(presenting, top);
-        result.setAnimation(animation);
-        presenting.setAnimation(animation);
+        if (!presenting.isAdded() || !presented.isAdded()) {
+            if (completion != null) {
+                completion.run();
+            }
+            return;
+        }
 
         FragmentManager fragmentManager = presenting.getParentFragmentManager();
-        fragmentManager.beginTransaction().setMaxLifecycle(presented, Lifecycle.State.STARTED).commitNow();
-        fragmentManager.popBackStackImmediate(presented.getSceneId(), FragmentManager.POP_BACK_STACK_INCLUSIVE);
-        if (completion != null) {
-            completion.run();
+        if (fragmentManager.isDestroyed()
+                || presented.getParentFragmentManager() != fragmentManager
+                || getIndexAtBackStack(presented) < 0) {
+            if (completion != null) {
+                completion.run();
+            }
+            return;
+        }
+
+        AwesomeFragment topMost = top;
+        if (topMost == null) {
+            Fragment found = fragmentManager.findFragmentById(presenting.getContainerId());
+            if (found instanceof AwesomeFragment awesomeFragment) {
+                topMost = awesomeFragment;
+            }
+        }
+        if (topMost == null) {
+            topMost = presented;
+        }
+        topMost.setAnimation(animation);
+        presenting.setAnimation(animation);
+
+        AwesomeFragment prePopPresentedResolved = resolveResultFragment(presented);
+
+        AwesomeFragment topToDemote = topMost.isAdded() ? topMost : presented;
+        if (topToDemote.isAdded() && topToDemote.getParentFragmentManager() == fragmentManager) {
+            fragmentManager.beginTransaction().setMaxLifecycle(topToDemote, Lifecycle.State.STARTED).commitNow();
+        }
+        if (presented != topToDemote && presented.isAdded() && presented.getParentFragmentManager() == fragmentManager) {
+            fragmentManager.beginTransaction().setMaxLifecycle(presented, Lifecycle.State.STARTED).commitNow();
+        }
+        boolean popped = fragmentManager.popBackStackImmediate(presented.getSceneId(), FragmentManager.POP_BACK_STACK_INCLUSIVE);
+        if (!popped) {
+            if (completion != null) {
+                completion.run();
+            }
+            return;
+        }
+        if (presenting.isAdded()) {
+            presenting.setNeedsBackPressedCallbackUpdate();
         }
 
         Bundle args = getArguments(presented);
         String presentingSceneId = args.getString(PresentableActivity.ARG_PRESENTING_SCENE_ID);
-        boolean consumed = presentingSceneId != null && dispatchFragmentResult(presenting, presented, presentingSceneId);
+        AwesomeFragment presentedResolved = presented.hasLocalResult() ? presented : prePopPresentedResolved;
+        boolean consumed = presentingSceneId != null
+                && dispatchFragmentResult(presenting, presented.getRequestCode(), presentedResolved, presentingSceneId);
         if (!consumed) {
-            handleFragmentResult(presenting, result);
+            handleFragmentResult(presenting, presented.getRequestCode(), presentedResolved);
+        }
+        if (completion != null) {
+            completion.run();
         }
     }
 
-    private static boolean dispatchFragmentResult(AwesomeFragment presenting, AwesomeFragment presented, String sceneId) {
+    @NonNull
+    public static AwesomeFragment resolveResultFragment(@NonNull AwesomeFragment carrier) {
+        if (carrier.hasLocalResult()) {
+            return carrier;
+        }
+        AwesomeFragment active = null;
+        if (carrier instanceof TabBarFragment tabBarFragment) {
+            active = tabBarFragment.getSelectedFragment();
+        } else if (carrier instanceof StackFragment stackFragment) {
+            active = stackFragment.getTopFragment();
+        } else if (carrier instanceof DrawerFragment drawerFragment) {
+            active = drawerFragment.isMenuPrimary() ? drawerFragment.getMenuFragment() : drawerFragment.getContentFragment();
+        } else if (carrier.isAdded()) {
+            Fragment primary = carrier.getChildFragmentManager().getPrimaryNavigationFragment();
+            if (primary instanceof AwesomeFragment awesomePrimary) {
+                active = awesomePrimary;
+            }
+        }
+        if (active != null && active != carrier) {
+            AwesomeFragment resolved = resolveResultFragment(active);
+            if (resolved.hasLocalResult()) {
+                return resolved;
+            }
+        }
+        return carrier;
+    }
+
+    private static boolean dispatchFragmentResult(AwesomeFragment presenting, int requestCode, AwesomeFragment resultFragment, String sceneId) {
         if (sceneId.equals(presenting.getSceneId())) {
-            handleFragmentResult(presenting, presented);
+            handleFragmentResult(presenting, requestCode, resultFragment);
             return true;
         }
 
         List<AwesomeFragment> fragments = presenting.getChildAwesomeFragments();
         for (int i = 0; i < fragments.size(); i++) {
             AwesomeFragment fragment = fragments.get(i);
-            boolean consumed = dispatchFragmentResult(fragment, presented, sceneId);
+            boolean consumed = dispatchFragmentResult(fragment, requestCode, resultFragment, sceneId);
             if (consumed) {
                 return true;
             }
@@ -293,18 +396,11 @@ public class FragmentHelper {
         return false;
     }
 
-    @NonNull
-    private static AwesomeFragment getResultFragment(@NonNull AwesomeFragment presenting, @Nullable AwesomeFragment top) {
-        if (top != null) {
-            return top;
-        }
-
-        FragmentManager fragmentManager = presenting.getParentFragmentManager();
-        return (AwesomeFragment) Objects.requireNonNull(fragmentManager.findFragmentById(presenting.getContainerId()));
+    public static void handleFragmentResult(AwesomeFragment target, AwesomeFragment resultFragment) {
+        handleFragmentResult(target, resultFragment.getRequestCode(), resolveResultFragment(resultFragment));
     }
 
-    public static void handleFragmentResult(AwesomeFragment target, AwesomeFragment resultFragment) {
-        final int requestCode = resultFragment.getRequestCode();
+    public static void handleFragmentResult(AwesomeFragment target, int requestCode, AwesomeFragment resultFragment) {
         final int resultCode = resultFragment.getResultCode();
         final Bundle data = resultFragment.getResultData();
 
@@ -337,5 +433,75 @@ public class FragmentHelper {
         }
 
         return false;
+    }
+
+    @NonNull
+    public static AwesomeFragment getModalHost(@NonNull AwesomeFragment fragment) {
+        AwesomeFragment host = fragment;
+        while (host.getParentAwesomeFragment() != null) {
+            host = host.getParentAwesomeFragment();
+        }
+        return host;
+    }
+
+    public static boolean isCoveredByPresentation(@NonNull AwesomeFragment fragment) {
+        return getModalHost(fragment).getPresentedFragment() != null;
+    }
+
+    public static boolean isCoveredInContainers(@NonNull AwesomeFragment fragment) {
+        AwesomeFragment child = fragment;
+        AwesomeFragment parent = child.getParentAwesomeFragment();
+        while (parent != null) {
+            if (parent instanceof StackFragment stack) {
+                AwesomeFragment top = stack.getTopFragment();
+                if (top != null && top != child) {
+                    return true;
+                }
+            } else if (parent instanceof TabBarFragment tabs) {
+                AwesomeFragment selected = tabs.getSelectedFragment();
+                if (selected != null && selected != child) {
+                    return true;
+                }
+            } else if (parent instanceof DrawerFragment drawer) {
+                if (drawer.isMenuPrimary()) {
+                    if (child == drawer.getContentFragment()) {
+                        return true;
+                    }
+                } else {
+                    if (child == drawer.getMenuFragment()) {
+                        return true;
+                    }
+                }
+            }
+            child = parent;
+            parent = child.getParentAwesomeFragment();
+        }
+        return false;
+    }
+
+    @NonNull
+    public static List<String> collectLeafSceneIds(@Nullable AwesomeFragment fragment) {
+        List<String> out = new ArrayList<>();
+        collectLeafSceneIds(fragment, out);
+        return out;
+    }
+
+    public static void collectLeafSceneIds(@Nullable AwesomeFragment fragment, @NonNull List<String> out) {
+        if (fragment == null || !fragment.isAdded()) {
+            return;
+        }
+        if (fragment.isLeafAwesomeFragment()) {
+            out.add(fragment.getSceneId());
+            return;
+        }
+        if (fragment instanceof DrawerFragment drawer) {
+            collectLeafSceneIds(drawer.getMenuFragment(), out);
+            collectLeafSceneIds(drawer.getContentFragment(), out);
+            return;
+        }
+        List<AwesomeFragment> children = fragment.getChildAwesomeFragments();
+        for (int i = children.size() - 1; i >= 0; i--) {
+            collectLeafSceneIds(children.get(i), out);
+        }
     }
 }

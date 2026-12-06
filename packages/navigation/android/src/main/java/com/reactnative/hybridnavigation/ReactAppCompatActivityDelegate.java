@@ -4,37 +4,25 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
-import android.net.Uri;
 import android.os.Bundle;
-import android.provider.Settings;
 import android.view.KeyEvent;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
-import com.facebook.common.logging.FLog;
 import com.facebook.infer.annotation.Assertions;
 import com.facebook.react.ReactHost;
 import com.facebook.react.bridge.Callback;
 import com.facebook.react.bridge.ReactContext;
-import com.facebook.react.common.ReactConstants;
 import com.facebook.react.devsupport.DoubleTapReloadRecognizer;
+import com.facebook.react.devsupport.ReleaseDevSupportManager;
 import com.facebook.react.devsupport.interfaces.DevSupportManager;
 import com.facebook.react.modules.core.DefaultHardwareBackBtnHandler;
 import com.facebook.react.modules.core.PermissionListener;
 import com.facebook.react.uimanager.DisplayMetricsHolder;
 
 public class ReactAppCompatActivityDelegate {
-
-	private static final String TAG = "Navigation";
-
-	private final int REQUEST_OVERLAY_PERMISSION_CODE = 1111;
-	private static final String REDBOX_PERMISSION_GRANTED_MESSAGE =
-		"Overlay permissions have been granted.";
-	private static final String REDBOX_PERMISSION_MESSAGE =
-		"Overlay permissions needs to be granted in order for react native apps to run in dev mode";
 
 	private final AppCompatActivity mActivity;
 	private final ReactManager mReactManager;
@@ -51,20 +39,15 @@ public class ReactAppCompatActivityDelegate {
 		mReactManager = reactManager;
 	}
 
-	private void askPermission() {
-		ReactManager reactManager = getReactManager();
-		DevSupportManager devSupportManager = reactManager.getDevSupportManager();
-		if (devSupportManager != null) {
-			FLog.i(TAG, "Check overlay permission");
-			// Get permission to show redbox in dev builds.
-			if (!Settings.canDrawOverlays(getContext())) {
-				FLog.i(TAG, "Request overlay permission");
-				Intent serviceIntent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getContext().getPackageName()));
-				FLog.w(ReactConstants.TAG, REDBOX_PERMISSION_MESSAGE);
-				Toast.makeText(getContext(), REDBOX_PERMISSION_MESSAGE, Toast.LENGTH_LONG).show();
-				((Activity) getContext()).startActivityForResult(serviceIntent, REQUEST_OVERLAY_PERMISSION_CODE);
-			}
+	@Nullable
+	private DevSupportManager getActiveDevSupportManager() {
+		DevSupportManager devSupportManager = mReactManager.getDevSupportManager();
+		if (devSupportManager == null
+			|| devSupportManager instanceof ReleaseDevSupportManager
+			|| !devSupportManager.getDevSupportEnabled()) {
+			return null;
 		}
+		return devSupportManager;
 	}
 
 	protected ReactManager getReactManager() {
@@ -75,19 +58,11 @@ public class ReactAppCompatActivityDelegate {
 		return mReactManager.getCurrentReactContext();
 	}
 
-	ReactManager.ReactModuleRegisterListener mReactModuleRegisterListener = this::askPermission;
-
 	protected void onCreate(Bundle savedInstanceState) {
 		mDoubleTapReloadRecognizer = new DoubleTapReloadRecognizer();
-		if (mReactManager.isReactModuleRegisterCompleted()) {
-			askPermission();
-		} else {
-			mReactManager.addReactModuleRegisterListener(mReactModuleRegisterListener);
-		}
 	}
 
 	protected void onDestroy() {
-		mReactManager.removeReactModuleRegisterListener(mReactModuleRegisterListener);
 		ReactHost reactHost = mReactManager.getReactHost();
 		reactHost.onHostDestroy(getPlainActivity());
 	}
@@ -139,7 +114,7 @@ public class ReactAppCompatActivityDelegate {
 	}
 
 	public boolean onKeyDown(int keyCode, KeyEvent event) {
-		DevSupportManager devSupportManager = mReactManager.getDevSupportManager();
+		DevSupportManager devSupportManager = getActiveDevSupportManager();
 		if (devSupportManager != null && keyCode == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD) {
 			event.startTracking();
 			return true;
@@ -153,7 +128,7 @@ public class ReactAppCompatActivityDelegate {
 
 	public boolean onKeyLongPress(int keyCode, KeyEvent event) {
 		if (keyCode == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD || keyCode == KeyEvent.KEYCODE_BACK) {
-			DevSupportManager devSupportManager = mReactManager.getDevSupportManager();
+			DevSupportManager devSupportManager = getActiveDevSupportManager();
 			if (devSupportManager != null) {
 				devSupportManager.showDevOptionsDialog();
 				return true;
@@ -163,7 +138,7 @@ public class ReactAppCompatActivityDelegate {
 	}
 
 	public boolean shouldShowDevMenuOrReload(int keyCode, KeyEvent event) {
-		DevSupportManager devSupportManager = mReactManager.getDevSupportManager();
+		DevSupportManager devSupportManager = getActiveDevSupportManager();
 		if (devSupportManager == null) {
 			return false;
 		}

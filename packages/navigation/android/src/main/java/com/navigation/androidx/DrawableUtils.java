@@ -53,7 +53,7 @@ public class DrawableUtils {
         if (isRemoteUri(uri)) {
             Bitmap cached = MEMORY_CACHE.get(uri);
             return cached != null ? new BitmapDrawable(context.getResources(), cached) : null;
-        } else if (uri.startsWith("file")) {
+        } else if (uri.startsWith("file://")) {
             Bitmap bitmap = BitmapFactory.decodeFile(Uri.parse(uri).getPath());
             return bitmap != null ? new BitmapDrawable(context.getResources(), bitmap) : null;
         } else {
@@ -97,6 +97,10 @@ public class DrawableUtils {
             connection.setReadTimeout(READ_TIMEOUT_MS);
             connection.setDoInput(true);
             connection.connect();
+            int status = connection.getResponseCode();
+            if (status < 200 || status >= 300) {
+                return null;
+            }
             try (InputStream stream = connection.getInputStream()) {
                 return BitmapFactory.decodeStream(stream);
             }

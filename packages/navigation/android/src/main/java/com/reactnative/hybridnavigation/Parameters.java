@@ -6,15 +6,12 @@ import android.os.Parcelable;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.facebook.react.bridge.JavaOnlyArray;
-import com.facebook.react.bridge.JavaOnlyMap;
 import com.facebook.react.bridge.ReadableArray;
 import com.facebook.react.bridge.ReadableMap;
 import com.facebook.react.bridge.ReadableMapKeySetIterator;
 import com.facebook.react.bridge.ReadableType;
-import com.facebook.react.bridge.WritableArray;
-import com.facebook.react.bridge.WritableMap;
 
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -27,168 +24,69 @@ public class Parameters {
         if (source == null) {
             return target;
         }
-        return toBundle(mergeMap(fromBundle(target), fromBundle(source)));
-    }
-
-    @NonNull
-    static ReadableMap mergeMap(@NonNull ReadableMap target, @NonNull ReadableMap source) {
-        WritableMap writableMap = new JavaOnlyMap();
-        writableMap.merge(target);
-
-        ReadableMapKeySetIterator it = source.keySetIterator();
-        while (it.hasNextKey()) {
-            String key = it.nextKey();
-            ReadableType type = source.getType(key);
-            switch (type) {
-                case Array:
-                    ReadableArray targetArray = target.getArray(key);
-                    ReadableArray sourceArray = source.getArray(key);
-                    if (targetArray == null) {
-                        writableMap.putArray(key, source.getArray(key));
-                    } else if (sourceArray != null) {
-                        if (sourceArray.size() != targetArray.size()) {
-                            writableMap.putArray(key, sourceArray);
-                        } else {
-                            writableMap.putArray(key, mergeArray(targetArray, sourceArray));
-                        }
-                    }
-                    break;
-                case Map:
-                    ReadableMap targetMap = target.getMap(key);
-                    ReadableMap sourceMap = source.getMap(key);
-                    if (targetMap == null) {
-                        writableMap.putMap(key, sourceMap);
-                    } else if (sourceMap != null) {
-                        writableMap.putMap(key, mergeMap(targetMap, sourceMap));
-                    }
-                    break;
-                case Number:
-                    writableMap.putDouble(key, source.getDouble(key));
-                    break;
-                case String:
-                    writableMap.putString(key, source.getString(key));
-                    break;
-                case Boolean:
-                    writableMap.putBoolean(key, source.getBoolean(key));
-                    break;
-                case Null:
-                    writableMap.putNull(key);
-                    break;
+        Bundle merged = new Bundle(target);
+        for (String key : source.keySet()) {
+            Object srcVal = source.get(key);
+            if (srcVal == null) {
+                merged.putString(key, null);
+            } else if (srcVal instanceof Bundle srcBundle) {
+                Object targetVal = merged.get(key);
+                if (targetVal instanceof Bundle targetBundle) {
+                    merged.putBundle(key, mergeOptions(targetBundle, srcBundle));
+                } else {
+                    merged.putBundle(key, new Bundle(srcBundle));
+                }
+            } else if (srcVal instanceof List<?> srcList) {
+                Object targetVal = merged.get(key);
+                if (targetVal instanceof List<?> targetList) {
+                    merged.putSerializable(key, mergeLists(targetList, srcList));
+                } else {
+                    merged.putSerializable(key, new ArrayList<>(srcList));
+                }
+            } else {
+                putBundleValue(merged, key, srcVal);
             }
         }
-
-        return writableMap;
+        return merged;
     }
 
     @NonNull
-    static ReadableArray mergeArray(@NonNull ReadableArray target, @NonNull ReadableArray source) {
-        // 假设 array 里面的元素是 map
-        WritableArray writableArray = new JavaOnlyArray();
+    private static ArrayList<?> mergeLists(@NonNull List<?> target, @NonNull List<?> source) {
+        if (target.size() != source.size()) {
+            return new ArrayList<>(source);
+        }
         for (int i = 0; i < source.size(); i++) {
-            if (source.getType(i) != ReadableType.Map) {
-                throw new RuntimeException("The element in array must a map.");
-            }
-            writableArray.pushMap(mergeMap(target.getMap(i), source.getMap(i)));
-        }
-        return writableArray;
-    }
-
-    @NonNull
-    private static WritableMap fromBundle(@NonNull Bundle bundle) {
-        WritableMap map = new JavaOnlyMap();
-        for (String key : bundle.keySet()) {
-            Object value = bundle.get(key);
-            if (value == null) {
-                map.putNull(key);
-            } else if (value.getClass().isArray()) {
-                map.putArray(key, fromArray(value));
-            } else if (value instanceof String) {
-                map.putString(key, (String) value);
-            } else if (value instanceof Number) {
-                if (value instanceof Integer) {
-                    map.putInt(key, (Integer) value);
-                } else {
-                    map.putDouble(key, ((Number) value).doubleValue());
-                }
-            } else if (value instanceof Boolean) {
-                map.putBoolean(key, (Boolean) value);
-            } else if (value instanceof Bundle) {
-                map.putMap(key, fromBundle((Bundle) value));
-            } else if (value instanceof List) {
-                map.putArray(key, fromList((List) value));
-            } else {
-                throw new IllegalArgumentException("Could not convert " + value.getClass());
+            if (!(target.get(i) instanceof Bundle) || !(source.get(i) instanceof Bundle)) {
+                return new ArrayList<>(source);
             }
         }
-        return map;
+        ArrayList<Bundle> result = new ArrayList<>(source.size());
+        for (int i = 0; i < source.size(); i++) {
+            result.add(mergeOptions((Bundle) target.get(i), (Bundle) source.get(i)));
+        }
+        return result;
     }
 
-    @NonNull
-    private static WritableArray fromArray(@NonNull Object array) {
-        WritableArray catalystArray = new JavaOnlyArray();
-        if (array instanceof String[]) {
-            for (String v : (String[]) array) {
-                catalystArray.pushString(v);
-            }
-        } else if (array instanceof Bundle[]) {
-            for (Bundle v : (Bundle[]) array) {
-                catalystArray.pushMap(fromBundle(v));
-            }
-        } else if (array instanceof int[]) {
-            for (int v : (int[]) array) {
-                catalystArray.pushInt(v);
-            }
-        } else if (array instanceof float[]) {
-            for (float v : (float[]) array) {
-                catalystArray.pushDouble(v);
-            }
-        } else if (array instanceof double[]) {
-            for (double v : (double[]) array) {
-                catalystArray.pushDouble(v);
-            }
-        } else if (array instanceof boolean[]) {
-            for (boolean v : (boolean[]) array) {
-                catalystArray.pushBoolean(v);
-            }
-        } else if (array instanceof Parcelable[]) {
-            for (Parcelable v : (Parcelable[]) array) {
-                if (v instanceof Bundle) {
-                    catalystArray.pushMap(fromBundle((Bundle) v));
-                } else {
-                    throw new IllegalArgumentException("Unexpected array member type " + v.getClass());
-                }
-            }
+    private static void putBundleValue(@NonNull Bundle out, @NonNull String key, @NonNull Object value) {
+        if (value instanceof Boolean v) {
+            out.putBoolean(key, v);
+        } else if (value instanceof Integer v) {
+            out.putInt(key, v);
+        } else if (value instanceof Long v) {
+            out.putLong(key, v);
+        } else if (value instanceof Double v) {
+            out.putDouble(key, v);
+        } else if (value instanceof Float v) {
+            out.putFloat(key, v);
+        } else if (value instanceof String v) {
+            out.putString(key, v);
+        } else if (value instanceof Parcelable v) {
+            out.putParcelable(key, v);
+        } else if (value instanceof Serializable v) {
+            out.putSerializable(key, v);
         } else {
-            throw new IllegalArgumentException("Unknown array type " + array.getClass());
+            throw new IllegalArgumentException("Could not merge value of type " + value.getClass() + " for key: " + key);
         }
-        return catalystArray;
-    }
-
-    @NonNull
-    private static WritableArray fromList(@NonNull List list) {
-        WritableArray catalystArray = new JavaOnlyArray();
-        for (Object obj : list) {
-            if (obj == null) {
-                catalystArray.pushNull();
-            } else if (obj.getClass().isArray()) {
-                catalystArray.pushArray(fromArray(obj));
-            } else if (obj instanceof Bundle) {
-                catalystArray.pushMap(fromBundle((Bundle) obj));
-            } else if (obj instanceof List) {
-                catalystArray.pushArray(fromList((List) obj));
-            } else if (obj instanceof String) {
-                catalystArray.pushString((String) obj);
-            } else if (obj instanceof Integer) {
-                catalystArray.pushInt((Integer) obj);
-            } else if (obj instanceof Number) {
-                catalystArray.pushDouble(((Number) obj).doubleValue());
-            } else if (obj instanceof Boolean) {
-                catalystArray.pushBoolean((Boolean) obj);
-            } else {
-                throw new IllegalArgumentException("Unknown value type " + obj.getClass());
-            }
-        }
-        return catalystArray;
     }
 
     @NonNull
@@ -241,7 +139,10 @@ public class Parameters {
                     break;
                 case Number:
                     double number = readableArray.getDouble(i);
-                    if (number == Math.rint(number)) {
+                    if (Double.isFinite(number)
+                            && number == Math.rint(number)
+                            && number >= Integer.MIN_VALUE
+                            && number <= Integer.MAX_VALUE) {
                         // Add as an integer
                         list.add((int) number);
                     } else {

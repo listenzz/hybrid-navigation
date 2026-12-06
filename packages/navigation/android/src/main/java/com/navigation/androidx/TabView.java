@@ -92,13 +92,13 @@ public class TabView extends FrameLayout {
     }
 
     public void setIcon(@Nullable Drawable icon) {
-        this.icon = icon != null ? DrawableCompat.wrap(icon) : null;
+        this.icon = icon != null ? DrawableCompat.wrap(icon.mutate()) : null;
     }
 
     public void setUnselectedIcon(@Nullable Drawable icon) {
         unselectedIcon = null;
         if (icon != null) {
-            unselectedIcon = DrawableCompat.wrap(icon);
+            unselectedIcon = DrawableCompat.wrap(icon.mutate());
         }
     }
 
@@ -140,7 +140,8 @@ public class TabView extends FrameLayout {
         if (!TextUtils.isEmpty(text)) {
             FrameLayout.LayoutParams layoutParams = (LayoutParams) badgeView.getLayoutParams();
             layoutParams.topMargin = AppUtils.dp2px(getContext(), 4);
-            layoutParams.rightMargin = AppUtils.dp2px(getContext(), 0);
+            layoutParams.setMarginEnd(AppUtils.dp2px(getContext(), 0));
+            badgeView.setLayoutParams(layoutParams);
             badgeView.setMinWidth(AppUtils.dp2px(getContext(), 18));
             badgeView.setHeight(AppUtils.dp2px(getContext(), 18));
             if (text != null && text.length() > 1) {
@@ -150,9 +151,11 @@ public class TabView extends FrameLayout {
                 badgeView.setPadding(0, 0, 0, 0);
             }
             Drawable drawable = ContextCompat.getDrawable(getContext(), R.drawable.nav_text_badge_background);
-            assert drawable != null;
-            DrawableCompat.setTint(drawable, badgeColor);
-            badgeView.setBackground(drawable);
+            if (drawable != null) {
+                drawable = DrawableCompat.wrap(drawable.mutate());
+                DrawableCompat.setTint(drawable, badgeColor);
+                badgeView.setBackground(drawable);
+            }
             badgeView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
             badgeView.setText(text);
             badgeView.setVisibility(VISIBLE);
@@ -164,14 +167,17 @@ public class TabView extends FrameLayout {
     public void showDotBadge() {
         FrameLayout.LayoutParams layoutParams = (LayoutParams) badgeView.getLayoutParams();
         layoutParams.topMargin = AppUtils.dp2px(getContext(), 8);
-        layoutParams.rightMargin = AppUtils.dp2px(getContext(), 8);
+        layoutParams.setMarginEnd(AppUtils.dp2px(getContext(), 8));
+        badgeView.setLayoutParams(layoutParams);
         badgeView.setMinWidth(AppUtils.dp2px(getContext(), 8));
         badgeView.setHeight(AppUtils.dp2px(getContext(), 8));
         badgeView.setPadding(0, 0, 0, 0);
         Drawable drawable = ContextCompat.getDrawable(getContext(), R.drawable.nav_dot_badge_background);
-        assert drawable != null;
-        DrawableCompat.setTint(drawable, badgeColor);
-        badgeView.setBackground(drawable);
+        if (drawable != null) {
+            drawable = DrawableCompat.wrap(drawable.mutate());
+            DrawableCompat.setTint(drawable, badgeColor);
+            badgeView.setBackground(drawable);
+        }
         badgeView.setText(null);
         badgeView.setVisibility(VISIBLE);
     }
@@ -196,6 +202,8 @@ public class TabView extends FrameLayout {
     public void initialise() {
         iconView.setSelected(false);
         if (icon != null && unselectedIcon != null) {
+            DrawableCompat.setTintList(icon, null);
+            DrawableCompat.setTintList(unselectedIcon, null);
             StateListDrawable states = new StateListDrawable();
             states.addState(new int[]{android.R.attr.state_selected},
                     icon);
@@ -218,6 +226,8 @@ public class TabView extends FrameLayout {
                     }
             ));
             iconView.setImageDrawable(icon);
+        } else {
+            iconView.setImageDrawable(null);
         }
 
         if (showDotBadge) {

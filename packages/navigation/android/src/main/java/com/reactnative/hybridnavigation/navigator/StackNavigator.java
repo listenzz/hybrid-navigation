@@ -2,7 +2,6 @@ package com.reactnative.hybridnavigation.navigator;
 
 import android.os.Bundle;
 import android.text.TextUtils;
-import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -14,16 +13,16 @@ import com.facebook.react.bridge.ReadableArray;
 import com.facebook.react.bridge.ReadableMap;
 import com.navigation.androidx.AwesomeFragment;
 import com.navigation.androidx.DrawerFragment;
+import com.navigation.androidx.FragmentHelper;
 import com.navigation.androidx.StackFragment;
 import com.navigation.androidx.TabBarFragment;
 import com.navigation.androidx.TransitionAnimation;
 import com.reactnative.hybridnavigation.DispatchResult;
 import com.reactnative.hybridnavigation.HybridFragment;
 import com.reactnative.hybridnavigation.Navigator;
-import com.reactnative.hybridnavigation.R;
-import com.reactnative.hybridnavigation.ReactFragment;
 import com.reactnative.hybridnavigation.ReactManager;
 import com.reactnative.hybridnavigation.ReactStackFragment;
+import com.reactnative.hybridnavigation.RemovalPlan;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -31,9 +30,7 @@ import java.util.List;
 
 public class StackNavigator implements Navigator {
 
-    private static final long PUSH_PREWARM_TIMEOUT_MS = 280L;
-
-    private final List<String> supportActions = Arrays.asList("push", "pushLayout", "pop", "popTo", "popToRoot", "redirectTo");
+    private final List<String> supportActions = Arrays.asList("push", "pop", "popTo", "popToRoot", "redirectTo");
 
     @Override
     @NonNull
@@ -45,6 +42,11 @@ public class StackNavigator implements Navigator {
     @NonNull
     public List<String> supportActions() {
         return supportActions;
+    }
+
+    @Override
+    public boolean handles(@NonNull AwesomeFragment fragment) {
+        return getClass() == StackNavigator.class && fragment instanceof StackFragment;
     }
 
     @Override
@@ -60,8 +62,8 @@ public class StackNavigator implements Navigator {
         }
 
         ReadableArray children = stack.getArray("children");
-        if (children == null) {
-            throw new IllegalArgumentException("children is required, and it is an array.");
+        if (children == null || children.size() == 0) {
+            throw new IllegalArgumentException("children is required, and it is a non-empty array.");
         }
 
         ReadableMap root = children.getMap(0);
@@ -123,10 +125,10 @@ public class StackNavigator implements Navigator {
 
         switch (action) {
             case "push":
-                handlePush(stackFragment, extras, callback);
+                handlePush(stackFragment, target, extras, callback);
                 break;
             case "pop":
-                stackFragment.popFragment(() -> callback.invoke(DispatchResult.ok()));
+                handlePop(stackFragment, target, callback);
                 break;
             case "popTo":
                 handlePopTo(stackFragment, extras, callback);
@@ -137,30 +139,95 @@ public class StackNavigator implements Navigator {
             case "redirectTo":
                 handleRedirectTo(stackFragment, extras, target, callback);
                 break;
-            case "pushLayout":
-                handlePushLayout(stackFragment, extras, callback);
-                break;
             default:
                 callback.invoke(DispatchResult.fail(DispatchResult.CODE_INVALID_ACTION, "Unsupported stack action: " + action));
                 break;
         }
     }
 
-    private void handlePushLayout(@NonNull StackFragment stackFragment, @NonNull ReadableMap extras, @NonNull Callback callback) {
-        ReadableMap layout = extras.getMap("layout");
-        AwesomeFragment fragment = getReactManager().createFragment(layout);
-        if (fragment == null) {
-            callback.invoke(DispatchResult.fail(DispatchResult.CODE_INVALID_ACTION, "Unable to create layout for pushLayout."));
+    private boolean isCallerCoveredInStack(@NonNull AwesomeFragment caller) {
+        return FragmentHelper.isCoveredByPresentation(caller) || FragmentHelper.isCoveredInContainers(caller);
+    }
+
+    @NonNull
+    @Override
+    public RemovalPlan planRemoval(@NonNull AwesomeFragment target, @NonNull String action, @NonNull ReadableMap extras) {
+        StackFragment stackFragment = getStackFragment(target);
+        if (stackFragment == null) {
+            return RemovalPlan.fail(DispatchResult.CODE_INVALID_ACTION);
+        }
+        FragmentManager fragmentManager = stackFragment.getChildFragmentManager();
+        int count = fragmentManager.getBackStackEntryCount();
+        switch (action) {
+            case "pop": {
+                if (isCallerCoveredInStack(target)) {
+                    return RemovalPlan.fail(DispatchResult.CODE_COVERED);
+                }
+                if (count <= 1) {
+                    return RemovalPlan.fail(DispatchResult.CODE_INVALID_ACTION);
+                }
+                return RemovalPlan.ok(FragmentHelper.collectLeafSceneIds(stackFragment.getTopFragment()), "pop", null);
+            }
+            case "popTo": {
+                String moduleName = extras.getString("moduleName");
+                if (moduleName == null) {
+                    return RemovalPlan.fail(DispatchResult.CODE_INVALID_ACTION);
+                }
+                AwesomeFragment dest = findFragmentForPopTo(moduleName, inclusive(extras), fragmentManager);
+                if (dest == null) {
+                    return RemovalPlan.fail(DispatchResult.CODE_SCENE_NOT_FOUND);
+                }
+                int destIndex = FragmentHelper.getIndexAtBackStack(dest);
+                if (destIndex < 0 || destIndex + 1 >= count) {
+                    return RemovalPlan.noop();
+                }
+                List<String> sceneIds = collectBackStackLeafSceneIdsAbove(fragmentManager, destIndex);
+                return RemovalPlan.ok(sceneIds, "popTo", null);
+            }
+            case "popToRoot": {
+                if (count <= 1) {
+                    return RemovalPlan.noop();
+                }
+                List<String> sceneIds = collectBackStackLeafSceneIdsAbove(fragmentManager, 0);
+                return RemovalPlan.ok(sceneIds, "popToRoot", null);
+            }
+            case "redirectTo": {
+                int targetIndex = target.getParentFragment() == stackFragment ? FragmentHelper.getIndexAtBackStack(target) : -1;
+                if (targetIndex < 0) {
+                    return RemovalPlan.noop();
+                }
+                List<String> sceneIds = collectBackStackLeafSceneIdsAbove(fragmentManager, targetIndex - 1);
+                return RemovalPlan.ok(sceneIds, "redirectTo", null);
+            }
+            default:
+                return RemovalPlan.noop();
+        }
+    }
+
+    @NonNull
+    private List<String> collectBackStackLeafSceneIdsAbove(@NonNull FragmentManager fragmentManager, int exclusiveIndex) {
+        List<String> sceneIds = new ArrayList<>();
+        int count = fragmentManager.getBackStackEntryCount();
+        for (int i = count - 1; i > exclusiveIndex; i--) {
+            FragmentManager.BackStackEntry entry = fragmentManager.getBackStackEntryAt(i);
+            Fragment found = fragmentManager.findFragmentByTag(entry.getName());
+            if (found instanceof AwesomeFragment awesomeFragment) {
+                FragmentHelper.collectLeafSceneIds(awesomeFragment, sceneIds);
+            }
+        }
+        return sceneIds;
+    }
+
+    private void handlePop(@NonNull StackFragment stackFragment, @NonNull AwesomeFragment caller, @NonNull Callback callback) {
+        if (isCallerCoveredInStack(caller)) {
+            callback.invoke(DispatchResult.fail(DispatchResult.CODE_COVERED, "Target scene is covered."));
             return;
         }
-        int requestCode = getRequestCode(extras);
-        if (requestCode != 0) {
-            fragment.setRequestCode(requestCode);
+        if (stackFragment.getChildFragmentManager().getBackStackEntryCount() <= 1) {
+            callback.invoke(DispatchResult.fail(DispatchResult.CODE_INVALID_ACTION, "Cannot pop the root scene of a stack."));
+            return;
         }
-        stackFragment.pushFragment(fragment, () -> {
-            HybridFragment primary = getReactManager().primaryFragment(fragment);
-            callback.invoke(DispatchResult.ok(primary != null ? primary.getSceneId() : fragment.getSceneId()));
-        });
+        stackFragment.popFragment(() -> callback.invoke(DispatchResult.ok()));
     }
 
     private void handleRedirectTo(@NonNull StackFragment stackFragment, @NonNull ReadableMap extras, @NonNull AwesomeFragment target, @NonNull Callback callback) {
@@ -190,7 +257,7 @@ public class StackNavigator implements Navigator {
     }
 
     private boolean inclusive(@NonNull ReadableMap extras) {
-        if (extras.hasKey("inclusive")) {
+        if (extras.hasKey("inclusive") && !extras.isNull("inclusive")) {
             return extras.getBoolean("inclusive");
         }
         return false;
@@ -226,7 +293,12 @@ public class StackNavigator implements Navigator {
         return null;
     }
 
-    private void handlePush(@NonNull StackFragment stackFragment, @NonNull ReadableMap extras, @NonNull Callback callback) {
+    private void handlePush(@NonNull StackFragment stackFragment, @NonNull AwesomeFragment caller, @NonNull ReadableMap extras, @NonNull Callback callback) {
+        if (isCallerCoveredInStack(caller)) {
+            callback.invoke(DispatchResult.fail(DispatchResult.CODE_COVERED, "Target scene is covered in its stack."));
+            return;
+        }
+
         AwesomeFragment fragment = createFragmentWithExtras(extras);
         if (fragment == null) {
             callback.invoke(DispatchResult.fail(DispatchResult.CODE_INVALID_ACTION, "Unable to create target screen for push."));
@@ -235,43 +307,22 @@ public class StackNavigator implements Navigator {
         int requestCode = getRequestCode(extras);
         if (requestCode != 0) {
             fragment.setRequestCode(requestCode);
-        }
-        if (fragment instanceof ReactFragment reactFragment) {
-            View stackView = stackFragment.getView();
-            View container = stackView != null ? stackView.findViewById(R.id.navigation_content) : null;
-            if (container != null) {
-                int generation = getReactManager().getCommandGeneration();
-                boolean prewarming = reactFragment.prepareForAnimatedPush(stackFragment, container, PUSH_PREWARM_TIMEOUT_MS, () -> {
-                    if (generation != getReactManager().getCommandGeneration()) {
-                        reactFragment.cancelPushPrewarm(true);
-                        return;
-                    }
-                    if (!stackFragment.isAdded() || stackFragment.getActivity() == null
-                        || stackFragment.getActivity().isFinishing() || stackFragment.getActivity().isDestroyed()
-                        || fragment.isAdded()) {
-                        reactFragment.cancelPushPrewarm(true);
-                        callback.invoke(DispatchResult.fail(DispatchResult.CODE_HOST_UNAVAILABLE, "Navigation stack is unavailable after push prewarm."));
-                        return;
-                    }
-                    stackFragment.pushFragment(fragment, () -> callback.invoke(DispatchResult.ok(fragment.getSceneId())));
-                });
-                if (prewarming) {
-                    return;
-                }
+            if (caller != stackFragment && caller != stackFragment.getTopFragment()) {
+                fragment.setPushCallerSceneId(caller.getSceneId());
             }
         }
         stackFragment.pushFragment(fragment, () -> callback.invoke(DispatchResult.ok(fragment.getSceneId())));
     }
 
     private int getRequestCode(@NonNull ReadableMap extras) {
-        if (extras.hasKey("requestCode")) {
+        if (extras.hasKey("requestCode") && !extras.isNull("requestCode")) {
             return extras.getInt("requestCode");
         }
         return 0;
     }
 
     private AwesomeFragment createFragmentWithExtras(@NonNull ReadableMap extras) {
-        if (!extras.hasKey("moduleName")) {
+        if (!extras.hasKey("moduleName") || extras.isNull("moduleName")) {
             return null;
         }
 
@@ -287,16 +338,22 @@ public class StackNavigator implements Navigator {
 
     @Nullable
     private Bundle buildOptions(@NonNull ReadableMap extras) {
-        if (extras.hasKey("options")) {
-            return Arguments.toBundle(extras.getMap("options"));
+        if (extras.hasKey("options") && !extras.isNull("options")) {
+            ReadableMap options = extras.getMap("options");
+            if (options != null) {
+                return Arguments.toBundle(options);
+            }
         }
         return null;
     }
 
     @Nullable
     private Bundle buildProps(@NonNull ReadableMap extras) {
-        if (extras.hasKey("props")) {
-            return Arguments.toBundle(extras.getMap("props"));
+        if (extras.hasKey("props") && !extras.isNull("props")) {
+            ReadableMap props = extras.getMap("props");
+            if (props != null) {
+                return Arguments.toBundle(props);
+            }
         }
         return null;
     }
@@ -321,12 +378,18 @@ public class StackNavigator implements Navigator {
             return null;
         }
 
-        TabBarFragment tabBarFragment = drawerFragment.requireContentFragment().getTabBarFragment();
-        if (tabBarFragment != null) {
-            return tabBarFragment.requireSelectedFragment().getStackFragment();
+        AwesomeFragment content = drawerFragment.getContentFragment();
+        if (content == null) {
+            return null;
         }
 
-        return drawerFragment.requireContentFragment().getStackFragment();
+        TabBarFragment tabBarFragment = content.getTabBarFragment();
+        if (tabBarFragment != null) {
+            AwesomeFragment selected = tabBarFragment.getSelectedFragment();
+            return selected != null ? selected.getStackFragment() : null;
+        }
+
+        return content.getStackFragment();
     }
 
     private ReactManager getReactManager() {

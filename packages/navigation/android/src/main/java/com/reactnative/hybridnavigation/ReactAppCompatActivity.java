@@ -7,6 +7,7 @@ import android.view.KeyEvent;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
 import com.facebook.common.logging.FLog;
@@ -18,6 +19,8 @@ import com.facebook.react.modules.core.PermissionListener;
 import com.navigation.androidx.AwesomeActivity;
 import com.navigation.androidx.AwesomeFragment;
 import com.navigation.androidx.Style;
+import com.navigation.androidx.TransitionAnimation;
+import com.reactnative.hybridnavigation.navigator.ScreenNavigator;
 
 public class ReactAppCompatActivity extends AwesomeActivity implements DefaultHardwareBackBtnHandler, PermissionAwareActivity, ReactManager.ReactModuleRegisterListener {
 
@@ -71,6 +74,12 @@ public class ReactAppCompatActivity extends AwesomeActivity implements DefaultHa
 		}
 	}
 
+	@Override
+	protected void onCustomStyle(@NonNull Style style) {
+		super.onCustomStyle(style);
+		getReactManager().getGlobalStyle().inflateStyle(this, style);
+	}
+
 	public void inflateStyle() {
 		Style style = getStyle();
 		if (style != null && !isFinishingOrDestroyed()) {
@@ -102,6 +111,20 @@ public class ReactAppCompatActivity extends AwesomeActivity implements DefaultHa
 		Fragment fragment = getSupportFragmentManager().findFragmentById(android.R.id.content);
 		if (fragment == null) {
 			onCreateMainComponent();
+			return;
+		}
+		if (hasPendingClearFragments()) {
+			scheduleTaskAtStarted(() -> {
+				if (isFinishingOrDestroyed() || reactManager.hasQueuedSetRoot()) {
+					return;
+				}
+				if (hasPendingClearFragments()) {
+					clearFragmentsSync();
+				}
+				if (getSupportFragmentManager().findFragmentById(android.R.id.content) == null) {
+					onCreateMainComponent();
+				}
+			});
 			return;
 		}
 
@@ -188,9 +211,15 @@ public class ReactAppCompatActivity extends AwesomeActivity implements DefaultHa
 		}
 	}
 
+	@NonNull
+	@Override
+	protected TransitionAnimation resolveDismissAnimation(@NonNull AwesomeFragment dismissedTarget, @Nullable AwesomeFragment revealedTarget) {
+		return ScreenNavigator.resolveDismissAnimation(dismissedTarget, revealedTarget);
+	}
+
 	@Override
 	public void setActivityRootFragment(@NonNull AwesomeFragment fragment) {
-		getReactManager().installRootFragment(this, () -> ReactAppCompatActivity.super.setActivityRootFragment(fragment));
+		getReactManager().installRootFragment(this, fragment, () -> ReactAppCompatActivity.super.setActivityRootFragment(fragment));
 	}
 
 	@Override

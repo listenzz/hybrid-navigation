@@ -16,18 +16,20 @@ import com.navigation.androidx.TransitionAnimation;
 import com.reactnative.hybridnavigation.DispatchResult;
 import com.reactnative.hybridnavigation.HybridFragment;
 import com.reactnative.hybridnavigation.Navigator;
+import com.reactnative.hybridnavigation.OrientationCoordinator;
 import com.reactnative.hybridnavigation.ReactManager;
 import com.reactnative.hybridnavigation.ReactStackFragment;
+import com.reactnative.hybridnavigation.RemovalPlan;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Objects;
 
 public class ScreenNavigator implements Navigator {
 
     final static String TAG = "Navigation";
 
-    private final List<String> supportActions = Arrays.asList("present", "presentLayout", "dismiss", "showModal", "showModalLayout", "hideModal", "close");
+    private final List<String> supportActions = Arrays.asList("present", "dismiss", "showModal", "close");
 
     @Override
     @NonNull
@@ -39,6 +41,11 @@ public class ScreenNavigator implements Navigator {
     @NonNull
     public List<String> supportActions() {
         return supportActions;
+    }
+
+    @Override
+    public boolean handles(@NonNull AwesomeFragment fragment) {
+        return getClass() == ScreenNavigator.class && fragment instanceof HybridFragment;
     }
 
     @Override
@@ -80,13 +87,79 @@ public class ScreenNavigator implements Navigator {
 
     @Override
     public HybridFragment primaryFragment(@NonNull AwesomeFragment fragment) {
-        if (!(fragment instanceof HybridFragment) || !fragment.isAdded()) {
+        if (!(fragment instanceof HybridFragment hybridFragment) || !fragment.isAdded()) {
             return null;
         }
+        return hybridFragment;
+    }
 
-        AwesomeFragment presented = FragmentHelper.getFragmentAfter(fragment);
-		return (HybridFragment) Objects.requireNonNullElse(presented, fragment);
-	}
+    @Nullable
+    private StackFragment findPopStackForClose(@NonNull AwesomeFragment target, @NonNull AwesomeFragment host) {
+        for (AwesomeFragment child = target; child != host; child = child.getParentAwesomeFragment()) {
+            if (child.getParentAwesomeFragment() instanceof StackFragment stack) {
+                if (stack.getRootFragment() != child) {
+                    return stack;
+                }
+            }
+        }
+        return null;
+    }
+
+    @NonNull
+    @Override
+    public RemovalPlan planRemoval(@NonNull AwesomeFragment target, @NonNull String action, @NonNull ReadableMap extras) {
+        if ("close".equals(action)) {
+            if (FragmentHelper.isCoveredByPresentation(target) || FragmentHelper.isCoveredInContainers(target)) {
+                return RemovalPlan.fail(DispatchResult.CODE_COVERED);
+            }
+            AwesomeFragment host = FragmentHelper.getModalHost(target);
+            StackFragment popStack = findPopStackForClose(target, host);
+            if (popStack != null) {
+                return RemovalPlan.ok(FragmentHelper.collectLeafSceneIds(popStack.getTopFragment()), "pop", null);
+            }
+            if (host.getPresentingFragment() != null) {
+                return RemovalPlan.ok(FragmentHelper.collectLeafSceneIds(host), "dismiss", "self");
+            }
+            return RemovalPlan.fail(DispatchResult.CODE_INVALID_ACTION);
+        }
+
+        if ("dismiss".equals(action)) {
+            String targetMode = extras.hasKey("target") && !extras.isNull("target") ? extras.getString("target") : null;
+            AwesomeFragment host = FragmentHelper.getModalHost(target);
+            AwesomeFragment above = host.getPresentedFragment();
+            if ("self".equals(targetMode)) {
+                if (above != null) {
+                    return RemovalPlan.fail(DispatchResult.CODE_COVERED);
+                }
+                if (host.getPresentingFragment() == null) {
+                    return RemovalPlan.fail(DispatchResult.CODE_INVALID_ACTION);
+                }
+                return RemovalPlan.ok(FragmentHelper.collectLeafSceneIds(host), "dismiss", "self");
+            }
+            if ("presented".equals(targetMode) || above != null) {
+                if (above == null) {
+                    return RemovalPlan.fail(DispatchResult.CODE_INVALID_ACTION);
+                }
+                List<AwesomeFragment> chain = new ArrayList<>();
+                AwesomeFragment cursor = above;
+                while (cursor != null && !chain.contains(cursor)) {
+                    chain.add(cursor);
+                    cursor = cursor.getPresentedFragment();
+                }
+                List<String> sceneIds = new ArrayList<>();
+                for (int i = chain.size() - 1; i >= 0; i--) {
+                    FragmentHelper.collectLeafSceneIds(chain.get(i), sceneIds);
+                }
+                return RemovalPlan.ok(sceneIds, "dismiss", "presented");
+            }
+            if (host.getPresentingFragment() == null) {
+                return RemovalPlan.fail(DispatchResult.CODE_INVALID_ACTION);
+            }
+            return RemovalPlan.ok(FragmentHelper.collectLeafSceneIds(host), "dismiss", "self");
+        }
+
+        return RemovalPlan.noop();
+    }
 
     @Override
     public void handleNavigation(@NonNull AwesomeFragment target, @NonNull String action, @NonNull ReadableMap extras, @NonNull Callback callback) {
@@ -103,53 +176,13 @@ public class ScreenNavigator implements Navigator {
             case "showModal":
                 handleShowModal(target, extras, callback);
                 break;
-            case "hideModal":
-                handleDismissInternal(target, extras, callback);
-                break;
-            case "presentLayout":
-                handlePresentLayout(target, extras, callback);
-                break;
-            case "showModalLayout":
-                handleShowModalLayout(target, extras, callback);
-                break;
             default:
                 callback.invoke(DispatchResult.fail(DispatchResult.CODE_INVALID_ACTION, "Unsupported screen action: " + action));
                 break;
         }
     }
 
-    @Nullable
-    private String resolvedSceneId(@NonNull AwesomeFragment fragment) {
-        HybridFragment primary = getReactManager().primaryFragment(fragment);
-        if (primary != null) {
-            return primary.getSceneId();
-        }
-        return fragment.getSceneId();
-    }
-
-    private void handleShowModalLayout(@NonNull AwesomeFragment presenting, @NonNull ReadableMap extras, @NonNull Callback callback) {
-        AwesomeFragment presented = presenting.getPresentedFragment();
-        if (presented != null) {
-            callback.invoke(DispatchResult.fail(DispatchResult.CODE_ALREADY_PRESENTING, "Target scene is already presenting another scene."));
-            return;
-        }
-
-        ReadableMap layout = extras.hasKey("layout") ? extras.getMap("layout") : null;
-        presented = getReactManager().createFragment(layout);
-        if (presented == null) {
-            callback.invoke(DispatchResult.fail(DispatchResult.CODE_INVALID_ACTION, "Unable to create modal layout."));
-            return;
-        }
-        Bundle args = FragmentHelper.getArguments(presented);
-        args.putString(PresentableActivity.ARG_PRESENTING_SCENE_ID, presenting.getSceneId());
-        presented.setArguments(args);
-        presented.setPresentationStyle(PresentationStyle.OverFullScreen);
-        int requestCode = getRequestCode(extras);
-        AwesomeFragment finalPresented = presented;
-        presenting.presentFragment(presented, requestCode, () -> callback.invoke(DispatchResult.ok(resolvedSceneId(finalPresented))), TransitionAnimation.None);
-    }
-
-    private boolean isInsideModal(@NonNull AwesomeFragment fragment) {
+    private static boolean isInsideModal(@NonNull AwesomeFragment fragment) {
         AwesomeFragment current = fragment;
         while (current != null) {
             if (current.getPresentationStyle() == PresentationStyle.OverFullScreen) {
@@ -160,32 +193,18 @@ public class ScreenNavigator implements Navigator {
         return false;
     }
 
-    private void handlePresentLayout(@NonNull AwesomeFragment presenting, @NonNull ReadableMap extras, @NonNull Callback callback) {
-        if (isInsideModal(presenting)) {
-            callback.invoke(DispatchResult.fail(DispatchResult.CODE_INVALID_ACTION, "Cannot present a scene on top of a modal."));
-            return;
-        }
-        AwesomeFragment presented = presenting.getPresentedFragment();
-        if (presented != null) {
-            callback.invoke(DispatchResult.fail(DispatchResult.CODE_ALREADY_PRESENTING, "Target scene is already presenting another scene."));
-            return;
-        }
-
-        ReadableMap layout = extras.hasKey("layout") ? extras.getMap("layout") : null;
-        presented = getReactManager().createFragment(layout);
-        if (presented == null) {
-            callback.invoke(DispatchResult.fail(DispatchResult.CODE_INVALID_ACTION, "Unable to create presented layout."));
-            return;
-        }
-        int requestCode = getRequestCode(extras);
-        AwesomeFragment finalPresented = presented;
-        presenting.presentFragment(presented, requestCode, () -> callback.invoke(DispatchResult.ok(resolvedSceneId(finalPresented))));
+    private static boolean isCoveredForPresentation(@NonNull AwesomeFragment presenting) {
+        return FragmentHelper.isHidden(presenting) || FragmentHelper.isCoveredInContainers(presenting);
     }
 
     private void handleShowModal(@NonNull AwesomeFragment presenting, @NonNull ReadableMap extras, @NonNull Callback callback) {
         AwesomeFragment presented = presenting.getPresentedFragment();
         if (presented != null) {
             callback.invoke(DispatchResult.fail(DispatchResult.CODE_ALREADY_PRESENTING, "Target scene is already presenting another scene."));
+            return;
+        }
+        if (isCoveredForPresentation(presenting)) {
+            callback.invoke(DispatchResult.fail(DispatchResult.CODE_COVERED, "Presenting scene is covered."));
             return;
         }
 
@@ -205,13 +224,13 @@ public class ScreenNavigator implements Navigator {
         presenting.presentFragment(presented, requestCode, () -> callback.invoke(DispatchResult.ok(finalPresented.getSceneId())), TransitionAnimation.None);
     }
 
-    private void applyPendingResultIfPresent(@NonNull AwesomeFragment target, @NonNull ReadableMap extras) {
+    private boolean applyPendingResultIfPresent(@NonNull AwesomeFragment target, @NonNull ReadableMap extras) {
         if (!extras.hasKey("result") || extras.isNull("result")) {
-            return;
+            return false;
         }
         ReadableMap pendingResult = extras.getMap("result");
         if (pendingResult == null || !pendingResult.hasKey("code") || pendingResult.isNull("code")) {
-            return;
+            return false;
         }
         int resultCode = pendingResult.getInt("code");
         Bundle resultData = null;
@@ -222,34 +241,66 @@ public class ScreenNavigator implements Navigator {
             }
         }
         target.setLocalResult(resultCode, resultData);
+        return true;
+    }
+
+    @NonNull
+    public static TransitionAnimation resolveDismissAnimation(@NonNull AwesomeFragment dismissedTarget, @Nullable AwesomeFragment revealedTarget) {
+        if (isInsideModal(dismissedTarget)) {
+            return TransitionAnimation.None;
+        }
+        ReactManager reactManager = ReactManager.get();
+        HybridFragment dismissedPrimary = dismissedTarget instanceof HybridFragment hf
+                ? hf
+                : reactManager.primaryFragment(dismissedTarget);
+        if (dismissedPrimary != null && !dismissedPrimary.shouldAnimatedTransition()) {
+            return TransitionAnimation.None;
+        }
+        if (revealedTarget != null) {
+            HybridFragment revealedPrimary = revealedTarget instanceof HybridFragment hf
+                    ? hf
+                    : reactManager.primaryFragment(revealedTarget);
+            if (revealedPrimary != null) {
+                OrientationCoordinator coordinator = revealedPrimary.getOrientationCoordinator();
+                if (coordinator != null && coordinator.requiresOrientationChange(revealedPrimary)) {
+                    return TransitionAnimation.None;
+                }
+            }
+        }
+        return TransitionAnimation.Present;
     }
 
     private void handleClose(@NonNull AwesomeFragment target, @NonNull ReadableMap extras, @NonNull Callback callback) {
-        AwesomeFragment host = target;
-        while (host.getParentAwesomeFragment() != null && !host.definesPresentationContext()) {
-            host = host.getParentAwesomeFragment();
-        }
+        AwesomeFragment host = FragmentHelper.getModalHost(target);
         if (host.getPresentedFragment() != null) {
             callback.invoke(DispatchResult.fail(DispatchResult.CODE_COVERED, "Target scene is covered by a presented scene."));
             return;
         }
-
-        StackFragment popStack = null;
-        for (AwesomeFragment child = target; child != host; child = child.getParentAwesomeFragment()) {
-            if (child.getParentAwesomeFragment() instanceof StackFragment stack) {
-                if (stack.getTopFragment() != child) {
-                    callback.invoke(DispatchResult.fail(DispatchResult.CODE_COVERED, "Target scene is covered in its stack."));
-                    return;
-                }
-                if (popStack == null && stack.getRootFragment() != child) {
-                    popStack = stack;
-                }
-            }
+        if (FragmentHelper.isCoveredInContainers(target)) {
+            callback.invoke(DispatchResult.fail(DispatchResult.CODE_COVERED, "Target scene is covered in its container."));
+            return;
         }
+
+        StackFragment popStack = findPopStackForClose(target, host);
         if (popStack != null) {
             AwesomeFragment top = popStack.getTopFragment();
+            if (top == null) {
+                callback.invoke(DispatchResult.fail(DispatchResult.CODE_NOT_READY, "Target scene was not popped."));
+                return;
+            }
+            boolean oldHasLocalResult = top.hasLocalResult();
+            int oldCode = top.getResultCode();
+            Bundle oldData = top.getResultData();
+            boolean appliedResult = applyPendingResultIfPresent(top, extras);
+            StackFragment finalPopStack = popStack;
             popStack.popFragment(() -> {
-                applyPendingResultIfPresent(top, extras);
+                if (top.isAdded() && finalPopStack.getTopFragment() == top) {
+                    if (appliedResult) {
+                        top.restoreLocalResult(oldHasLocalResult, oldCode, oldData);
+                    }
+                    callback.invoke(DispatchResult.fail(DispatchResult.CODE_NOT_READY, "Target scene was not popped."));
+                    return;
+                }
                 callback.invoke(DispatchResult.ok());
             });
             return;
@@ -259,24 +310,78 @@ public class ScreenNavigator implements Navigator {
             return;
         }
         AwesomeFragment dismissed = host;
-        TransitionAnimation animation = isInsideModal(target) ? TransitionAnimation.None : TransitionAnimation.Present;
+        boolean oldHasLocalResult = dismissed.hasLocalResult();
+        int oldCode = dismissed.getResultCode();
+        Bundle oldData = dismissed.getResultData();
+        boolean appliedResult = applyPendingResultIfPresent(dismissed, extras);
+        TransitionAnimation animation = resolveDismissAnimation(target, host.getPresentingFragment());
         dismissed.dismissFragment(() -> {
-            applyPendingResultIfPresent(dismissed, extras);
+            if (dismissed.isAdded()) {
+                if (appliedResult) {
+                    dismissed.restoreLocalResult(oldHasLocalResult, oldCode, oldData);
+                }
+                callback.invoke(DispatchResult.fail(DispatchResult.CODE_NOT_READY, "Target scene was not dismissed."));
+                return;
+            }
             callback.invoke(DispatchResult.ok());
         }, animation);
     }
 
     private void handleDismissInternal(@NonNull AwesomeFragment presented, @NonNull ReadableMap extras, @NonNull Callback callback) {
-        if (extras.hasKey("target") && "self".equals(extras.getString("target")) && presented.getPresentedFragment() != null) {
+        String target = extras.hasKey("target") && !extras.isNull("target") ? extras.getString("target") : null;
+        AwesomeFragment above = presented.getPresentedFragment();
+        if ("self".equals(target) && above != null) {
             callback.invoke(DispatchResult.fail(DispatchResult.CODE_COVERED, "Target scene is covered by a presented scene."));
             return;
         }
-        if (presented.getPresentingFragment() == null && presented.getPresentedFragment() == null) {
+        if ("presented".equals(target) && above == null) {
+            callback.invoke(DispatchResult.fail(DispatchResult.CODE_INVALID_ACTION, "No presented scene to dismiss."));
+            return;
+        }
+        if (presented.getPresentingFragment() == null && above == null) {
             callback.invoke(DispatchResult.fail(DispatchResult.CODE_INVALID_ACTION, "Nothing to dismiss."));
             return;
         }
-        TransitionAnimation animation = isInsideModal(presented) ? TransitionAnimation.None : TransitionAnimation.Present;
-        presented.dismissFragment(() -> callback.invoke(DispatchResult.ok()), animation);
+        AwesomeFragment host = null;
+        if (above == null) {
+            host = presented;
+            while (host.getParentAwesomeFragment() != null) {
+                host = host.getParentAwesomeFragment();
+            }
+        }
+        AwesomeFragment dismissedHost = host;
+        AwesomeFragment targetToDismiss = above != null ? above : presented;
+        AwesomeFragment revealedTarget = above != null
+                ? presented
+                : (dismissedHost != null ? dismissedHost.getPresentingFragment() : presented.getPresentingFragment());
+        TransitionAnimation animation = resolveDismissAnimation(targetToDismiss, revealedTarget);
+
+        boolean oldHasLocalResult = false;
+        int oldCode = 0;
+        Bundle oldData = null;
+        boolean propagatedResult = false;
+        if (dismissedHost != null && dismissedHost != presented && !dismissedHost.hasLocalResult() && presented.hasLocalResult()) {
+            oldHasLocalResult = dismissedHost.hasLocalResult();
+            oldCode = dismissedHost.getResultCode();
+            oldData = dismissedHost.getResultData();
+            dismissedHost.setLocalResult(presented.getResultCode(), presented.getResultData());
+            propagatedResult = true;
+        }
+        boolean finalOldHasLocalResult = oldHasLocalResult;
+        int finalOldCode = oldCode;
+        Bundle finalOldData = oldData;
+        boolean finalPropagatedResult = propagatedResult;
+        AwesomeFragment dismissedCheckTarget = above != null ? above : (dismissedHost != null ? dismissedHost : presented);
+        presented.dismissFragment(() -> {
+            if (dismissedCheckTarget.isAdded()) {
+                if (finalPropagatedResult && dismissedHost != null) {
+                    dismissedHost.restoreLocalResult(finalOldHasLocalResult, finalOldCode, finalOldData);
+                }
+                callback.invoke(DispatchResult.fail(DispatchResult.CODE_NOT_READY, "Target scene was not dismissed."));
+                return;
+            }
+            callback.invoke(DispatchResult.ok());
+        }, animation);
     }
 
     private void handlePresent(@NonNull AwesomeFragment presenting, @NonNull ReadableMap extras, @NonNull Callback callback) {
@@ -287,6 +392,10 @@ public class ScreenNavigator implements Navigator {
         AwesomeFragment presented = presenting.getPresentedFragment();
         if (presented != null) {
             callback.invoke(DispatchResult.fail(DispatchResult.CODE_ALREADY_PRESENTING, "Target scene is already presenting another scene."));
+            return;
+        }
+        if (isCoveredForPresentation(presenting)) {
+            callback.invoke(DispatchResult.fail(DispatchResult.CODE_COVERED, "Presenting scene is covered."));
             return;
         }
 
@@ -304,7 +413,10 @@ public class ScreenNavigator implements Navigator {
         ReactStackFragment stackFragment = new ReactStackFragment();
         stackFragment.setRootFragment(presented);
         AwesomeFragment finalPresented = presented;
-        presenting.presentFragment(stackFragment, requestCode, () -> callback.invoke(DispatchResult.ok(finalPresented.getSceneId())));
+        TransitionAnimation animation = (finalPresented instanceof HybridFragment hybridFragment && !hybridFragment.shouldAnimatedTransition())
+                ? TransitionAnimation.None
+                : TransitionAnimation.Present;
+        presenting.presentFragment(stackFragment, requestCode, () -> callback.invoke(DispatchResult.ok(finalPresented.getSceneId())), animation);
     }
 
     private int getRequestCode(@NonNull ReadableMap extras) {
@@ -315,7 +427,7 @@ public class ScreenNavigator implements Navigator {
     }
 
     private AwesomeFragment createFragmentWithExtras(@NonNull ReadableMap extras) {
-        if (!extras.hasKey("moduleName")) {
+        if (!extras.hasKey("moduleName") || extras.isNull("moduleName")) {
             return null;
         }
 
@@ -331,16 +443,22 @@ public class ScreenNavigator implements Navigator {
 
     @Nullable
     private Bundle buildOptions(@NonNull ReadableMap extras) {
-        if (extras.hasKey("options")) {
-            return Arguments.toBundle(extras.getMap("options"));
+        if (extras.hasKey("options") && !extras.isNull("options")) {
+            ReadableMap options = extras.getMap("options");
+            if (options != null) {
+                return Arguments.toBundle(options);
+            }
         }
         return null;
     }
 
     @Nullable
     private Bundle buildProps(@NonNull ReadableMap extras) {
-        if (extras.hasKey("props")) {
-            return Arguments.toBundle(extras.getMap("props"));
+        if (extras.hasKey("props") && !extras.isNull("props")) {
+            ReadableMap props = extras.getMap("props");
+            if (props != null) {
+                return Arguments.toBundle(props);
+            }
         }
         return null;
     }

@@ -13,6 +13,9 @@ import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.FragmentTransaction;
 import androidx.lifecycle.Lifecycle;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public abstract class AwesomeActivity extends AppCompatActivity implements PresentableActivity {
 
     public static final String TAG = "Navigation";
@@ -20,6 +23,8 @@ public abstract class AwesomeActivity extends AppCompatActivity implements Prese
     private final LifecycleDelegate mLifecycleDelegate = new LifecycleDelegate(this);
 
     private Style mStyle;
+    private int mClearFragmentsGeneration;
+    private boolean mPendingClearFragments;
     private final OnBackPressedCallback mNavigationBackCallback = new OnBackPressedCallback(true) {
         @Override
         public void handleOnBackPressed() {
@@ -31,9 +36,9 @@ public abstract class AwesomeActivity extends AppCompatActivity implements Prese
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         SystemUI.enableEdgeToEdge(getWindow());
-        super.onCreate(savedInstanceState);
         mStyle = new Style(this);
         onCustomStyle(mStyle);
+        super.onCreate(savedInstanceState);
         getSupportFragmentManager().addOnBackStackChangedListener(this::updateBackPressedCallbackState);
         getOnBackPressedDispatcher().addCallback(this, mNavigationBackCallback);
         updateBackPressedCallbackState();
@@ -54,8 +59,8 @@ public abstract class AwesomeActivity extends AppCompatActivity implements Prese
         int count = fragmentManager.getBackStackEntryCount();
         if (count > 0) {
             FragmentManager.BackStackEntry entry = fragmentManager.getBackStackEntryAt(count - 1);
-            AwesomeFragment fragment = (AwesomeFragment) fragmentManager.findFragmentByTag(entry.getName());
-            if (fragment == null || !fragment.isAdded()) {
+            Fragment found = fragmentManager.findFragmentByTag(entry.getName());
+            if (!(found instanceof AwesomeFragment fragment) || !fragment.isAdded()) {
                 return;
             }
 
@@ -132,12 +137,18 @@ public abstract class AwesomeActivity extends AppCompatActivity implements Prese
         mNavigationBackCallback.setEnabled(hasNavigationBackTarget() || !isPredictiveBackToHomeEnabled());
     }
 
+    public boolean hasPendingClearFragments() {
+        return mPendingClearFragments;
+    }
+
     @Override
     public void setActivityRootFragment(@NonNull final AwesomeFragment rootFragment) {
-        if (isFinishing()) {
+        if (isFinishing() || isDestroyed()) {
             return;
         }
 
+        mPendingClearFragments = false;
+        mClearFragmentsGeneration++;
         if (isStateSaved()) {
             scheduleTaskAtStarted(() -> setActivityRootFragmentSync(rootFragment));
             return;
@@ -150,6 +161,9 @@ public abstract class AwesomeActivity extends AppCompatActivity implements Prese
     }
 
     protected void setActivityRootFragmentSync(AwesomeFragment fragment) {
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
         clearFragmentsSync();
         FragmentHelper.markContainerId(fragment, android.R.id.content);
         FragmentManager fragmentManager = getSupportFragmentManager();
@@ -164,41 +178,84 @@ public abstract class AwesomeActivity extends AppCompatActivity implements Prese
     }
 
     public void clearFragments() {
-        scheduleTaskAtStarted(this::clearFragmentsSync);
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        if (isStateSaved()) {
+            mPendingClearFragments = true;
+            final int clearGeneration = ++mClearFragmentsGeneration;
+            scheduleTaskAtStarted(() -> {
+                if (clearGeneration != mClearFragmentsGeneration) {
+                    return;
+                }
+                clearFragmentsSync();
+            });
+            return;
+        }
+        clearFragmentsSync();
     }
 
     protected void clearFragmentsSync() {
+        mPendingClearFragments = false;
+        mClearFragmentsGeneration++;
         FragmentManager fragmentManager = getSupportFragmentManager();
+        if (fragmentManager.isDestroyed()) {
+            return;
+        }
+        fragmentManager.executePendingTransactions();
         int count = fragmentManager.getBackStackEntryCount();
-        AwesomeFragment rootFragment = getRootActivityFragment();
-        if (count == 0 && rootFragment == null) {
+        List<AwesomeFragment> fragments = FragmentHelper.getFragments(fragmentManager);
+        if (count == 0 && fragments.isEmpty()) {
             return;
         }
 
-        getWindow().setBackgroundDrawable(new ColorDrawable(mStyle.getScreenBackgroundColor()));
-        if (count > 0) {
-            String firstPresented = fragmentManager.getBackStackEntryAt(0).getName();
-            String top = fragmentManager.getBackStackEntryAt(count - 1).getName();
-            AwesomeFragment firstPresentedFragment = (AwesomeFragment) fragmentManager.findFragmentByTag(firstPresented);
-            AwesomeFragment topFragment = (AwesomeFragment) fragmentManager.findFragmentByTag(top);
+        if (mStyle != null) {
+            getWindow().setBackgroundDrawable(new ColorDrawable(mStyle.getScreenBackgroundColor()));
+        }
 
-            if (topFragment != null) {
-                topFragment.setAnimation(TransitionAnimation.Fade);
-                fragmentManager.beginTransaction().setMaxLifecycle(topFragment, Lifecycle.State.STARTED).commit();
-            }
-
-            if (firstPresentedFragment != null) {
-                firstPresentedFragment.setAnimation(TransitionAnimation.Fade);
-                fragmentManager.popBackStack(firstPresented, FragmentManager.POP_BACK_STACK_INCLUSIVE);
+        List<AwesomeFragment> nonBackStackFragments = new ArrayList<>();
+        for (AwesomeFragment fragment : fragments) {
+            if (FragmentHelper.getIndexAtBackStack(fragment) == -1) {
+                nonBackStackFragments.add(fragment);
             }
         }
 
-        if (rootFragment != null) {
-            rootFragment.setAnimation(TransitionAnimation.Fade);
-            fragmentManager.beginTransaction()
-                    .setMaxLifecycle(rootFragment, Lifecycle.State.STARTED)
-                    .remove(rootFragment)
-                    .commit();
+        if (count > 0) {
+            String top = fragmentManager.getBackStackEntryAt(count - 1).getName();
+            Fragment topFound = fragmentManager.findFragmentByTag(top);
+            if (topFound instanceof AwesomeFragment topFragment && topFragment.isAdded()) {
+                topFragment.setAnimation(TransitionAnimation.Fade);
+                fragmentManager.beginTransaction().setMaxLifecycle(topFragment, Lifecycle.State.STARTED).commitNow();
+            }
+            fragmentManager.popBackStack(null, FragmentManager.POP_BACK_STACK_INCLUSIVE);
+        }
+
+        if (!nonBackStackFragments.isEmpty()) {
+            FragmentTransaction tx = fragmentManager.beginTransaction();
+            tx.setReorderingAllowed(true);
+            for (AwesomeFragment rootFragment : nonBackStackFragments) {
+                if (rootFragment.isAdded()) {
+                    rootFragment.setAnimation(TransitionAnimation.Fade);
+                    tx.setMaxLifecycle(rootFragment, Lifecycle.State.STARTED);
+                    tx.remove(rootFragment);
+                }
+            }
+            tx.commit();
+        }
+
+        fragmentManager.executePendingTransactions();
+
+        List<AwesomeFragment> leftovers = FragmentHelper.getFragments(fragmentManager);
+        if (!leftovers.isEmpty()) {
+            FragmentTransaction cleanupTx = fragmentManager.beginTransaction();
+            cleanupTx.setReorderingAllowed(true);
+            for (AwesomeFragment leftover : leftovers) {
+                if (leftover.isAdded()) {
+                    cleanupTx.setMaxLifecycle(leftover, Lifecycle.State.STARTED);
+                    cleanupTx.remove(leftover);
+                }
+            }
+            cleanupTx.commitNow();
         }
         updateBackPressedCallbackState();
     }
@@ -223,13 +280,19 @@ public abstract class AwesomeActivity extends AppCompatActivity implements Prese
         completion.run();
     }
 
-    public void dismissFragment(@NonNull AwesomeFragment fragment) {
-        if (fragment.getPresentationStyle() == PresentationStyle.OverFullScreen) {
-            dismissFragment(fragment, () -> {}, fragment.getAnimation());
-        } else {
-            dismissFragment(fragment, () -> {
-            });
+    @NonNull
+    protected TransitionAnimation resolveDismissAnimation(@NonNull AwesomeFragment dismissedTarget, @Nullable AwesomeFragment revealedTarget) {
+        if (dismissedTarget.getPresentationStyle() == PresentationStyle.OverFullScreen) {
+            return dismissedTarget.getAnimation();
         }
+        return TransitionAnimation.Present;
+    }
+
+    public void dismissFragment(@NonNull AwesomeFragment fragment) {
+        AwesomeFragment above = getPresentedFragment(fragment);
+        AwesomeFragment target = above != null ? above : fragment;
+        AwesomeFragment revealed = above != null ? fragment : getPresentingFragment(fragment);
+        dismissFragment(fragment, () -> {}, resolveDismissAnimation(target, revealed));
     }
 
     public void dismissFragment(@NonNull AwesomeFragment fragment, @NonNull Runnable completion) {
@@ -238,14 +301,22 @@ public abstract class AwesomeActivity extends AppCompatActivity implements Prese
 
     @Override
     public void dismissFragment(@NonNull AwesomeFragment fragment, @NonNull Runnable completion, @NonNull TransitionAnimation animation) {
+        if (!fragment.isAdded()) {
+            completion.run();
+            return;
+        }
         if (fragment.getParentFragmentManager() == getSupportFragmentManager()) {
             scheduleTaskAtStarted(() -> dismissFragmentSync(fragment, completion, animation));
             return;
         }
-        fragment.dismissFragment(completion);
+        fragment.dismissFragment(completion, animation);
     }
 
     private void dismissFragmentSync(AwesomeFragment fragment, @NonNull Runnable completion, @NonNull TransitionAnimation animation) {
+        if (!fragment.isAdded()) {
+            completion.run();
+            return;
+        }
         if (SystemUI.isImeVisible(getWindow())) {
             SystemUI.hideIme(getWindow());
         }
@@ -267,12 +338,15 @@ public abstract class AwesomeActivity extends AppCompatActivity implements Prese
 
     @Override
     public AwesomeFragment getPresentedFragment(@NonNull AwesomeFragment fragment) {
+        if (!fragment.isAdded()) {
+            return null;
+        }
         if (FragmentHelper.getIndexAtBackStack(fragment) == -1 && fragment == getRootActivityFragment()) {
             FragmentManager fragmentManager = getSupportFragmentManager();
             if (fragmentManager.getBackStackEntryCount() > 0) {
                 FragmentManager.BackStackEntry first = fragmentManager.getBackStackEntryAt(0);
-                AwesomeFragment presented = (AwesomeFragment) fragmentManager.findFragmentByTag(first.getName());
-                if (presented != null && presented.isAdded()) {
+                Fragment found = fragmentManager.findFragmentByTag(first.getName());
+                if (found instanceof AwesomeFragment presented && presented.isAdded()) {
                     return presented;
                 }
             }
@@ -283,18 +357,23 @@ public abstract class AwesomeActivity extends AppCompatActivity implements Prese
 
     @Override
     public AwesomeFragment getPresentingFragment(@NonNull AwesomeFragment fragment) {
+        if (!fragment.isAdded()) {
+            return null;
+        }
         if (FragmentHelper.getIndexAtBackStack(fragment) == 0) {
             return getRootActivityFragment();
         }
         return FragmentHelper.getFragmentBefore(fragment);
     }
 
-    public void scheduleTaskAtStarted(Runnable runnable) {
-        mLifecycleDelegate.scheduleTaskAtStarted(runnable);
+    @NonNull
+    public Runnable scheduleTaskAtStarted(Runnable runnable) {
+        return mLifecycleDelegate.scheduleTaskAtStarted(runnable);
     }
 
-    public void scheduleTaskAtStarted(@NonNull Runnable runnable, @Nullable Runnable onCancelled) {
-        mLifecycleDelegate.scheduleTaskAtStarted(runnable, onCancelled);
+    @NonNull
+    public Runnable scheduleTaskAtStarted(@NonNull Runnable runnable, @Nullable Runnable onCancelled) {
+        return mLifecycleDelegate.scheduleTaskAtStarted(runnable, onCancelled);
     }
 
 }

@@ -6,6 +6,8 @@ import android.os.Looper;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.FragmentManager;
+import androidx.lifecycle.Lifecycle;
+import androidx.lifecycle.LifecycleEventObserver;
 
 import com.facebook.common.logging.FLog;
 import com.facebook.react.bridge.ReactContext;
@@ -15,7 +17,6 @@ import com.navigation.androidx.FragmentHelper;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -84,6 +85,7 @@ final class NavigationCommandQueue {
 
 	private static final String TAG = "Navigation";
 	private static final long COMMAND_TIMEOUT_MS = 3000L;
+	private static final long SET_ROOT_TIMEOUT_MS = 5000L;
 
 	private final ReactManager reactManager;
 	private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -102,21 +104,40 @@ final class NavigationCommandQueue {
 	@Nullable
 	private Runnable activeTimeoutRunnable;
 	@Nullable
-	private Navigator.Callback pendingInstallSetRootCallback;
+	private String pendingInstallRootSceneId;
 	@Nullable
-	private Navigator.Callback activeSetRootCallback;
+	private Navigator.Callback pendingInstallSetRootCallback;
+
+	private final LifecycleEventObserver activityLifecycleObserver = (source, event) -> {
+		if (event == Lifecycle.Event.ON_START && source == currentActivity) {
+			drain();
+			if (viewHierarchyReady || !hasQueuedSetRoot()) {
+				flushReadyTasks();
+			}
+		}
+	};
 
 	NavigationCommandQueue(@NonNull ReactManager reactManager) {
 		this.reactManager = reactManager;
 	}
 
 	void attachActivity(@NonNull ReactAppCompatActivity activity) {
+		if (this.currentActivity == activity) {
+			this.viewHierarchyReady = false;
+			return;
+		}
+		if (this.currentActivity != null) {
+			this.currentActivity.getLifecycle().removeObserver(activityLifecycleObserver);
+			invalidate("Navigation host was replaced.");
+		}
 		this.currentActivity = activity;
 		this.viewHierarchyReady = false;
+		activity.getLifecycle().addObserver(activityLifecycleObserver);
 	}
 
 	boolean detachActivity(@NonNull ReactAppCompatActivity activity) {
 		if (this.currentActivity == activity) {
+			activity.getLifecycle().removeObserver(activityLifecycleObserver);
 			this.currentActivity = null;
 			invalidate("Navigation host was destroyed.");
 			return true;
@@ -137,7 +158,7 @@ final class NavigationCommandQueue {
 			return;
 		}
 		drain();
-		if (viewHierarchyReady) {
+		if (viewHierarchyReady || !hasQueuedSetRoot()) {
 			flushReadyTasks();
 		}
 	}
@@ -148,10 +169,6 @@ final class NavigationCommandQueue {
 
 	long getRootGeneration() {
 		return rootGeneration;
-	}
-
-	int getCommandGeneration() {
-		return commandGeneration;
 	}
 
 	void setViewHierarchyReady(boolean ready) {
@@ -174,21 +191,42 @@ final class NavigationCommandQueue {
 	}
 
 	void runWhenViewHierarchyReady(@NonNull ReadyTask task) {
-		readyTasks.add(task);
-		if (isViewHierarchyReady()) {
-			flushReadyTasks();
+		ReactAppCompatActivity activity = getActiveActivity();
+		if (activity != null && (viewHierarchyReady || !hasQueuedSetRoot())) {
+			task.execute(activity);
+			return;
 		}
+		if (activity == null && !hasQueuedSetRoot()) {
+			task.onCancelled();
+			return;
+		}
+		readyTasks.add(task);
+	}
+
+	private void cancelReadyTasks() {
+		List<ReadyTask> cancelledReadyTasks = new ArrayList<>(readyTasks);
+		readyTasks.clear();
+		for (ReadyTask task : cancelledReadyTasks) {
+			task.onCancelled();
+		}
+	}
+
+	private boolean hasInstalledRoot(@Nullable ReactAppCompatActivity activity) {
+		return activity != null && activity.getSupportFragmentManager().findFragmentById(android.R.id.content) != null;
 	}
 
 	private void flushReadyTasks() {
 		ReactAppCompatActivity activity = getActiveActivity();
-		if (!viewHierarchyReady || flushingReadyTasks || activity == null) {
+		if (flushingReadyTasks || activity == null) {
+			return;
+		}
+		if (!viewHierarchyReady && hasQueuedSetRoot()) {
 			return;
 		}
 
 		flushingReadyTasks = true;
 		try {
-			while (viewHierarchyReady && !readyTasks.isEmpty()) {
+			while ((viewHierarchyReady || !hasQueuedSetRoot()) && !readyTasks.isEmpty()) {
 				ReactAppCompatActivity current = getActiveActivity();
 				if (current == null) {
 					break;
@@ -222,7 +260,7 @@ final class NavigationCommandQueue {
 		boolean sticky,
 		@NonNull Navigator.Callback callback
 	) {
-		supersedeQueuedCommands(false, "Navigation command was superseded by a newer setRoot call.");
+		supersedeQueuedCommands("Navigation command was superseded by a newer setRoot call.");
 		commands.add(Command.setRoot(layout, sticky, callback));
 		drain();
 	}
@@ -233,14 +271,17 @@ final class NavigationCommandQueue {
 			return;
 		}
 
+		if (!activity.getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED)
+			|| activity.getSupportFragmentManager().isStateSaved()) {
+			return;
+		}
+
 		Command next = commands.peek();
 		if (next == null) {
 			return;
 		}
-		if (next.type == CommandType.SET_ROOT) {
-			if (!reactManager.isReactModuleRegisterCompleted() || activity.getSupportFragmentManager().isStateSaved()) {
-				return;
-			}
+		if (next.type == CommandType.SET_ROOT && !reactManager.isReactModuleRegisterCompleted()) {
+			return;
 		}
 
 		Command command = commands.poll();
@@ -269,41 +310,61 @@ final class NavigationCommandQueue {
 			if (generation != commandGeneration) {
 				return;
 			}
+			if (command.type == CommandType.SET_ROOT && !result.ok) {
+				if (hasInstalledRoot(getActiveActivity())) {
+					if (!hasQueuedSetRoot()) {
+						setViewHierarchyReady(true);
+					}
+				} else {
+					cancelReadyTasks();
+				}
+			}
 			if (cb != null) {
 				cb.invoke(result);
 			}
 			executingCommand = false;
-			mainHandler.post(this::drain);
-		};
-
-		Runnable timeoutRunnable = () -> {
-			if (!completed.get() && generation == commandGeneration) {
-				FLog.w(TAG, "Navigation command timed out, unlocking command queue. action=" + (command.action != null ? command.action : "setRoot"));
-				if (command.type == CommandType.SET_ROOT) {
-					rootGeneration++;
-				}
-				if (pendingInstallSetRootCallback == finishCommand) {
-					pendingInstallSetRootCallback = null;
-				}
-				if (activeSetRootCallback == finishCommand) {
-					activeSetRootCallback = null;
-				}
-				finishCommand.invoke(DispatchResult.fail(DispatchResult.CODE_NOT_READY, "Navigation command timed out."));
+			if (!commands.isEmpty()) {
+				mainHandler.post(this::drain);
 			}
 		};
-		activeTimeoutRunnable = timeoutRunnable;
-		mainHandler.postDelayed(timeoutRunnable, COMMAND_TIMEOUT_MS);
 
 		if (command.type == CommandType.SET_ROOT) {
-			executeSetRoot(activity, command, finishCommand);
+			executeSetRoot(activity, command, generation, completed, finishCommand);
 		} else {
 			executeDispatch(activity, command, generation, completed, finishCommand);
 		}
 	}
 
+	private void startCommandTimeout(
+		long timeoutMs,
+		@NonNull String label,
+		boolean bumpRootGeneration,
+		int generation,
+		@NonNull AtomicBoolean completed,
+		@NonNull Navigator.Callback finishCommand
+	) {
+		if (activeTimeoutRunnable != null) {
+			mainHandler.removeCallbacks(activeTimeoutRunnable);
+			activeTimeoutRunnable = null;
+		}
+		Runnable timeoutRunnable = () -> {
+			if (!completed.get() && generation == commandGeneration) {
+				FLog.w(TAG, "Navigation command timed out, unlocking command queue. action=" + label);
+				if (bumpRootGeneration) {
+					rootGeneration++;
+				}
+				finishCommand.invoke(DispatchResult.fail(DispatchResult.CODE_NOT_READY, "Navigation command timed out."));
+			}
+		};
+		activeTimeoutRunnable = timeoutRunnable;
+		mainHandler.postDelayed(timeoutRunnable, timeoutMs);
+	}
+
 	private void executeSetRoot(
 		@NonNull ReactAppCompatActivity activity,
 		@NonNull Command command,
+		int generation,
+		@NonNull AtomicBoolean completed,
 		@NonNull Navigator.Callback finishCommand
 	) {
 		ReactContext reactContext = reactManager.getCurrentReactContext();
@@ -329,9 +390,28 @@ final class NavigationCommandQueue {
 		if (command.layout != null) {
 			reactManager.recordRootLayout(command.layout, command.sticky);
 		}
-		pendingInstallSetRootCallback = finishCommand;
 		FLog.i(TAG, "Have active Activity and React module was registered, set root Fragment immediately.");
-		activity.setActivityRootFragment(fragment);
+		startCommandTimeout(SET_ROOT_TIMEOUT_MS, "setRoot", true, generation, completed, finishCommand);
+		String expectedSceneId = fragment.getSceneId();
+		pendingInstallRootSceneId = expectedSceneId;
+		pendingInstallSetRootCallback = finishCommand;
+		try {
+			activity.setActivityRootFragment(fragment);
+		} catch (RuntimeException e) {
+			FLog.e(TAG, "Failed to install root fragment", e);
+			if (expectedSceneId.equals(pendingInstallRootSceneId)) {
+				pendingInstallRootSceneId = null;
+				pendingInstallSetRootCallback = null;
+			}
+			finishCommand.invoke(DispatchResult.fail(DispatchResult.CODE_INVALID_ACTION, e.getMessage()));
+			return;
+		} finally {
+			if (expectedSceneId.equals(pendingInstallRootSceneId) && pendingInstallSetRootCallback == finishCommand) {
+				pendingInstallRootSceneId = null;
+				pendingInstallSetRootCallback = null;
+				finishCommand.invoke(DispatchResult.fail(DispatchResult.CODE_INVALID_ACTION, "setActivityRootFragment did not install root fragment."));
+			}
+		}
 	}
 
 	private void executeDispatch(
@@ -341,61 +421,60 @@ final class NavigationCommandQueue {
 		@NonNull AtomicBoolean completed,
 		@NonNull Navigator.Callback finishCommand
 	) {
-		activity.scheduleTaskAtStarted(() -> {
-			if (completed.get() || generation != commandGeneration) {
-				return;
-			}
-			if (activity.isFinishingOrDestroyed()) {
-				finishCommand.invoke(DispatchResult.fail(DispatchResult.CODE_HOST_UNAVAILABLE, "Navigation host is unavailable."));
-				return;
-			}
-			if (!isViewHierarchyReady()) {
-				finishCommand.invoke(DispatchResult.fail(DispatchResult.CODE_NOT_READY, "View hierarchy is not ready."));
-				return;
-			}
+		if (activity.isFinishingOrDestroyed()) {
+			finishCommand.invoke(DispatchResult.fail(DispatchResult.CODE_HOST_UNAVAILABLE, "Navigation host is unavailable."));
+			return;
+		}
+		if (!isViewHierarchyReady()) {
+			finishCommand.invoke(DispatchResult.fail(DispatchResult.CODE_NOT_READY, "View hierarchy is not ready."));
+			return;
+		}
 
-			String sceneId = command.sceneId;
-			String action = command.action;
-			ReadableMap extras = command.extras;
-			if (sceneId == null || action == null || extras == null) {
-				finishCommand.invoke(DispatchResult.fail(DispatchResult.CODE_INVALID_ACTION, "Invalid navigation command."));
-				return;
-			}
+		String sceneId = command.sceneId;
+		String action = command.action;
+		ReadableMap extras = command.extras;
+		if (sceneId == null || action == null || extras == null) {
+			finishCommand.invoke(DispatchResult.fail(DispatchResult.CODE_INVALID_ACTION, "Invalid navigation command."));
+			return;
+		}
 
-			AwesomeFragment target = FragmentHelper.findAwesomeFragment(activity.getSupportFragmentManager(), sceneId);
-			if (target == null) {
-				FLog.w(TAG, "Can't find target scene for action:" + action + ", maybe the scene is gone.\nparams: " + extras);
-				finishCommand.invoke(DispatchResult.fail(DispatchResult.CODE_SCENE_NOT_FOUND, "Can't find target scene for action: " + action));
-				return;
-			}
+		AwesomeFragment target = FragmentHelper.findAwesomeFragment(activity.getSupportFragmentManager(), sceneId);
+		if (target == null) {
+			FLog.w(TAG, "Can't find target scene for action:" + action + ", maybe the scene is gone.\nparams: " + extras);
+			finishCommand.invoke(DispatchResult.fail(DispatchResult.CODE_SCENE_NOT_FOUND, "Can't find target scene for action: " + action));
+			return;
+		}
 
-			if (!target.isAdded() || FragmentHelper.isRemoving(target)) {
-				finishCommand.invoke(DispatchResult.fail(DispatchResult.CODE_SCENE_NOT_FOUND, "Target scene is detached or being removed."));
-				return;
-			}
+		if (!target.isAdded() || FragmentHelper.isRemoving(target)) {
+			finishCommand.invoke(DispatchResult.fail(DispatchResult.CODE_SCENE_NOT_FOUND, "Target scene is detached or being removed."));
+			return;
+		}
 
+		startCommandTimeout(COMMAND_TIMEOUT_MS, action, false, generation, completed, finishCommand);
+		try {
 			reactManager.handleNavigation(target, action, extras, finishCommand);
-		}, () -> {
-			if (!completed.get() && generation == commandGeneration) {
-				finishCommand.invoke(DispatchResult.fail(DispatchResult.CODE_HOST_UNAVAILABLE, "Navigation host was destroyed."));
-			}
-		});
+		} catch (RuntimeException e) {
+			FLog.e(TAG, "Failed to handle navigation action: " + action, e);
+			finishCommand.invoke(DispatchResult.fail(DispatchResult.CODE_INVALID_ACTION, e.getMessage()));
+		}
 	}
 
 	void installRootFragment(
 		@NonNull ReactAppCompatActivity activity,
+		@NonNull AwesomeFragment fragment,
 		@NonNull Runnable installAction
 	) {
 		long generation = ++rootGeneration;
-		boolean directNativeInstall = pendingInstallSetRootCallback == null;
-		Navigator.Callback previousCallback = activeSetRootCallback;
-		activeSetRootCallback = pendingInstallSetRootCallback;
-		pendingInstallSetRootCallback = null;
-		if (previousCallback != null && previousCallback != activeSetRootCallback) {
-			previousCallback.invoke(DispatchResult.fail(DispatchResult.CODE_SUPERSEDED, "setRoot was superseded by a newer call."));
+		final Navigator.Callback setRootCallback;
+		if (fragment.getSceneId().equals(pendingInstallRootSceneId)) {
+			setRootCallback = pendingInstallSetRootCallback;
+			pendingInstallRootSceneId = null;
+			pendingInstallSetRootCallback = null;
+		} else {
+			setRootCallback = null;
 		}
-		if (directNativeInstall) {
-			supersedeQueuedCommands(true, "Navigation command was superseded by a root replacement.");
+		if (setRootCallback == null) {
+			supersedeAllCommands("Navigation command was superseded by a root replacement.");
 		}
 
 		setViewHierarchyReady(false);
@@ -406,7 +485,6 @@ final class NavigationCommandQueue {
 
 		installAction.run();
 
-		final Navigator.Callback capturedCallback = activeSetRootCallback;
 		activity.scheduleTaskAtStarted(() -> {
 			if (generation != rootGeneration || activity.isFinishingOrDestroyed()) {
 				return;
@@ -417,33 +495,39 @@ final class NavigationCommandQueue {
 			}
 			activity.updateBackPressedCallbackState();
 			setViewHierarchyReady(true);
-			if (activeSetRootCallback == capturedCallback) {
-				activeSetRootCallback = null;
-			}
-			if (capturedCallback != null) {
-				capturedCallback.invoke(DispatchResult.ok());
+			if (setRootCallback != null) {
+				setRootCallback.invoke(DispatchResult.ok());
 			}
 			NativeEvent didEvent = NativeEvent.getInstance();
 			if (didEvent != null) {
 				didEvent.emitDidSetRoot();
 			}
 		}, () -> {
-			if (activeSetRootCallback == capturedCallback) {
-				activeSetRootCallback = null;
-			}
-			if (capturedCallback != null) {
-				capturedCallback.invoke(DispatchResult.fail(DispatchResult.CODE_HOST_UNAVAILABLE, "Navigation host was destroyed."));
+			if (setRootCallback != null) {
+				setRootCallback.invoke(DispatchResult.fail(DispatchResult.CODE_HOST_UNAVAILABLE, "Navigation host was destroyed."));
 			}
 		});
 	}
 
 	void invalidate(@NonNull String reason) {
+		abortCommands(DispatchResult.fail(DispatchResult.CODE_HOST_UNAVAILABLE, reason), true, true);
+	}
+
+	private void supersedeAllCommands(@NonNull String reason) {
+		abortCommands(DispatchResult.fail(DispatchResult.CODE_SUPERSEDED, reason), false, false);
+	}
+
+	private void abortCommands(@NonNull DispatchResult failure, boolean cancelReady, boolean bumpRootGeneration) {
 		commandGeneration++;
-		rootGeneration++;
+		if (bumpRootGeneration) {
+			rootGeneration++;
+		}
 		if (activeTimeoutRunnable != null) {
 			mainHandler.removeCallbacks(activeTimeoutRunnable);
 			activeTimeoutRunnable = null;
 		}
+		pendingInstallRootSceneId = null;
+		pendingInstallSetRootCallback = null;
 		executingCommand = false;
 
 		Command running = activeCommand;
@@ -451,57 +535,37 @@ final class NavigationCommandQueue {
 		List<Command> pendingCommands = new ArrayList<>(commands);
 		commands.clear();
 
-		Navigator.Callback pendingInstall = pendingInstallSetRootCallback;
-		pendingInstallSetRootCallback = null;
-		Navigator.Callback activeSetRoot = activeSetRootCallback;
-		activeSetRootCallback = null;
-
-		List<ReadyTask> cancelledReadyTasks = new ArrayList<>(readyTasks);
-		readyTasks.clear();
 		viewHierarchyReady = false;
 
-		DispatchResult unavailable = DispatchResult.fail(DispatchResult.CODE_HOST_UNAVAILABLE, reason);
 		if (running != null && running.callback != null) {
 			Navigator.Callback cb = running.callback;
 			running.callback = null;
-			cb.invoke(unavailable);
-		}
-		if (pendingInstall != null) {
-			pendingInstall.invoke(unavailable);
-		}
-		if (activeSetRoot != null && activeSetRoot != pendingInstall) {
-			activeSetRoot.invoke(unavailable);
+			cb.invoke(failure);
 		}
 		for (Command command : pendingCommands) {
 			if (command.callback != null) {
 				Navigator.Callback cb = command.callback;
 				command.callback = null;
-				cb.invoke(unavailable);
+				cb.invoke(failure);
 			}
 		}
-		for (ReadyTask task : cancelledReadyTasks) {
-			task.onCancelled();
+		if (cancelReady) {
+			cancelReadyTasks();
 		}
 	}
 
-	private void supersedeQueuedCommands(boolean dispatchOnly, @NonNull String message) {
+	private void supersedeQueuedCommands(@NonNull String message) {
 		if (commands.isEmpty()) {
 			return;
 		}
-		List<Navigator.Callback> supersededCallbacks = new ArrayList<>();
-		Iterator<Command> iterator = commands.iterator();
-		while (iterator.hasNext()) {
-			Command queued = iterator.next();
-			if (!dispatchOnly || queued.type == CommandType.DISPATCH) {
-				if (queued.callback != null) {
-					supersededCallbacks.add(queued.callback);
-					queued.callback = null;
-				}
-				iterator.remove();
+		List<Command> pendingCommands = new ArrayList<>(commands);
+		commands.clear();
+		for (Command queued : pendingCommands) {
+			if (queued.callback != null) {
+				Navigator.Callback cb = queued.callback;
+				queued.callback = null;
+				cb.invoke(DispatchResult.fail(DispatchResult.CODE_SUPERSEDED, message));
 			}
-		}
-		for (Navigator.Callback superseded : supersededCallbacks) {
-			superseded.invoke(DispatchResult.fail(DispatchResult.CODE_SUPERSEDED, message));
 		}
 	}
 }

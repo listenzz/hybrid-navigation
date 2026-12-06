@@ -9,13 +9,25 @@ import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.FragmentTransaction;
 import androidx.lifecycle.Lifecycle;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class StackFragment extends AwesomeFragment {
+
+    private static final class ExternalCallerRecord {
+        final String sceneId;
+        final int requestCode;
+
+        ExternalCallerRecord(@NonNull String sceneId, int requestCode) {
+            this.sceneId = sceneId;
+            this.requestCode = requestCode;
+        }
+    }
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
@@ -72,9 +84,6 @@ public class StackFragment extends AwesomeFragment {
     @Override
     protected boolean onBackPressed() {
         AwesomeFragment topFragment = getTopFragment();
-        if (topFragment != null && topFragment.canInterceptBeforeRemoveBack() && topFragment.onBeforeRemoveBackPressed()) {
-            return true;
-        }
         if (topFragment != null && !topFragment.isBackInteractive()) {
             return true;
         }
@@ -119,7 +128,8 @@ public class StackFragment extends AwesomeFragment {
             int count = fragmentManager.getBackStackEntryCount();
             if (count > 0) {
                 FragmentManager.BackStackEntry backStackEntry = fragmentManager.getBackStackEntryAt(0);
-                return (AwesomeFragment) fragmentManager.findFragmentByTag(backStackEntry.getName());
+                Fragment found = fragmentManager.findFragmentByTag(backStackEntry.getName());
+                return found instanceof AwesomeFragment awesomeFragment ? awesomeFragment : null;
             }
         }
         return mRootFragment;
@@ -164,25 +174,78 @@ public class StackFragment extends AwesomeFragment {
         }
 
         AwesomeFragment topFragment = getTopFragment();
-        if (topFragment == null || topFragment == fragment) {
+        if (topFragment == null || topFragment == fragment || !fragment.isAdded()
+                || fragment.getParentFragment() != this || FragmentHelper.getIndexAtBackStack(fragment) < 0) {
             completion.run();
             return;
         }
 
+        FragmentManager fragmentManager = getChildFragmentManager();
+        int targetIndex = FragmentHelper.getIndexAtBackStack(fragment);
+        if (targetIndex < 0) {
+            completion.run();
+            return;
+        }
         AwesomeFragment pushedFromTarget = FragmentHelper.getFragmentAfter(fragment);
         int requestCode = pushedFromTarget != null ? pushedFromTarget.getRequestCode() : topFragment.getRequestCode();
+        String pushCallerSceneId = pushedFromTarget != null ? pushedFromTarget.getPushCallerSceneId() : topFragment.getPushCallerSceneId();
+        AwesomeFragment prePopResolved = FragmentHelper.resolveResultFragment(topFragment);
+        List<ExternalCallerRecord> cancelledCallers = collectExternalCallersAbove(fragmentManager, targetIndex + 1);
         topFragment.setAnimation(animation);
         fragment.setAnimation(animation);
-        FragmentManager fragmentManager = getChildFragmentManager();
         fragmentManager.beginTransaction()
                 .setMaxLifecycle(topFragment, Lifecycle.State.STARTED)
-                .setMaxLifecycle(fragment, Lifecycle.State.RESUMED)
                 .commitNow();
-        fragmentManager.popBackStackImmediate(fragment.getSceneId(), 0);
+        boolean popped = fragmentManager.popBackStackImmediate(fragment.getSceneId(), 0);
+        if (popped && fragment.isAdded() && isResumed() && fragment.getLifecycle().getCurrentState() != Lifecycle.State.RESUMED) {
+            fragmentManager.beginTransaction()
+                    .setMaxLifecycle(fragment, Lifecycle.State.RESUMED)
+                    .commitNow();
+        }
 
+        if (popped) {
+            AwesomeFragment resultFragment = topFragment.hasLocalResult() ? topFragment : prePopResolved;
+            AwesomeFragment resultTarget = null;
+            if (pushCallerSceneId != null && !pushCallerSceneId.isEmpty() && getActivity() != null) {
+                resultTarget = FragmentHelper.findAwesomeFragment(getActivity().getSupportFragmentManager(), pushCallerSceneId);
+            }
+            if (resultTarget != null && resultTarget.isAdded()) {
+                resultTarget.onFragmentResult(requestCode, resultFragment.getResultCode(), resultFragment.getResultData());
+            } else if (fragment.isAdded()) {
+                fragment.onFragmentResult(requestCode, resultFragment.getResultCode(), resultFragment.getResultData());
+            }
+            dispatchCancelledExternalCallers(cancelledCallers);
+        }
         completion.run();
-        if (fragment.isAdded()) {
-            fragment.onFragmentResult(requestCode, topFragment.getResultCode(), topFragment.getResultData());
+    }
+
+    private List<ExternalCallerRecord> collectExternalCallersAbove(@NonNull FragmentManager fragmentManager, int exclusiveIndex) {
+        List<ExternalCallerRecord> callers = new ArrayList<>();
+        int count = fragmentManager.getBackStackEntryCount();
+        for (int i = count - 1; i > exclusiveIndex; i--) {
+            FragmentManager.BackStackEntry entry = fragmentManager.getBackStackEntryAt(i);
+            Fragment found = fragmentManager.findFragmentByTag(entry.getName());
+            if (found instanceof AwesomeFragment popped) {
+                String callerSceneId = popped.getPushCallerSceneId();
+                int reqCode = popped.getRequestCode();
+                if (callerSceneId != null && !callerSceneId.isEmpty() && reqCode != 0) {
+                    callers.add(new ExternalCallerRecord(callerSceneId, reqCode));
+                }
+            }
+        }
+        return callers;
+    }
+
+    private void dispatchCancelledExternalCallers(@NonNull List<ExternalCallerRecord> callers) {
+        if (callers.isEmpty() || getActivity() == null) {
+            return;
+        }
+        FragmentManager rootFm = getActivity().getSupportFragmentManager();
+        for (ExternalCallerRecord record : callers) {
+            AwesomeFragment caller = FragmentHelper.findAwesomeFragment(rootFm, record.sceneId);
+            if (caller != null && caller.isAdded()) {
+                caller.onFragmentResult(record.requestCode, 0, null);
+            }
         }
     }
 
@@ -273,7 +336,8 @@ public class StackFragment extends AwesomeFragment {
         }
 
         AwesomeFragment target = from != null ? from : topFragment;
-        if (target.getParentFragment() != this || FragmentHelper.getIndexAtBackStack(target) < 0) {
+        int targetIndex = target.getParentFragment() == this ? FragmentHelper.getIndexAtBackStack(target) : -1;
+        if (targetIndex < 0) {
             // Without an entry to pop (e.g. an embedded screen), the visual operation is a push.
             TransitionAnimation pushAnimation = animation == TransitionAnimation.Redirect ? TransitionAnimation.Push : animation;
             pushFragmentSync(fragment, completion, pushAnimation);
@@ -283,10 +347,14 @@ public class StackFragment extends AwesomeFragment {
         if (fragment.getRequestCode() == 0 && target.getRequestCode() != 0) {
             fragment.setRequestCode(target.getRequestCode());
         }
+        if (fragment.getPushCallerSceneId() == null && target.getPushCallerSceneId() != null) {
+            fragment.setPushCallerSceneId(target.getPushCallerSceneId());
+        }
 
         topFragment.setAnimation(animation);
         AwesomeFragment precursor = FragmentHelper.getFragmentBefore(target);
         FragmentManager fragmentManager = getChildFragmentManager();
+        List<ExternalCallerRecord> cancelledCallers = collectExternalCallersAbove(fragmentManager, targetIndex);
         FragmentTransaction lifecycle = fragmentManager.beginTransaction()
                 .setMaxLifecycle(topFragment, Lifecycle.State.STARTED);
         if (precursor != null) {
@@ -304,20 +372,15 @@ public class StackFragment extends AwesomeFragment {
             mRedirectPrecursor = null;
         }
 
+        dispatchCancelledExternalCallers(cancelledCallers);
         completion.run();
-    }
-
-    public void setChildFragments(List<AwesomeFragment> fragments) {
-        // TODO
-        // 弹出所有旧的 fragment
-
-        // 添加所有新的 fragment
     }
 
     @Nullable
     public AwesomeFragment getTopFragment() {
         if (isAdded()) {
-            return (AwesomeFragment) getChildFragmentManager().findFragmentById(R.id.navigation_content);
+            Fragment found = getChildFragmentManager().findFragmentById(R.id.navigation_content);
+            return found instanceof AwesomeFragment awesomeFragment ? awesomeFragment : null;
         }
         return null;
     }

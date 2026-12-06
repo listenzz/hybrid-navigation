@@ -36,7 +36,10 @@ public class HybridFragment extends AwesomeFragment {
     private final ReactManager reactManager = ReactManager.get();
 
     private Garden garden;
-    private final SceneLifecycleStateMachine lifecycleStateMachine = new SceneLifecycleStateMachine(this::onSceneLifecycleStateChanged);
+    private final SceneLifecycleStateMachine lifecycleStateMachine = new SceneLifecycleStateMachine(
+        this::onSceneLifecycleStateChanged,
+        this::isReadyForVisible
+    );
 
     @NonNull
     public SceneLifecycleStateMachine getLifecycleStateMachine() {
@@ -74,12 +77,20 @@ public class HybridFragment extends AwesomeFragment {
         return reactContext != null && reactContext.getLifecycleState() == LifecycleState.RESUMED;
     }
 
+    protected boolean canEmitNativeVisibility() {
+        return isReactModuleRegisterCompleted() && isReactContextResumed();
+    }
+
+    protected boolean isReadyForVisible() {
+        return isAdded() && isResumed() && !isResumingForRedirect() && canEmitNativeVisibility();
+    }
+
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
         if (isNativeManagedLifecycle()) {
             lifecycleStateMachine.onMount();
-            lifecycleStateMachine.onFirstRenderComplete(isResumed() && !isResumingForRedirect() && isReactContextResumed());
+            lifecycleStateMachine.onFirstRenderComplete(isResumed() && !isResumingForRedirect() && canEmitNativeVisibility());
         }
     }
 
@@ -91,7 +102,26 @@ public class HybridFragment extends AwesomeFragment {
         }
         applySceneOrientation();
         if (isNativeManagedLifecycle()) {
-            lifecycleStateMachine.onHostResume(isReactContextResumed());
+            lifecycleStateMachine.onHostResume(canEmitNativeVisibility());
+        }
+    }
+
+    void syncPausedVisibilityOnReactContextResumed() {
+        if ((isResumed() && !isResumingForRedirect())
+            || (!lifecycleStateMachine.isVisible() && !lifecycleStateMachine.isVisibleScheduled())) {
+            return;
+        }
+        if (isNativeManagedLifecycle()) {
+            lifecycleStateMachine.onHostPause(isReactContextResumed());
+        }
+    }
+
+    void syncVisibilityOnReactContextResumed() {
+        if (!isResumed() || isResumingForRedirect()) {
+            return;
+        }
+        if (isNativeManagedLifecycle()) {
+            lifecycleStateMachine.onHostResume(canEmitNativeVisibility());
         }
     }
 
@@ -189,7 +219,7 @@ public class HybridFragment extends AwesomeFragment {
     @NonNull
     @Override
     protected BarStyle preferredStatusBarStyle() {
-        if (getPresentationStyle() == PresentationStyle.OverFullScreen) {
+        if (getPresentationStyle() == PresentationStyle.OverFullScreen && getOptions().getString("statusBarStyle") == null) {
             return SystemUI.activityStatusBarStyle(requireActivity());
         }
 
@@ -198,7 +228,7 @@ public class HybridFragment extends AwesomeFragment {
 
     @Override
     protected boolean preferredStatusBarHidden() {
-        if (getPresentationStyle() == PresentationStyle.OverFullScreen) {
+        if (getPresentationStyle() == PresentationStyle.OverFullScreen && getOptions().get("statusBarHidden") == null) {
             return SystemUI.isStatusBarHidden(requireActivity().getWindow());
         }
 
@@ -207,7 +237,7 @@ public class HybridFragment extends AwesomeFragment {
 
     @Override
     protected boolean preferredNavigationBarHidden() {
-        if (getPresentationStyle() == PresentationStyle.OverFullScreen) {
+        if (getPresentationStyle() == PresentationStyle.OverFullScreen && getOptions().get("navigationBarHiddenAndroid") == null) {
             return SystemUI.isNavigationBarHidden(requireActivity().getWindow());
         }
         return super.preferredNavigationBarHidden();
@@ -227,11 +257,6 @@ public class HybridFragment extends AwesomeFragment {
     }
 
     @Override
-    protected boolean shouldHideBackButton() {
-        return false;
-    }
-
-    @Override
     protected boolean isBackInteractive() {
         if (garden != null) {
             return garden.backInteractive;
@@ -239,7 +264,7 @@ public class HybridFragment extends AwesomeFragment {
         return getOptions().getBoolean("backInteractive", true);
     }
 
-    protected boolean shouldAnimatedTransition() {
+    public boolean shouldAnimatedTransition() {
         OrientationCoordinator coordinator = getOrientationCoordinator();
         if (coordinator != null && coordinator.requiresOrientationChange(this)) {
             return false;
@@ -345,39 +370,46 @@ public class HybridFragment extends AwesomeFragment {
     }
 
     private Bundle props;
+    private boolean tabBarInsetInjected;
 
     @NonNull
     public Bundle getProps() {
         if (props == null) {
             Bundle args = FragmentHelper.getArguments(this);
-            props = args.getBundle(ARG_PROPS);
-            if (props == null) {
-                props = new Bundle();
-            }
+            Bundle rawProps = args.getBundle(ARG_PROPS);
+            props = rawProps != null ? new Bundle(rawProps) : new Bundle();
             props.putString(ARG_SCENE_ID, getSceneId());
-            injectTabBarInset(props);
+            tabBarInsetInjected = injectTabBarInset(props);
+        } else if (!tabBarInsetInjected && isAdded()) {
+            tabBarInsetInjected = injectTabBarInset(props);
         }
         return props;
     }
 
-    private void injectTabBarInset(@NonNull Bundle props) {
+    private boolean injectTabBarInset(@NonNull Bundle props) {
         TabBarFragment tabBarFragment = getTabBarFragment();
-        if (tabBarFragment != null) {
+        if (tabBarFragment != null && isAdded()) {
             float tabBarHeightDp = getResources().getDimension(R.dimen.nav_tab_bar_height)
                     / getResources().getDisplayMetrics().density;
             props.putDouble("tabBarInset", tabBarHeightDp);
+            return true;
         }
+        return false;
     }
 
     @CallSuper
     public void setAppProperties(@NonNull Bundle props) {
+        Bundle copy = new Bundle(props);
         if (isAdded()) {
-            props.putString(ARG_SCENE_ID, getSceneId());
-            this.props = props;
+            copy.putString(ARG_SCENE_ID, getSceneId());
+            tabBarInsetInjected = injectTabBarInset(copy);
+            this.props = copy;
         } else {
             Bundle args = FragmentHelper.getArguments(this);
-            args.putBundle(ARG_PROPS, props);
+            args.putBundle(ARG_PROPS, copy);
             setArguments(args);
+            this.props = null;
+            this.tabBarInsetInjected = false;
         }
     }
 

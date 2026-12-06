@@ -46,6 +46,7 @@ public class NativeNavigation extends NativeNavigationSpec {
 		super(reactContext);
 		this.reactManager = reactManager;
 		FLog.i(TAG, "NavigationModule#onCreate");
+		UiThreadUtil.runOnUiThread(() -> reactManager.bindNavigationModule(this));
 	}
 
 	@Override
@@ -59,7 +60,9 @@ public class NativeNavigation extends NativeNavigationSpec {
 		FLog.i(TAG, "NavigationModule#invalidate");
 		UiThreadUtil.runOnUiThread(() -> {
 			ReactAppCompatActivity activity = reactManager.getActiveActivity();
-			reactManager.invalidate();
+			if (!reactManager.invalidateForModule(this)) {
+				return;
+			}
 			if (activity != null && !activity.isFinishingOrDestroyed()) {
 				activity.clearFragments();
 			}
@@ -71,7 +74,6 @@ public class NativeNavigation extends NativeNavigationSpec {
 		HashMap<String, Object> constants = new HashMap<>();
 		constants.put("RESULT_OK", Activity.RESULT_OK);
 		constants.put("RESULT_CANCEL", Activity.RESULT_CANCELED);
-		constants.put("RESULT_BLOCK", -2);
 		return constants;
 	}
 
@@ -100,9 +102,6 @@ public class NativeNavigation extends NativeNavigationSpec {
 
 			activity.scheduleTaskAtStarted(() -> {
 				AwesomeFragment fragment = FragmentHelper.findAwesomeFragment(activity.getSupportFragmentManager(), sceneId);
-				if (fragment == null) {
-					fragment = reactManager.findPrewarmingFragmentBySceneId(sceneId);
-				}
 				if (fragment instanceof ReactFragment reactFragment) {
 					reactFragment.signalFirstRenderComplete();
 				}
@@ -145,9 +144,16 @@ public class NativeNavigation extends NativeNavigationSpec {
 	}
 
 	@Override
+	public void planRemoval(String sceneId, String action, ReadableMap params, Promise promise) {
+		resolveWhenReady(promise, () -> RemovalPlan.noop().toWritableMap(), activity ->
+			reactManager.planRemoval(activity.getSupportFragmentManager(), sceneId, action, params).toWritableMap()
+		);
+	}
+
+	@Override
 	public void currentTab(String sceneId, Promise promise) {
-		resolveAtStarted(promise, () -> -1, activity -> {
-			AwesomeFragment fragment = findFragmentBySceneId(sceneId);
+		resolveWhenReady(promise, () -> -1, activity -> {
+			AwesomeFragment fragment = FragmentHelper.findAwesomeFragment(activity.getSupportFragmentManager(), sceneId);
 			if (fragment != null) {
 				TabBarFragment tabs = fragment.getTabBarFragment();
 				if (tabs != null) {
@@ -160,8 +166,8 @@ public class NativeNavigation extends NativeNavigationSpec {
 
 	@Override
 	public void isStackRoot(String sceneId, Promise promise) {
-		resolveAtStarted(promise, () -> false, activity -> {
-			AwesomeFragment fragment = findFragmentBySceneId(sceneId);
+		resolveWhenReady(promise, () -> false, activity -> {
+			AwesomeFragment fragment = FragmentHelper.findAwesomeFragment(activity.getSupportFragmentManager(), sceneId);
 			return fragment != null && fragment.isStackRoot();
 		});
 	}
@@ -186,7 +192,6 @@ public class NativeNavigation extends NativeNavigationSpec {
 		bundle.putString("sceneId", current.getSceneId());
 		bundle.putString("mode", Navigator.Util.getMode(current));
 		bundle.putString("presentingId", resolvePresentingSceneId(current));
-		bundle.putInt("requestCode", resolveRequestCode(current));
 		return Arguments.fromBundle(bundle);
 	}
 
@@ -198,14 +203,6 @@ public class NativeNavigation extends NativeNavigationSpec {
 				FLog.w(TAG, "Can't find primary fragment for currentRoute.");
 			}
 			return route;
-		});
-	}
-
-	@Override
-	public void routeGraph(Promise promise) {
-		resolveWhenReady(promise, Arguments::createArray, activity -> {
-			ArrayList<Bundle> graph = reactManager.buildRouteGraph(activity.getSupportFragmentManager());
-			return Arguments.fromList(graph);
 		});
 	}
 
@@ -253,11 +250,11 @@ public class NativeNavigation extends NativeNavigationSpec {
 	}
 
 	@Override
-	public void setBeforeRemoveEnabled(String sceneId, boolean enabled) {
+	public void setBeforeRemovePolicy(String sceneId, boolean interceptPop, boolean interceptDismiss) {
 		UiThreadUtil.runOnUiThread(() -> {
 			HybridFragment fragment = findHybridFragmentBySceneId(sceneId);
 			if (fragment != null) {
-				fragment.setBeforeRemoveEnabled(enabled);
+				fragment.setBeforeRemovePolicy(interceptPop, interceptDismiss);
 			}
 		});
 	}
@@ -287,15 +284,22 @@ public class NativeNavigation extends NativeNavigationSpec {
 				return;
 			}
 
-			ArrayList<Bundle> rawList = toList(items);
+			ArrayList<?> rawList = toList(items);
 			ArrayList<Bundle> resolvedList = new ArrayList<>(rawList.size());
-			for (Bundle item : rawList) {
-				if (!item.containsKey("index")) {
+			ArrayList<String> tabKeys = null;
+			for (Object rawItem : rawList) {
+				if (!(rawItem instanceof Bundle item)) {
+					continue;
+				}
+				if (!(item.get("index") instanceof Number)) {
 					String key = item.getString("key");
 					if (key == null) {
 						continue;
 					}
-					int resolvedIndex = ReactTabBarFragment.tabKeys(tabBarFragment).indexOf(key);
+					if (tabKeys == null) {
+						tabKeys = ReactTabBarFragment.tabKeys(tabBarFragment);
+					}
+					int resolvedIndex = tabKeys.indexOf(key);
 					if (resolvedIndex < 0) {
 						continue;
 					}
@@ -321,32 +325,6 @@ public class NativeNavigation extends NativeNavigationSpec {
 				promise.resolve(result.toWritableMap());
 			}
 		};
-	}
-
-	private void resolveAtStarted(
-		@NonNull Promise promise,
-		@NonNull Supplier<Object> fallback,
-		@NonNull Function<ReactAppCompatActivity, Object> query
-	) {
-		AtomicBoolean settled = new AtomicBoolean(false);
-		Runnable settleFallback = () -> {
-			if (settled.compareAndSet(false, true)) {
-				promise.resolve(fallback.get());
-			}
-		};
-		UiThreadUtil.runOnUiThread(() -> {
-			ReactAppCompatActivity activity = reactManager.getActiveActivity();
-			if (activity == null) {
-				settleFallback.run();
-				return;
-			}
-			activity.scheduleTaskAtStarted(() -> {
-				Object value = query.apply(activity);
-				if (settled.compareAndSet(false, true)) {
-					promise.resolve(value);
-				}
-			}, settleFallback);
-		});
 	}
 
 	private void resolveWhenReady(
@@ -395,18 +373,6 @@ public class NativeNavigation extends NativeNavigationSpec {
 		return null;
 	}
 
-	private int resolveRequestCode(@NonNull AwesomeFragment fragment) {
-		AwesomeFragment current = fragment;
-		while (current != null) {
-			int requestCode = current.getRequestCode();
-			if (requestCode != 0) {
-				return requestCode;
-			}
-			current = current.getParentAwesomeFragment();
-		}
-		return 0;
-	}
-
 	@Nullable
 	private HybridFragment findHybridFragmentBySceneId(String sceneId) {
 		AwesomeFragment fragment = findFragmentBySceneId(sceneId);
@@ -418,9 +384,14 @@ public class NativeNavigation extends NativeNavigationSpec {
 
 	@Nullable
 	private AwesomeFragment findFragmentBySceneId(String sceneId) {
-		AwesomeFragment fragment = reactManager.findFragmentBySceneId(sceneId);
+		ReactAppCompatActivity activity = reactManager.getActiveActivity();
+		if (activity == null || activity.isFinishingOrDestroyed()) {
+			FLog.w(TAG, "Activity is unavailable when looking up scene: " + sceneId);
+			return null;
+		}
+		AwesomeFragment fragment = FragmentHelper.findAwesomeFragment(activity.getSupportFragmentManager(), sceneId);
 		if (fragment == null) {
-			FLog.w(TAG, "View hierarchy is not ready or scene not found: " + sceneId);
+			FLog.w(TAG, "Scene not found: " + sceneId);
 		}
 		return fragment;
 	}

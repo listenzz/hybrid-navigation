@@ -3,6 +3,7 @@ package com.reactnative.hybridnavigation;
 import static com.reactnative.hybridnavigation.Constants.ARG_OPTIONS;
 
 import android.os.Bundle;
+import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -86,11 +87,10 @@ public class ReactTabBarFragment extends TabBarFragment {
 
 		if (tabBarItemColor != null) {
 			style.setTabBarItemColor(tabBarItemColor);
+		}
+
+		if (tabBarUnselectedItemColor != null) {
 			style.setTabBarUnselectedItemColor(tabBarUnselectedItemColor);
-		} else {
-			options.putString("tabBarItemSelectedColor", style.getTabBarItemColor());
-			options.putString("tabBarItemNormalColor", style.getTabBarUnselectedItemColor());
-			options.putString("tabBarBadgeColor", style.getTabBarBadgeColor());
 		}
 
 		Bundle shadowImage = options.getBundle("tabBarShadowImage");
@@ -137,6 +137,36 @@ public class ReactTabBarFragment extends TabBarFragment {
 
 	public Style getStyle() {
 		return mStyle;
+	}
+
+	void applyGlobalStyle(@NonNull GlobalStyle globalStyle) {
+		if (!isAdded()) {
+			return;
+		}
+		Style style = ensureStyle();
+		if (style == null) {
+			return;
+		}
+		globalStyle.inflateStyle(requireContext(), style);
+		View tabBarView = getTabBar();
+		if (!(tabBarView instanceof com.navigation.androidx.TabBar tabBar)) {
+			return;
+		}
+		if (style.getTabBarBackgroundColor() != null) {
+			tabBar.setBarBackgroundColor(style.getTabBarBackgroundColor());
+		}
+		if (style.getTabBarItemColor() != null) {
+			tabBar.setSelectedItemColor(style.getTabBarItemColor());
+		}
+		if (style.getTabBarUnselectedItemColor() != null) {
+			tabBar.setUnselectedItemColor(style.getTabBarUnselectedItemColor());
+		}
+		if (style.getTabBarBadgeColor() != null) {
+			tabBar.setBadgeColor(style.getTabBarBadgeColor());
+		}
+		tabBar.setShadowDrawable(style.getTabBarShadow());
+		tabBar.initialise(tabBar.getCurrentSelectedPosition());
+		setNeedsNavigationBarAppearanceUpdate();
 	}
 
 }

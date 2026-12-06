@@ -3,6 +3,7 @@ package com.reactnative.hybridnavigation;
 public class Constants {
 
     public static final String ARG_MODULE_NAME = "module_name";
+    public static final String ARG_LAYOUT = "layout";
     public static final String ARG_PROPS = "props";
     public static final String ARG_SCENE_ID = "sceneId";
     public static final String ARG_ACTION = "action";

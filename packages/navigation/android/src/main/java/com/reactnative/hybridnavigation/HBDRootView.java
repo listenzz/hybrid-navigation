@@ -24,6 +24,9 @@ public class HBDRootView extends FrameLayout {
 	private ReactSurface surface;
 
 	@Nullable
+	private View surfaceRootView;
+
+	@Nullable
 	private ReactSurfaceView reactSurfaceView;
 
 	@Nullable
@@ -45,18 +48,6 @@ public class HBDRootView extends FrameLayout {
 	}
 
 	public void setSurface(@NonNull ReactSurface reactSurface) {
-		attachSurfaceInternal(reactSurface, null, true);
-	}
-
-	public void attachPrewarmedSurface(@NonNull ReactSurface reactSurface, @Nullable TaskInterface<Void> existingStartTask) {
-		attachSurfaceInternal(reactSurface, existingStartTask, false);
-	}
-
-	private void attachSurfaceInternal(
-		@NonNull ReactSurface reactSurface,
-		@Nullable TaskInterface<Void> existingStartTask,
-		boolean shouldStart
-	) {
 		if (surface == reactSurface) {
 			return;
 		}
@@ -68,12 +59,12 @@ public class HBDRootView extends FrameLayout {
 		if (view == null) {
 			throw new IllegalStateException("[Navigation] ReactSurface.getView() 不能为空。");
 		}
-		if (view.getParent() instanceof ViewGroup oldParent && oldParent != this) {
-			oldParent.removeView(view);
-		}
 
 		addView(view, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
-		reactSurfaceView = findReactSurfaceView(this);
+		surfaceRootView = view;
+		reactSurfaceView = view instanceof ReactSurfaceView sv
+			? sv
+			: (view instanceof ViewGroup vg ? findReactSurfaceView(vg) : null);
 
 		// Prevent double-dispatch of ACTION_DOWN to JSTouchDispatcher.
 		// ReactRootView dispatches touch events to JS in both onInterceptTouchEvent and onTouchEvent.
@@ -88,28 +79,36 @@ public class HBDRootView extends FrameLayout {
 			});
 		}
 
-		if (shouldStart && appProperties != null) {
+		if (appProperties != null) {
 			applyAppProperties(appProperties);
 		}
 
-		startTask = shouldStart ? reactSurface.start() : existingStartTask;
+		startTask = reactSurface.start();
 	}
 
 	public void clearSurface() {
-		clearSurface(true);
+		clearSurface(true, false);
 	}
 
 	public void clearSurface(boolean stopSurface) {
+		clearSurface(stopSurface, false);
+	}
+
+	public void clearSurface(boolean stopSurface, boolean detachImmediately) {
 		ReactSurface oldSurface = surface;
 		ReactSurfaceView oldReactSurfaceView = reactSurfaceView;
 		TaskInterface<Void> oldStartTask = startTask;
-		View oldSurfaceRootView = oldReactSurfaceView;
+		View oldSurfaceRootView = surfaceRootView;
 
+		if (oldSurfaceRootView == null) {
+			oldSurfaceRootView = oldReactSurfaceView;
+		}
 		if (oldSurfaceRootView == null && oldSurface != null) {
 			oldSurfaceRootView = oldSurface.getView();
 		}
 
 		surface = null;
+		surfaceRootView = null;
 		reactSurfaceView = null;
 		startTask = null;
 
@@ -117,13 +116,13 @@ public class HBDRootView extends FrameLayout {
 			oldReactSurfaceView.setOnTouchListener(null);
 		}
 
-		View surfaceRootView = oldSurfaceRootView;
+		View rootViewToRemove = oldSurfaceRootView;
 		if (oldSurface != null && stopSurface) {
-			ReactSurfaceCleanup.stopThenRun(oldSurface, oldStartTask, () -> removeSurfaceRootView(surfaceRootView));
+			ReactSurfaceCleanup.stopThenRun(oldSurface, oldStartTask, detachImmediately, () -> removeSurfaceRootView(rootViewToRemove));
 			return;
 		}
 
-		removeSurfaceRootView(surfaceRootView);
+		removeSurfaceRootView(rootViewToRemove);
 	}
 
 	public void setAppProperties(@Nullable Bundle appProperties) {

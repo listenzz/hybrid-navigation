@@ -64,13 +64,40 @@ public class OrientationCoordinator {
 
 	public boolean requiresOrientationChange(@NonNull HybridFragment fragment) {
 		ScreenOrientation target = resolveOrientation(fragment);
-		ScreenOrientation active = currentOrientation != null ? currentOrientation : reactManager.getGlobalStyle().getDefaultOrientation();
+		ScreenOrientation active = currentOrientation != null ? currentOrientation : resolveActivityOrientation();
 		return target != active;
+	}
+
+	@NonNull
+	private ScreenOrientation resolveActivityOrientation() {
+		int requested = activity.getRequestedOrientation();
+		if (isRequestedOrientationLandscape(requested)) {
+			return ScreenOrientation.LANDSCAPE;
+		}
+		if (requested == ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+			|| requested == ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+			|| requested == ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
+			|| requested == ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT) {
+			return ScreenOrientation.PORTRAIT;
+		}
+		if (requested == ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+			|| requested == ActivityInfo.SCREEN_ORIENTATION_USER
+			|| requested == ActivityInfo.SCREEN_ORIENTATION_SENSOR) {
+			return ScreenOrientation.AUTO;
+		}
+		return reactManager.getGlobalStyle().getDefaultOrientation();
 	}
 
 	@SuppressLint("SourceLockedOrientationActivity")
 	public void applyForScene(@NonNull HybridFragment fragment) {
 		if (isActivityUnavailable() || !fragment.isAdded() || fragment.isResumingForRedirect()) {
+			return;
+		}
+		HybridFragment primary = reactManager.primaryFragment(activity.getSupportFragmentManager());
+		if (primary != null && primary != fragment) {
+			if (findModalContainer(primary) != null && primary.getExplicitOrientation() == null) {
+				applyForScene(primary);
+			}
 			return;
 		}
 
@@ -79,13 +106,23 @@ public class OrientationCoordinator {
 	}
 
 	public void onSceneOptionsUpdated(@NonNull HybridFragment fragment) {
-		if (isActivityUnavailable() || !fragment.isAdded()) {
+		if (isActivityUnavailable() || !fragment.isAdded() || fragment.isResumingForRedirect()) {
 			return;
 		}
-		if (!fragment.isResumed() || fragment.isResumingForRedirect()) {
+		HybridFragment primary = reactManager.primaryFragment(activity.getSupportFragmentManager());
+		if (primary == null) {
+			if (fragment.isResumed()) {
+				applyForScene(fragment);
+			}
 			return;
 		}
-		applyForScene(fragment);
+		if (primary == fragment) {
+			applyForScene(fragment);
+			return;
+		}
+		if (findModalContainer(primary) != null && primary.getExplicitOrientation() == null) {
+			applyForScene(primary);
+		}
 	}
 
 	@SuppressLint("SourceLockedOrientationActivity")

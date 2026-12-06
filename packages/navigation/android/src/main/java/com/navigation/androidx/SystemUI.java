@@ -35,13 +35,25 @@ public class SystemUI {
 
     public static void setRenderContentInShortEdgeCutoutAreas(@NonNull Window window, boolean shortEdges) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            WindowManager.LayoutParams layoutParams = window.getAttributes();
-            if (shortEdges) {
-                layoutParams.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-            } else {
-                layoutParams.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER;
+            if (Build.VERSION.SDK_INT >= 35) {
+                if (!shortEdges) {
+                    return;
+                }
+                WindowManager.LayoutParams layoutParams = window.getAttributes();
+                if (layoutParams.layoutInDisplayCutoutMode != WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS) {
+                    layoutParams.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+                    window.setAttributes(layoutParams);
+                }
+                return;
             }
-            window.setAttributes(layoutParams);
+            int desiredMode = shortEdges
+                    ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                    : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER;
+            WindowManager.LayoutParams layoutParams = window.getAttributes();
+            if (layoutParams.layoutInDisplayCutoutMode != desiredMode) {
+                layoutParams.layoutInDisplayCutoutMode = desiredMode;
+                window.setAttributes(layoutParams);
+            }
         }
     }
 

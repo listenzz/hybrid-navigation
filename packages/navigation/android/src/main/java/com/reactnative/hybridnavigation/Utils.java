@@ -13,11 +13,27 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 
+import com.facebook.common.logging.FLog;
 import com.navigation.androidx.DrawableUtils;
 
 import java.util.List;
 
 public class Utils {
+
+    private static final String TAG = "Navigation";
+
+    @Nullable
+    public static Integer parseColorOrNull(@Nullable String color) {
+        if (color == null || color.isEmpty()) {
+            return null;
+        }
+        try {
+            return Color.parseColor(color);
+        } catch (IllegalArgumentException e) {
+            FLog.w(TAG, "Invalid color string: " + color);
+            return null;
+        }
+    }
 
     public static Drawable createTabBarShadow(Context context, Bundle shadowImage) {
         Bundle image = shadowImage.getBundle("image");
@@ -25,9 +41,9 @@ public class Utils {
             return createImageShadow(context, image);
         }
 
-        String color = shadowImage.getString("color");
-        if (color != null) {
-            return new ColorDrawable(Color.parseColor(color));
+        Integer parsed = parseColorOrNull(shadowImage.getString("color"));
+        if (parsed != null) {
+            return new ColorDrawable(parsed);
         }
 
         return new ColorDrawable();
