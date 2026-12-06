@@ -7,7 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		0C80B921A6F3F58F76C31292 /* libPods-HybridNavigation.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 5DCACB8F33CDC322A6C60F78 /* libPods-HybridNavigation.a */; };
+		0C80B921A6F3F58F76C31292 /* libPods-HybridNavigationExample.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 5DCACB8F33CDC322A6C60F78 /* libPods-HybridNavigationExample.a */; };
 		1A562FBD3CF566A9127EB222 /* SnapshotBrowserModule.mm in Sources */ = {isa = PBXBuildFile; fileRef = E45120D0A8117DBC45E73CBE /* SnapshotBrowserModule.mm */; };
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
 		911810E82EBA477500B1AC0D /* AppDelegate.mm in Sources */ = {isa = PBXBuildFile; fileRef = 911810E72EBA477500B1AC0D /* AppDelegate.mm */; };
@@ -19,22 +19,22 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		13B07F961A680F5B00A75B9A /* HybridNavigation.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HybridNavigation.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		13B07FB61A68108700A75B9A /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = HybridNavigation/Info.plist; sourceTree = "<group>"; };
-		13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = PrivacyInfo.xcprivacy; path = HybridNavigation/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
-		3B4392A12AC88292D35C810B /* Pods-HybridNavigation.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-HybridNavigation.debug.xcconfig"; path = "Target Support Files/Pods-HybridNavigation/Pods-HybridNavigation.debug.xcconfig"; sourceTree = "<group>"; };
-		5709B34CF0A7D63546082F79 /* Pods-HybridNavigation.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-HybridNavigation.release.xcconfig"; path = "Target Support Files/Pods-HybridNavigation/Pods-HybridNavigation.release.xcconfig"; sourceTree = "<group>"; };
-		5DCACB8F33CDC322A6C60F78 /* libPods-HybridNavigation.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-HybridNavigation.a"; sourceTree = BUILT_PRODUCTS_DIR; };
-		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = HybridNavigation/LaunchScreen.storyboard; sourceTree = "<group>"; };
-		911810E72EBA477500B1AC0D /* AppDelegate.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = AppDelegate.mm; path = HybridNavigation/AppDelegate.mm; sourceTree = "<group>"; };
-		91BC8EAD2DDA3F4C006BB85A /* AppDelegate.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = AppDelegate.h; path = HybridNavigation/AppDelegate.h; sourceTree = "<group>"; };
-		91BC8EBB2DDA4577006BB85A /* main.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = main.m; path = HybridNavigation/main.m; sourceTree = "<group>"; };
-		91BC8EBD2DDA4607006BB85A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = HybridNavigation/Assets.xcassets; sourceTree = "<group>"; };
-		91BC8EBF2DDA48A1006BB85A /* Main.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Main.storyboard; path = HybridNavigation/Main.storyboard; sourceTree = "<group>"; };
-		A1B2C3D42EBA477500B1AC01 /* SceneDelegate.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = SceneDelegate.h; path = HybridNavigation/SceneDelegate.h; sourceTree = "<group>"; };
-		A1B2C3D42EBA477500B1AC02 /* SceneDelegate.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = SceneDelegate.mm; path = HybridNavigation/SceneDelegate.mm; sourceTree = "<group>"; };
-		D89E0B59BCD00B596C3EA8FE /* SnapshotBrowserModule.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; name = SnapshotBrowserModule.h; path = HybridNavigation/SnapshotBrowserModule.h; sourceTree = "<group>"; };
-		E45120D0A8117DBC45E73CBE /* SnapshotBrowserModule.mm */ = {isa = PBXFileReference; includeInIndex = 1; name = SnapshotBrowserModule.mm; path = HybridNavigation/SnapshotBrowserModule.mm; sourceTree = "<group>"; };
+		13B07F961A680F5B00A75B9A /* HybridNavigationExample.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HybridNavigationExample.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		13B07FB61A68108700A75B9A /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = HybridNavigationExample/Info.plist; sourceTree = "<group>"; };
+		13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = PrivacyInfo.xcprivacy; path = HybridNavigationExample/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		3B4392A12AC88292D35C810B /* Pods-HybridNavigationExample.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-HybridNavigationExample.debug.xcconfig"; path = "Target Support Files/Pods-HybridNavigationExample/Pods-HybridNavigationExample.debug.xcconfig"; sourceTree = "<group>"; };
+		5709B34CF0A7D63546082F79 /* Pods-HybridNavigationExample.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-HybridNavigationExample.release.xcconfig"; path = "Target Support Files/Pods-HybridNavigationExample/Pods-HybridNavigationExample.release.xcconfig"; sourceTree = "<group>"; };
+		5DCACB8F33CDC322A6C60F78 /* libPods-HybridNavigationExample.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-HybridNavigationExample.a"; sourceTree = BUILT_PRODUCTS_DIR; };
+		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = HybridNavigationExample/LaunchScreen.storyboard; sourceTree = "<group>"; };
+		911810E72EBA477500B1AC0D /* AppDelegate.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = AppDelegate.mm; path = HybridNavigationExample/AppDelegate.mm; sourceTree = "<group>"; };
+		91BC8EAD2DDA3F4C006BB85A /* AppDelegate.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = AppDelegate.h; path = HybridNavigationExample/AppDelegate.h; sourceTree = "<group>"; };
+		91BC8EBB2DDA4577006BB85A /* main.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = main.m; path = HybridNavigationExample/main.m; sourceTree = "<group>"; };
+		91BC8EBD2DDA4607006BB85A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = HybridNavigationExample/Assets.xcassets; sourceTree = "<group>"; };
+		91BC8EBF2DDA48A1006BB85A /* Main.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Main.storyboard; path = HybridNavigationExample/Main.storyboard; sourceTree = "<group>"; };
+		A1B2C3D42EBA477500B1AC01 /* SceneDelegate.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = SceneDelegate.h; path = HybridNavigationExample/SceneDelegate.h; sourceTree = "<group>"; };
+		A1B2C3D42EBA477500B1AC02 /* SceneDelegate.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = SceneDelegate.mm; path = HybridNavigationExample/SceneDelegate.mm; sourceTree = "<group>"; };
+		D89E0B59BCD00B596C3EA8FE /* SnapshotBrowserModule.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; name = SnapshotBrowserModule.h; path = HybridNavigationExample/SnapshotBrowserModule.h; sourceTree = "<group>"; };
+		E45120D0A8117DBC45E73CBE /* SnapshotBrowserModule.mm */ = {isa = PBXFileReference; includeInIndex = 1; name = SnapshotBrowserModule.mm; path = HybridNavigationExample/SnapshotBrowserModule.mm; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
 
@@ -43,14 +43,14 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				0C80B921A6F3F58F76C31292 /* libPods-HybridNavigation.a in Frameworks */,
+				0C80B921A6F3F58F76C31292 /* libPods-HybridNavigationExample.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		13B07FAE1A68108700A75B9A /* HybridNavigation */ = {
+		13B07FAE1A68108700A75B9A /* HybridNavigationExample */ = {
 			isa = PBXGroup;
 			children = (
 				91BC8EBF2DDA48A1006BB85A /* Main.storyboard */,
@@ -66,14 +66,14 @@
 				D89E0B59BCD00B596C3EA8FE /* SnapshotBrowserModule.h */,
 				E45120D0A8117DBC45E73CBE /* SnapshotBrowserModule.mm */,
 			);
-			name = HybridNavigation;
+			name = HybridNavigationExample;
 			sourceTree = "<group>";
 		};
 		2D16E6871FA4F8E400B85C8A /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
 				ED297162215061F000B7C4FE /* JavaScriptCore.framework */,
-				5DCACB8F33CDC322A6C60F78 /* libPods-HybridNavigation.a */,
+				5DCACB8F33CDC322A6C60F78 /* libPods-HybridNavigationExample.a */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -88,7 +88,7 @@
 		83CBB9F61A601CBA00E9B192 = {
 			isa = PBXGroup;
 			children = (
-				13B07FAE1A68108700A75B9A /* HybridNavigation */,
+				13B07FAE1A68108700A75B9A /* HybridNavigationExample */,
 				832341AE1AAA6A7D00B99B32 /* Libraries */,
 				83CBBA001A601CBA00E9B192 /* Products */,
 				2D16E6871FA4F8E400B85C8A /* Frameworks */,
@@ -102,7 +102,7 @@
 		83CBBA001A601CBA00E9B192 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				13B07F961A680F5B00A75B9A /* HybridNavigation.app */,
+				13B07F961A680F5B00A75B9A /* HybridNavigationExample.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -110,8 +110,8 @@
 		BBD78D7AC51CEA395F1C20DB /* Pods */ = {
 			isa = PBXGroup;
 			children = (
-				3B4392A12AC88292D35C810B /* Pods-HybridNavigation.debug.xcconfig */,
-				5709B34CF0A7D63546082F79 /* Pods-HybridNavigation.release.xcconfig */,
+				3B4392A12AC88292D35C810B /* Pods-HybridNavigationExample.debug.xcconfig */,
+				5709B34CF0A7D63546082F79 /* Pods-HybridNavigationExample.release.xcconfig */,
 			);
 			path = Pods;
 			sourceTree = "<group>";
@@ -119,9 +119,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		13B07F861A680F5B00A75B9A /* HybridNavigation */ = {
+		13B07F861A680F5B00A75B9A /* HybridNavigationExample */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 13B07F931A680F5B00A75B9A /* Build configuration list for PBXNativeTarget "HybridNavigation" */;
+			buildConfigurationList = 13B07F931A680F5B00A75B9A /* Build configuration list for PBXNativeTarget "HybridNavigationExample" */;
 			buildPhases = (
 				C38B50BA6285516D6DCD4F65 /* [CP] Check Pods Manifest.lock */,
 				13B07F871A680F5B00A75B9A /* Sources */,
@@ -135,9 +135,9 @@
 			);
 			dependencies = (
 			);
-			name = HybridNavigation;
-			productName = HybridNavigation;
-			productReference = 13B07F961A680F5B00A75B9A /* HybridNavigation.app */;
+			name = HybridNavigationExample;
+			productName = HybridNavigationExample;
+			productReference = 13B07F961A680F5B00A75B9A /* HybridNavigationExample.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -153,7 +153,7 @@
 					};
 				};
 			};
-			buildConfigurationList = 83CBB9FA1A601CBA00E9B192 /* Build configuration list for PBXProject "HybridNavigation" */;
+			buildConfigurationList = 83CBB9FA1A601CBA00E9B192 /* Build configuration list for PBXProject "HybridNavigationExample" */;
 			compatibilityVersion = "Xcode 12.0";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
@@ -166,7 +166,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				13B07F861A680F5B00A75B9A /* HybridNavigation */,
+				13B07F861A680F5B00A75B9A /* HybridNavigationExample */,
 			);
 		};
 /* End PBXProject section */
@@ -208,15 +208,15 @@
 			files = (
 			);
 			inputFileListPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-HybridNavigation/Pods-HybridNavigation-frameworks-${CONFIGURATION}-input-files.xcfilelist",
+				"${PODS_ROOT}/Target Support Files/Pods-HybridNavigationExample/Pods-HybridNavigationExample-frameworks-${CONFIGURATION}-input-files.xcfilelist",
 			);
 			name = "[CP] Embed Pods Frameworks";
 			outputFileListPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-HybridNavigation/Pods-HybridNavigation-frameworks-${CONFIGURATION}-output-files.xcfilelist",
+				"${PODS_ROOT}/Target Support Files/Pods-HybridNavigationExample/Pods-HybridNavigationExample-frameworks-${CONFIGURATION}-output-files.xcfilelist",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-HybridNavigation/Pods-HybridNavigation-frameworks.sh\"\n";
+			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-HybridNavigationExample/Pods-HybridNavigationExample-frameworks.sh\"\n";
 			showEnvVarsInLog = 0;
 		};
 		C38B50BA6285516D6DCD4F65 /* [CP] Check Pods Manifest.lock */ = {
@@ -234,7 +234,7 @@
 			outputFileListPaths = (
 			);
 			outputPaths = (
-				"$(DERIVED_FILE_DIR)/Pods-HybridNavigation-checkManifestLockResult.txt",
+				"$(DERIVED_FILE_DIR)/Pods-HybridNavigationExample-checkManifestLockResult.txt",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
@@ -247,15 +247,15 @@
 			files = (
 			);
 			inputFileListPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-HybridNavigation/Pods-HybridNavigation-resources-${CONFIGURATION}-input-files.xcfilelist",
+				"${PODS_ROOT}/Target Support Files/Pods-HybridNavigationExample/Pods-HybridNavigationExample-resources-${CONFIGURATION}-input-files.xcfilelist",
 			);
 			name = "[CP] Copy Pods Resources";
 			outputFileListPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-HybridNavigation/Pods-HybridNavigation-resources-${CONFIGURATION}-output-files.xcfilelist",
+				"${PODS_ROOT}/Target Support Files/Pods-HybridNavigationExample/Pods-HybridNavigationExample-resources-${CONFIGURATION}-output-files.xcfilelist",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-HybridNavigation/Pods-HybridNavigation-resources.sh\"\n";
+			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-HybridNavigationExample/Pods-HybridNavigationExample-resources.sh\"\n";
 			showEnvVarsInLog = 0;
 		};
 /* End PBXShellScriptBuildPhase section */
@@ -277,14 +277,14 @@
 /* Begin XCBuildConfiguration section */
 		13B07F941A680F5B00A75B9A /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 3B4392A12AC88292D35C810B /* Pods-HybridNavigation.debug.xcconfig */;
+			baseConfigurationReference = 3B4392A12AC88292D35C810B /* Pods-HybridNavigationExample.debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 4UKZ54JNBB;
 				ENABLE_BITCODE = NO;
-				INFOPLIST_FILE = HybridNavigation/Info.plist;
+				INFOPLIST_FILE = HybridNavigationExample/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -296,8 +296,7 @@
 					"-ObjC",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = tech.todoit.navigation;
-				PRODUCT_NAME = HybridNavigation;
-				SWIFT_OBJC_BRIDGING_HEADER = "HybridNavigation-Bridging-Header.h";
+				PRODUCT_NAME = HybridNavigationExample;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
 				VERSIONING_SYSTEM = "apple-generic";
@@ -306,13 +305,13 @@
 		};
 		13B07F951A680F5B00A75B9A /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 5709B34CF0A7D63546082F79 /* Pods-HybridNavigation.release.xcconfig */;
+			baseConfigurationReference = 5709B34CF0A7D63546082F79 /* Pods-HybridNavigationExample.release.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 4UKZ54JNBB;
-				INFOPLIST_FILE = HybridNavigation/Info.plist;
+				INFOPLIST_FILE = HybridNavigationExample/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -324,8 +323,7 @@
 					"-ObjC",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = tech.todoit.navigation;
-				PRODUCT_NAME = HybridNavigation;
-				SWIFT_OBJC_BRIDGING_HEADER = "HybridNavigation-Bridging-Header.h";
+				PRODUCT_NAME = HybridNavigationExample;
 				SWIFT_VERSION = 5.0;
 				VERSIONING_SYSTEM = "apple-generic";
 			};
@@ -500,7 +498,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		13B07F931A680F5B00A75B9A /* Build configuration list for PBXNativeTarget "HybridNavigation" */ = {
+		13B07F931A680F5B00A75B9A /* Build configuration list for PBXNativeTarget "HybridNavigationExample" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				13B07F941A680F5B00A75B9A /* Debug */,
@@ -509,7 +507,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		83CBB9FA1A601CBA00E9B192 /* Build configuration list for PBXProject "HybridNavigation" */ = {
+		83CBB9FA1A601CBA00E9B192 /* Build configuration list for PBXProject "HybridNavigationExample" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				83CBBA201A601CBA00E9B192 /* Debug */,

@@ -25,7 +25,7 @@ dependencyResolutionManagement {
 		mavenCentral()
 	}
 }
-rootProject.name = 'HybridNavigation'
+rootProject.name = 'HybridNavigationExample'
 include ':app'
 includeBuild('../node_modules/@react-native/gradle-plugin')
 

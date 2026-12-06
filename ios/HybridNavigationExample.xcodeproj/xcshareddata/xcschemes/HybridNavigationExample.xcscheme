@@ -15,9 +15,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "13B07F861A680F5B00A75B9A"
-               BuildableName = "HybridNavigation.app"
-               BlueprintName = "HybridNavigation"
-               ReferencedContainer = "container:HybridNavigation.xcodeproj">
+               BuildableName = "HybridNavigationExample.app"
+               BlueprintName = "HybridNavigationExample"
+               ReferencedContainer = "container:HybridNavigationExample.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -28,16 +28,6 @@
       selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
       shouldUseLaunchSchemeArgsEnv = "YES">
       <Testables>
-         <TestableReference
-            skipped = "NO">
-            <BuildableReference
-               BuildableIdentifier = "primary"
-               BlueprintIdentifier = "00E356ED1AD99517003FC87E"
-               BuildableName = "HybridNavigationTests.xctest"
-               BlueprintName = "HybridNavigationTests"
-               ReferencedContainer = "container:HybridNavigation.xcodeproj">
-            </BuildableReference>
-         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction
@@ -55,9 +45,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "13B07F861A680F5B00A75B9A"
-            BuildableName = "HybridNavigation.app"
-            BlueprintName = "HybridNavigation"
-            ReferencedContainer = "container:HybridNavigation.xcodeproj">
+            BuildableName = "HybridNavigationExample.app"
+            BlueprintName = "HybridNavigationExample"
+            ReferencedContainer = "container:HybridNavigationExample.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -72,9 +62,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "13B07F861A680F5B00A75B9A"
-            BuildableName = "HybridNavigation.app"
-            BlueprintName = "HybridNavigation"
-            ReferencedContainer = "container:HybridNavigation.xcodeproj">
+            BuildableName = "HybridNavigationExample.app"
+            BlueprintName = "HybridNavigationExample"
+            ReferencedContainer = "container:HybridNavigationExample.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

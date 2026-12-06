@@ -68,7 +68,7 @@ self.rootViewFactory = self.reactNativeFactory.rootViewFactory;
 [[HBDReactBridgeManager get] installWithReactHost:self.rootViewFactory.reactHost];
 ```
 
-初始化方法以宿主 RN 的 `RCTRootViewFactory.h` 为准。例如 RN 0.83 的方法只接收 `launchOptions` 与 `devMenuConfiguration`。安装 Host 之后可按需[注册原生页面](./pass-and-return-value.md#注册原生页面)。完整的 factory 和 bundle 配置见[示例 AppDelegate](https://github.com/listenzz/hybrid-navigation/blob/master/ios/HybridNavigation/AppDelegate.mm)。
+初始化方法以宿主 RN 的 `RCTRootViewFactory.h` 为准。例如 RN 0.83 的方法只接收 `launchOptions` 与 `devMenuConfiguration`。安装 Host 之后可按需[注册原生页面](./pass-and-return-value.md#注册原生页面)。完整的 factory 和 bundle 配置见[示例 AppDelegate](https://github.com/listenzz/hybrid-navigation/blob/master/ios/HybridNavigationExample/AppDelegate.mm)。
 
 将窗口支持的方向交由导航库协调。
 
@@ -83,4 +83,4 @@ self.rootViewFactory = self.reactNativeFactory.rootViewFactory;
 
 对于使用 UIScene 的单窗口应用，在 Info.plist 的 `UIApplicationSceneManifest` 中配置 SceneDelegate，并确保 AppDelegate 返回对应的 scene configuration。在 SceneDelegate 的 `scene:willConnectToSession:options:` 中为连接的 UIWindowScene 创建窗口，设置初始控制器，持有窗口并调用 `makeKeyAndVisible`。如果原先使用 `UIMainStoryboardFile` 自动创建主窗口，改由 SceneDelegate 统一创建。
 
-导航库会从活跃的 UIWindowScene 查找主窗口并挂载根控制器。需要处理冷启动或热启动 URL 时，按宿主 RN 版本接入回调。[示例 Info.plist](https://github.com/listenzz/hybrid-navigation/blob/master/ios/HybridNavigation/Info.plist) · [示例 SceneDelegate](https://github.com/listenzz/hybrid-navigation/blob/master/ios/HybridNavigation/SceneDelegate.mm) · [iOS 深链配置](./deeplink.md#ios-配置)
+导航库会从活跃的 UIWindowScene 查找主窗口并挂载根控制器。需要处理冷启动或热启动 URL 时，按宿主 RN 版本接入回调。[示例 Info.plist](https://github.com/listenzz/hybrid-navigation/blob/master/ios/HybridNavigationExample/Info.plist) · [示例 SceneDelegate](https://github.com/listenzz/hybrid-navigation/blob/master/ios/HybridNavigationExample/SceneDelegate.mm) · [iOS 深链配置](./deeplink.md#ios-配置)

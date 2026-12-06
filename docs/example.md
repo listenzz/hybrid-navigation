@@ -34,7 +34,7 @@ bundle exec pod install --project-directory=ios
 yarn ios
 ```
 
-也可以在 Xcode 中打开 `ios/HybridNavigation.xcworkspace` 运行。双端修改 JS 或 TS 后优先观察 Fast Refresh，必要时关闭并重新打开应用。修改原生代码后重新构建并安装。
+也可以在 Xcode 中打开 `ios/HybridNavigationExample.xcworkspace` 运行。双端修改 JS 或 TS 后优先观察 Fast Refresh，必要时关闭并重新打开应用。修改原生代码后重新构建并安装。
 
 ## 可以观察什么
 

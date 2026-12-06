@@ -47,4 +47,4 @@ public class MainActivity extends ReactAppCompatActivity {}
 
 ## 关于闪屏
 
-示例在 Android 的入口 Activity 中安装启动屏，并在根 Fragment 设置后将其隐藏；iOS 的 SceneDelegate 先显示 LaunchScreen，再由导航库挂载根控制器。[Android 示例](https://github.com/listenzz/hybrid-navigation/blob/master/android/app/src/main/java/com/reactnative/hybridnavigation/example/MainActivity.java) · [iOS 示例](https://github.com/listenzz/hybrid-navigation/blob/master/ios/HybridNavigation/SceneDelegate.mm)
+示例在 Android 的入口 Activity 中安装启动屏，并在根 Fragment 设置后将其隐藏；iOS 的 SceneDelegate 先显示 LaunchScreen，再由导航库挂载根控制器。[Android 示例](https://github.com/listenzz/hybrid-navigation/blob/master/android/app/src/main/java/com/reactnative/hybridnavigation/example/MainActivity.java) · [iOS 示例](https://github.com/listenzz/hybrid-navigation/blob/master/ios/HybridNavigationExample/SceneDelegate.mm)
