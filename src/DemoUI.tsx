@@ -402,7 +402,7 @@ const styles = StyleSheet.create({
 	heroCard: {
 		backgroundColor: colors.surface,
 		borderRadius: radius.lg,
-		borderWidth: StyleSheet.hairlineWidth,
+		borderWidth: 1,
 		borderColor: colors.border,
 		padding: 16,
 		marginBottom: 18,
@@ -466,7 +466,7 @@ const styles = StyleSheet.create({
 		flexDirection: 'row',
 		alignItems: 'center',
 		backgroundColor: colors.background,
-		borderWidth: StyleSheet.hairlineWidth,
+		borderWidth: 1,
 		borderColor: colors.border,
 		borderRadius: 8,
 		paddingHorizontal: 9,
@@ -504,7 +504,7 @@ const styles = StyleSheet.create({
 	tile: {
 		backgroundColor: colors.surface,
 		borderRadius: radius.lg,
-		borderWidth: StyleSheet.hairlineWidth,
+		borderWidth: 1,
 		borderColor: colors.border,
 		padding: 14,
 		minHeight: 104,
@@ -610,7 +610,7 @@ const styles = StyleSheet.create({
 	},
 	segmentedItemSelected: {
 		backgroundColor: colors.surface,
-		borderWidth: StyleSheet.hairlineWidth,
+		borderWidth: 1,
 		borderColor: colors.border,
 	},
 	segmentedText: {
@@ -622,7 +622,7 @@ const styles = StyleSheet.create({
 		color: colors.textStrong,
 	},
 	rows: {
-		borderWidth: StyleSheet.hairlineWidth,
+		borderWidth: 1,
 		borderColor: colors.border,
 		borderRadius: radius.lg,
 		backgroundColor: colors.surface,
