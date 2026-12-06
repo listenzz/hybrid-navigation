@@ -29,7 +29,7 @@ Navigation.setRoot({
 
 ### 支持 Redux
 
-每个注册页面都有独立的 React 根。需要共享 Redux store 时，在注册前把包装函数传给 `Navigation.startRegisterComponent(withRedux)`，使每个页面的 Provider 都使用同一个 store。包装函数需要透传页面 props 和静态样式。[完整 HOC 示例](./qa.md#如何实现-hoc)
+每个注册页面都有独立的 React 根。需要共享 Redux store 时，在注册前把包装函数传给 `Navigation.startRegisterComponent(withRedux)`，使每个页面的 Provider 都使用同一个 store。包装函数需要透传页面 props。[完整 HOC 示例](./qa.md#如何实现-hoc)
 
 ## Android 项目配置
 

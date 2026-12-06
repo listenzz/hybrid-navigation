@@ -101,7 +101,7 @@ Navigation.setRoot({
 });
 ```
 
-tabs 内置原生底部 TabBar，支持标题、选中/未选中图标、未读消息数与小红点提示，可通过 `Navigation.updateTabBar` 与 `Navigation.setTabItem` 动态更新。
+tabs 内置原生底部 TabBar，支持标题、选中/未选中图标、未读消息数与小红点提示，可通过 `navigator.updateTabBar` 与 `navigator.setTabItem` 动态更新。
 
 抽屉(drawer) 起源于 Android，不过我们在 iOS 也支持了它。
 
@@ -149,7 +149,7 @@ Navigation.setRoot({
 
 `DispatchResultCode` 取值包括：`'ok' | 'intercepted' | 'scene_not_found' | 'already_presenting' | 'covered' | 'not_ready' | 'superseded' | 'invalid_action' | 'host_unavailable'`。
 
-通过 `Navigation.dispatch` 打开页面时，`push`、`redirectTo`、`present`、`showModal` 及对应的布局打开命令会在成功结果里返回新场景的 `sceneId`。即使同一页面打开多次，也可以用 `Navigator.of(sceneId).closeSelf()` 定向关闭相应实例。`navigator.present()` 等待页面关闭后仍返回业务结果。
+通过 `Navigation.dispatch` 打开页面时，`push`、`redirectTo`、`present`、`showModal` 会在成功结果里返回新场景的 `sceneId`。即使同一页面打开多次，也可以用 `Navigator.of(sceneId).closeSelf()` 定向关闭相应实例。`navigator.present()` 等待页面关闭后仍返回业务结果。
 
 大多数导航操作，譬如 `push`、`pop` 都是转发给该方法完成，也可以直接使用，尤其是自定义了容器和导航之后。
 
@@ -177,7 +177,7 @@ type NavigationInterceptor = (
 
 - 回调返回 `true` 表示拦截该操作，不再执行默认导航；返回 `false` 表示不拦截。
 - `params.sceneId`：发起操作的页面 ID，可用 `Navigator.of(params.sceneId)` 获取其 navigator。
-- `params.from` / `params.to`：多数情况下为模块名（moduleName）；当 `action === 'switchTab'` 时，`from` 为当前 tab 索引，`to` 为调用方指定的目标 key 或索引（从 0 开始）。
+- `params.from` / `params.to`：`from` 为发起操作的页面模块名（`moduleName`）；`to` 多数情况下为目标模块名，当 `action === 'switchTab'` 时为调用方指定的目标 key 或索引（从 0 开始）。如需读取当前 Tab 索引，可在拦截器内调用 `Navigator.of(params.sceneId).currentTab()`。
 - `params.props`：跳转时携带的 props（如 push/present 的第二个参数）。
 
 ```js
@@ -205,8 +205,7 @@ const route = await Navigation.currentRoute();
 //   sceneId: 'xxxxxxxx',
 //   moduleName: 'Name',
 //   mode: 'modal',       // 'modal' | 'present' | 'normal'
-//   presentingId: null,   // 若由 present/showModal 打开，则为发起方的 sceneId
-//   requestCode: 0
+//   presentingId: null   // 若由 present/showModal 打开，则为发起方的 sceneId
 // }
 
 if (route) {
@@ -254,27 +253,13 @@ const { rootGeneration, currentRoute, layers } = await Navigation.navigationSnap
 
 深链逐层退场，每次关闭后重读快照。根布局在退场期间更换时，旧请求以 `superseded` 结束。
 
-### isSceneCovered
-
-`await Navigation.isSceneCovered(sceneId)` 查询页面在当前导航快照中是否被遮挡。以下任一情况返回 `true`：
-
-- 页面所在层上方还有通过 `present` 或 `showModal` 打开的层。
-- 页面所在分支在某个祖先 Stack 中，上方还有其他页面。
-- 页面位于未选中的 Tab 中。
-
-页面未被遮挡、快照中找不到该 `sceneId` 或读取快照失败时，均返回 `false`。需要确认页面的生命周期状态时，使用 `Navigation.getSceneState(sceneId)`。
-
-### routeGraph
-
-`Navigation.routeGraph()` 已弃用，兼容返回 `(await Navigation.navigationSnapshot()).layers`。
-
 ## Navigator
 
-**Navigation** 是应用级单例：负责 setRoot、setDefaultOptions、registerComponent 等全局配置，以及 currentRoute、navigationSnapshot、updateOptions(sceneId, ...) 等按 sceneId 的查询与更新。
+**Navigation** 是应用级单例：负责 `registerComponent`、`setDefaultOptions`、`setRoot`、`addRootLayoutUpdateListener`、`dispatch`、`addInterceptor`、`currentRoute`、`navigationSnapshot` 与 `addGlobalLifecycleListener`。
 
-**Navigator** 则是与**单个页面**绑定的导航对象，负责该页面的 push、pop、present
+**Navigator** 则是与**单个页面**绑定的导航对象，集中负责该页面的导航命令（`push`、`pop`、`present`、`showModal`、`dismiss`、`closeSelf`、`switchTab`、抽屉控制）、样式更新（`updateOptions`、`updateTabBar`、`setTabItem`）与单页查询/订阅（`lifecycleState`、`isStackRoot`、`currentTab`、`isCovered`、`addLifecycleListener`、`addBeforeRemoveListener`）。
 
-每个注册页面会收到自己的 `navigator`（通过 props 或 `useNavigator()`），也可通过 `Navigator.of(sceneId)`、`Navigator.current()` 根据 sceneId 或当前页获取。
+每个注册页面会收到自己的 `navigator`（通过 props 或 `useNavigator()`），也可通过 `Navigator.of(sceneId)`、`Navigator.find(moduleName)` 或 `Navigator.current()` 获取。
 
 Navigator 有以下静态（类）方法和实例方法：
 
@@ -302,6 +287,17 @@ const navigator = await Navigator.current();
 this.props.navigator === navigator; // true
 ```
 
+### isCovered
+
+`await navigator.isCovered()` 查询当前页面在导航快照中是否被遮挡。以下任一情况返回 `true`：
+
+- 页面所在层上方还有通过 `present` 或 `showModal` 打开的层。
+- 页面所在分支在某个祖先 Stack 中，上方还有其他页面。
+- 页面位于未选中的 Tab 中。
+- 页面位于 Drawer 的非当前活跃侧（抽屉关闭时的菜单页，或抽屉打开时的内容页）。
+
+页面未被遮挡、快照中找不到该页面或读取快照失败时，均返回 `false`。需要确认页面的生命周期状态时，使用 `navigator.lifecycleState`。
+
 下面，我们开始介绍实例方法：
 
 ## Screen
@@ -317,7 +313,7 @@ screen 是最基本的页面，它用来表示通过 `Navigation.registerCompone
 ```js
 // 发起页
 const result = await navigator.present('Picker', { albumId: 'summer' });
-if (result.status === 'ok') {
+if (result.status === 'ok' && result.data) {
   setSelectedPhoto(result.data.uri);
 }
 ```
@@ -328,33 +324,11 @@ navigator.setResult(RESULT_OK, { uri: selectedPhoto.uri });
 await navigator.dismiss();
 ```
 
-一次选择也可以跨多个页面。例如，发起页呈现相册列表，列表再 `push` 到相册详情；详情页选中照片时设置结果并调用 `dismiss()`，最初呈现列表的页面即可收到结果。取消或拦截时的返回值见[页面传值与返回结果](./pass-and-return-value.md)。
-
-### presentLayout
-
-`presentLayout<T>(layout: Layout): Promise<NavigationResult<T>>` present 的加强版，通过传递一个布局对象，用来 present UI 层级比较复杂的页面，同样使用 dismiss 来关闭。
-
-```js
-// A.js
-navigator.presentLayout({
-  stack: {
-    children: [{ screen: { moduleName: 'B' } }],
-  },
-});
-```
-
-以上效果实际等同于：
-
-```js
-// A.js
-navigator.present('B');
-```
-
-也就是说，`present(moduleName)` 等价于 present 一个以该页面为根的子 stack，目标组件会嵌套在 stack 中。
+一次选择也可以跨多个页面。`present(moduleName)` 会以目标页面为根创建一个独立子 stack，例如发起页呈现相册列表，列表再 `push` 到相册详情；详情页选中照片时设置结果并调用 `dismiss()`，最初呈现列表的页面即可收到结果。取消或拦截时的返回值见[页面传值与返回结果](./pass-and-return-value.md)。
 
 ### dismiss
 
-`dismiss(): Promise<DispatchResult>` 关闭 `present` / `presentLayout` 打开的整个呈现层。如果呈现层是容器（包括 `present` 默认包装的子 stack），可以在容器的任意子页面调用此方法，一步关闭整个呈现层并把结果回传给发起 `present` 的页面。
+`dismiss(): Promise<DispatchResult>` 关闭 `present` 或 `showModal` 打开的整个呈现层。由于 `present` 会默认包装一个子 stack，可以在该子 stack 的任意页面调用此方法，一步关闭整个呈现层并把结果回传给发起页。
 
 - 若当前页上方正呈现着另一层（如嵌套的 `present` 或 `showModal`），`dismiss()` 会优先关闭**上方的呈现层**，而不是关闭当前页。
 - 若当前页不在呈现层中且上方也没有它呈现出来的层（例如普通栈内页面），调用返回 `{ ok: false, code: 'invalid_action' }`。
@@ -384,17 +358,17 @@ navigator.showModal('ReactModal', { x: '123' });
 
 modal 通过 `props` 来获取传递过来的属性。
 
-单页弹窗（尤其是配合 `useSceneExitHandler` 做自绘退场动画时）推荐在关闭时直接调用 `closeSelf` 回传结果：
+关闭弹窗（尤其是配合 `useSceneExitHandler` 做自绘退场动画时）推荐直接调用 `closeSelf` 回传结果：
 
 ```js
 await navigator.closeSelf({ result: { code: RESULT_OK, data } });
 ```
 
-如果是多层容器 Modal，需要从子页面一步关闭整个 Modal 层时，可先设置结果再调用 `hideModal`：
+也可以先设置结果再调用 `dismiss` 直接关闭：
 
 ```js
 navigator.setResult(RESULT_OK, data);
-await navigator.hideModal();
+await navigator.dismiss();
 ```
 
 目标页面（即将 modal 显示出来的页面）可以通过 `async-await` 的方式来接收结果：
@@ -407,25 +381,11 @@ const result = await navigator.showModal('ReactModal');
 如果遭遇到 Android 生命周期噩梦，请使用 `React.Context` 或 `Redux` 等方案来获取结果。
 :::
 
-### showModalLayout
-
-`showModalLayout<T>(layout: Layout): Promise<NavigationResult<T>>` showModal 的加强版，可以将布局对象作为 Modal 显示，同样使用 hideModal 来关闭。
-
-### hideModal
-
-`hideModal(): Promise<DispatchResult>` 关闭 `showModal` / `showModalLayout` 打开的整个 Modal 层；如果 Modal 是一个容器，可以在该容器的任意子页面调用此方法。
-
-与 `dismiss()` 相同，`hideModal()` 不校验当前页是否被遮挡（上方存在新呈现层时会优先关闭上层）、不触发 `useSceneExitHandler`；关闭涉及上方呈现层时会先询问上方页面的 `useBeforeRemove` 守卫。
-
-::: warning
-**在调用 `navigator.hideModal` 后，该 navigator 将会失效，不要再使用该 navigator 执行任何导航操作。**
-:::
-
 ### setResult
 
 `setResult(resultCode, data): void` 设置返回结果。结果会延迟到页面关闭时传递，因此在页面关闭之前，可以多次调用，以最后一次调用为准。
 
-在调用 `pop`、`dismiss`、`hideModal` 或省略 `result` 参数的 `closeSelf()` 关闭页面后，结果会被传递到目标页面。调用 `closeSelf({ result })` 时，以本次传入的 `result` 为准，且仅在确认未被遮挡并实际关闭时写入。
+在调用 `pop`、`dismiss` 或省略 `result` 参数的 `closeSelf()` 关闭页面后，结果会被传递到目标页面。调用 `closeSelf({ result })` 时，以本次传入的 `result` 为准，且仅在确认未被遮挡并实际关闭时写入。
 
 ### closeSelf
 
@@ -441,30 +401,32 @@ const result = await navigator.showModal('ReactModal');
 await navigator.closeSelf({ result: { code: RESULT_OK, data } });
 ```
 
-#### closeSelf 与 dismiss / hideModal 的区别
+#### closeSelf 与 dismiss 的区别
 
-| 对比维度 | `closeSelf(options?)` | `dismiss()` / `hideModal()` |
+| 对比维度 | `closeSelf(options?)` | `dismiss()` |
 | --- | --- | --- |
 | 关闭粒度 | **当前场景**：栈内子页 `pop` 退回上一页，呈现层根页才关闭该层 | **整个呈现层**：在容器任意子页（含已 `push` 多层）调用都会关闭整层 |
 | 被遮挡时的行为 | 严格检查遮挡，直接返回 `covered`，不会误关上层页面 | 不检查自身遮挡；当前页上方有新呈现层时，优先关闭**上方的呈现层** |
 | 回传结果 | 可直接传 `{ result: { code, data } }`，确认关闭时写入；省略则沿用 `setResult` | 无参数，需提前调用 `navigator.setResult(...)` |
 | 退场动画 | 触发 `useSceneExitHandler`，退场中重复调用自动复用 | 不触发 `useSceneExitHandler` |
-| 离开守卫 | 支持 `{ bypassBeforeRemove: true }` 跳过守卫；按页面模式匹配 `pop` / `dismiss` / `hideModal` | 不支持 `bypassBeforeRemove`；涉及上方呈现层时先询问上方页面的守卫 |
+| 离开守卫 | 支持 `{ bypassBeforeRemove: true }` 跳过守卫；按页面模式匹配 `pop` / `dismiss` | 不支持 `bypassBeforeRemove`；涉及上方呈现层时先询问上方页面的守卫 |
 
 **如何选择：**
 
 - 想安全关闭**当前页面**本身（不区分被 `push`、`present` 还是 `showModal` 打开，或需要自绘退场动画、防止异步回调/连点误关上层新页）时，优先使用 `closeSelf`。
-- 在 `present` / `showModal` 承载的**多页子流程**中，需要从深层子页面一步关闭整个呈现层并把结果回传给最初发起页（例如相册列表 `push` 到相册详情，选中后直接结束整个选择流程）时，使用 `setResult` + `dismiss()` / `hideModal()`。
+- 在 `present` / `showModal` 承载的**多页子流程**中，需要从深层子页面一步关闭整个呈现层并把结果回传给最初发起页（例如相册列表 `push` 到相册详情，选中后直接结束整个选择流程）时，使用 `setResult` + `dismiss()`。
 
 ### useSceneExitHandler
 
-自绘弹层可以用 `useSceneExitHandler({ onExit, onRestore, exitTimeoutMs })` 为当前页面的 `closeSelf()` 注册退场动画。`onExit` 返回的 Promise 应在动画结束时 resolve。导航库会等待它完成，再向原生提交关闭命令和结果。异步动画默认超时 1200 毫秒。直接调用 `dismiss()`、`hideModal()` 或 `pop()` 不会触发该钩子。
+自绘弹层可以用 `useSceneExitHandler({ onExit, onRestore, exitTimeoutMs })` 为当前页面的 `closeSelf()` 注册退场动画。`onExit` 返回的 Promise 应在动画结束时 resolve。导航库会等待它完成，再向原生提交关闭命令和结果。异步动画默认超时 1200 毫秒。直接调用 `dismiss()` 或 `pop()` 不会触发该钩子。
+
+在 Android 上挂载 `useSceneExitHandler` 会自动接管当前场景的系统返回键，将其导向 `closeSelf()` 并播放退场动画，无需业务额外引入第三方 `BackHandler` 监听；若页面同时启用了 `useBeforeRemove`（例如不可取消的弹窗），守卫会优先于退场动画执行。
 
 开始时已被遮挡会直接返回 `covered`。动画中断或超时时会调用可选的 `onRestore('exit_error')` 并返回 `invalid_action`；动画完成后原生拒绝关闭时，`onRestore` 收到对应的失败码。同一场景在退场期间再次调用 `closeSelf()` 会复用第一次关闭及其结果参数。
 
 ### useBeforeRemove
 
-页面有未保存的编辑时，可以用 `useBeforeRemove(enabled, listener, options?)` 在离开前确认。监听器调用 `event.proceed()` 后继续原动作。取消时直接返回，发起该命令的一方收到 `intercepted`。
+页面有未保存的编辑时，可以用 `useBeforeRemove(enabled, listener, options?)` 在离开前确认。监听器须在返回前调用 `event.proceed()`（异步确认需在 `async` 监听器内 `await` 决策，监听返回后未调用 `proceed()` 即视为取消，后续再延迟调用 `event.proceed()` 不会生效）。取消时直接返回，发起该命令的一方收到 `intercepted`。
 
 ```tsx
 useBeforeRemove(hasUnsavedChanges, async event => {
@@ -473,9 +435,9 @@ useBeforeRemove(hasUnsavedChanges, async event => {
 });
 ```
 
-`event.source` 区分系统返回（`back`）、当前页面主动离开（`self`）和外部命令（`external`）。可以用 `options.actions` 筛选 `back`、`pop`、`popTo`、`popToRoot`、`redirectTo`、`dismiss`、`hideModal` 或 `close`；其中 `closeSelf()` 派发的 `close` 动作即使未在 `options.actions` 中显式列出，也会按当前页面的路由模式（`normal` / `present` / `modal`）自动匹配 `pop`、`dismiss` 或 `hideModal`。同一事件重复调用 `proceed()` 只续行一次。多页退栈时从栈顶开始依次询问将被移除页面上的守卫；`dismiss()` / `hideModal()` 关闭上方呈现层时，也会先询问上方将被移除页面上的守卫。
+`event.source` 区分系统返回（`back`）、当前页面主动离开（`self`）和外部命令（`external`）。可以用 `options.actions` 筛选 `back`、`pop`、`popTo`、`popToRoot`、`redirectTo`、`dismiss` 或 `close`；其中 `closeSelf()` 与系统返回触发的关闭动作会自动按当前场景的实际原生移除语义匹配 `pop`（栈内非根页，包含 `present` 栈内的二级及以上页面）或 `dismiss`（关闭当前展示层），仅配置 `{ actions: ['pop'] }` 或 `{ actions: ['dismiss'] }` 同样会在原生端开启对应类型的返回拦截。同一事件重复调用 `proceed()` 只续行一次，且同场景原生返回触发在确认期间会自动防重入。多页退栈（`popTo`、`popToRoot`、`redirectTo` 及带 `popToRoot: true` 的 `switchTab`）和整层关闭（`dismiss`）均由原生规划出将被移除的页面列表并自顶向下依次询问守卫（自定义原生容器可实现 `removalPlanWithViewController:action:extras:` / `planRemoval` 接入）；异步确认期间若栈顶发生变化，单页 `pop` 会返回 `covered` 而不会误关新页。
 
-页面外可调用 `Navigation.addBeforeRemoveListener(sceneId, listener, options?)`，用返回值的 `remove()` 取消注册。业务已自行确认时，可调用 `navigator.closeSelf({ bypassBeforeRemove: true })`。Android 根页面退出应用仍由宿主处理。
+页面外可通过 `Navigator.of(sceneId).addBeforeRemoveListener(listener, options?)` 注册监听，用返回值的 `remove()` 取消注册。业务已自行确认时，可调用 `navigator.closeSelf({ bypassBeforeRemove: true })`。Android 根页面退出应用仍由宿主处理。
 
 ## Stack
 
@@ -485,19 +447,15 @@ stack 以栈的方式管理它的子页面，它支持 `push`、`pop` 等操作�
 
 `push(moduleName, props?, options?): Promise<NavigationResult<T>>` 打开一个新的页面，等同于 iOS 的 push 操作。
 
-第二个参数是传给目标页面的 props，内容须能序列化为 JSON。目标页面关闭后，发起方可读取返回结果。
+第二个参数是传给目标页面的 props，内容须能序列化为 JSON。目标页面关闭后，发起方可读取返回结果。若发起页已被上层弹窗、非当前 Tab 或其他容器分支遮挡，调用将返回 `{ status: 'blocked', reason: 'covered' }`。
 
 ```js
 const result = await navigator.push('Detail', { id: '42' });
 ```
 
-### pushLayout
-
-`pushLayout<T>(layout: Layout): Promise<NavigationResult<T>>` push 加强版，通过传递一个布局对象，展示 UI 层级比较复杂的页面。
-
 ### pop
 
-`pop(): Promise<DispatchResult>` 返回到前一个页面。比如你由 A 页面 `push` 到 B 页面，现在想返回到 A 页面。
+`pop(): Promise<DispatchResult>` 返回到前一个页面。比如你由 A 页面 `push` 到 B 页面，现在想返回到 A 页面。若发起页已被遮挡会返回 `{ ok: false, code: 'covered' }`，若发起页为栈根页面会返回 `{ ok: false, code: 'invalid_action' }`。
 
 ```js
 // B.js
@@ -585,6 +543,10 @@ useEffect(() => {
 
 tabs 支持以下导航操作
 
+### currentTab
+
+`currentTab(): Promise<number>` 返回当前页面所在 Tabs 容器的选中 Tab 索引；不在 Tabs 容器内时返回 `-1`。
+
 ### switchTab
 
 `switchTab(indexOrKey: number | string, popToRoot: boolean = false): Promise<DispatchResult>` 切换到指定 Tab
@@ -639,9 +601,9 @@ navigator.closeMenu();
 await navigator.setMenuInteractive(false);
 ```
 
-## 页面与 TabBar 样式便捷方法
+## 页面与 TabBar 样式方法
 
-`Navigator` 同样提供按当前页面 `sceneId` 转发的样式便捷方法：
+`Navigator` 提供按当前页面 `sceneId` 执行的样式更新方法：
 
 - `navigator.updateOptions(options): void`
 - `navigator.updateTabBar(options): void`
@@ -666,14 +628,14 @@ await navigator.setMenuInteractive(false);
 - **页面成功关闭后，从新的可见页面发起下一次导航。**
 
   ```javascript
-  const closed = await navigator.hideModal();
+  const closed = await navigator.dismiss();
   if (closed.ok) {
     const current = await Navigator.current();
     await current?.present('XXX');
   }
   ```
 
-- 如果由于某些原因，需要**在页面之外**执行导航操作，可以使用 `router`，它会自动获取合适的 navigator 来执行操作，必要时关闭一些页面（内部按串行队列执行，避免并发跳转交错）。
+- 如果由于某些原因，需要**在页面之外**执行导航操作，可以使用 `router`，它会自动获取合适的 navigator 来执行操作，必要时关闭一些页面（新发起的 `router.open` 会取代尚未完成的旧跳转，避免并发交错或重入死锁）。
 
   `router.open(path, props = {}, options = {}): Promise<DispatchResult>`
 

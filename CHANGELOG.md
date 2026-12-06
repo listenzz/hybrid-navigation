@@ -1,8 +1,40 @@
 # Changelog
 
-## 未发布
+## 5.5.0
 
-- 新增 `useSceneVisible()`，订阅当前场景是否处于 `visible` 状态，仅在可见性布尔值变化时触发重渲染。
+### 破坏性变更
+
+- 收敛公开 API 边界与导出白名单：
+  - `Navigation` 仅保留应用级全局方法与底层 `dispatch`；移除已废弃的 `Navigation.result()`，并将原 `Navigation` 上按 `sceneId` 转发的页面级方法（`setResult`、`isStackRoot`、`currentTab`、`isSceneCovered`、`getSceneState`、`addLifecycleListener`、`addBeforeRemoveListener`、`findSceneIdByModuleName`、`updateOptions`、`updateTabBar`、`setTabItem`、`setMenuInteractive`）统一收敛至 `Navigator`（新增 `navigator.currentTab()`、`navigator.isCovered()`、`navigator.addLifecycleListener()`、`navigator.addBeforeRemoveListener()`，页面外通过 `Navigator.of(sceneId)` 或 `Navigator.find(moduleName)` 调用）。
+  - 主入口 `index.ts` 移除 `export *`，改为显式白名单导出，不再暴露内部 `*RouteHandler`、`NavigationContext`、`isTargetLocateIn` 等实现类与辅助函数。
+  - 移除 `withNavigationItem` 与 `RouteConfig.lazy`：`Navigation.registerComponent` 默认按需懒加载，静态页面配置统一通过第三个参数 `{ options }` 传入。
+  - 移除 `RESULT_BLOCK` / `HBDResultBlock` 与 `NavigationResult` `blocked` 分支的冗余 `code`（`cancel.code` 收窄为 `0`），移除 `Route.requestCode` 内部请求码，移除 `BarStyleLightContent` / `BarStyleDarkContent` 常量（直接使用 `'light-content' | 'dark-content'`）。
+- 统一 `switchTab` 参数协议为 `to: number | string`，移除冗余字段 `tabKey`；`navigator.switchTab` 不再为拦截器 `params.from` 额外发起 `currentTab()` 原生往返，统一传递发起页 `moduleName`。
+- 统一 `push` / `pop` 与 `closeSelf` 的遮挡及边界契约：发起页被呈现层或非活跃容器分支遮挡时 `push` / `pop` 返回 `covered`，在栈根页面调用 `pop()` 返回 `invalid_action`。
+- 移除 `Navigation.routeGraph()`，请改用 `Navigation.navigationSnapshot().layers`。
+- 移除 `NavigationSnapshot.topologyVersion`，根布局变化监听与校验统一使用 `rootGeneration`。
+- 移除 `navigator.hideModal()` 及 `'hideModal'` 分发动作，统一改用 `navigator.dismiss()` 与 `navigator.closeSelf()`；`useSceneExitHandler` 收紧为仅由 `closeSelf()` 触发。
+- 移除 `DefaultOptions.prewarmPush` 与 `NavigationItem.prewarmPush` 及对应的离屏首帧预热机制。
+- 移除 `navigator.pushLayout`、`navigator.presentLayout` 与 `navigator.showModalLayout`。
+- 移除 Android 无调用方的 `AwesomeFragment.definesPresentationContext` / `setDefinesPresentationContext` 嵌套呈现逻辑。
+- `router.open()` 并发策略由串行排队改为 latest-wins：新发起且匹配有效路由、未被拦截的路由跳转会自动 supersede 较早的未完成跳转（返回 `code: 'superseded'`），避免拦截器内重入调用死锁；无效路径不会打断进行中的跳转。
+
+### 新增与修复
+
+- 新增 `useSceneVisible()`，基于 `useSyncExternalStore` 布尔选择器订阅当前场景是否处于 `visible` 状态，仅在可见性布尔值变化时触发重渲染。
+- 离开守卫与退场规划收口为原生单一事实来源：双端新增 `planRemoval`（通过各 `Navigator` 扩展点规划受影响页面与真实关闭动作）与双位原生返回拦截策略 `setBeforeRemovePolicy(sceneId, interceptPop, interceptDismiss)`，移除 JS 侧对内置容器移除逻辑的双份镜像实现；修复仅配置 `{ actions: ['pop'] | ['dismiss'] }` 时未开启原生返回拦截以及同场景多监听器放行串联问题；挂载 `useSceneExitHandler` 的页面现自动承接 Android 物理返回键播放退场动画。
+- 加固双端命令队列、查询就绪与手势/容器边界：
+  - iOS 集中封装转场等待重试并修复 `closeSelf -> pop` 转场中立即返回 `not_ready`、`Alert.alert` 回调内 `dismiss()` 误判 `presentedOnly` 与 `setRoot` 超时恢复问题，同时将 `HBDNavigationController` 侧滑返回从私有选择器 `handleNavigationTransition:` 迁回公开的 `interactivePopGestureRecognizer.delegate`。
+  - Android `NavigationCommandQueue` 通过 `LifecycleEventObserver` 订阅 `ON_START` 驱动队列并在 `STARTED && !isStateSaved()` 时出队执行（避免后台出队占用执行槽与 `onStart()` 早于状态跃迁空转），`installRootFragment` 按 `sceneId` 校验回调，为双端 `setRoot` 补齐超时恢复与 `rootGeneration` 拦截，并修复原生根接入在未调用 JS `setRoot` 时查询 Promise 永久挂起的问题。
+  - 修复双端在 `stack > drawer > [tabs, menu]` 等复合容器下从子叶页（如抽屉 `Menu`）调用 `push` 后结果回传丢失的问题。
+- 对齐双端底层一致性：消除 Android `ScreenNavigator.primaryFragment` 跨层跳跃并统一双端分层主页面解析；修复 Android `GlobalStyle.inflateStyle` 字段残留并在 `setDefaultOptions` 时同步更新已挂载的 `ReactTabBarFragment`；iOS `endRegisterReactModule` 补发被注册阶段抑制的待发射 `visible` 状态；Android `ReactSurfaceCleanup` 改为有界 4 线程池并深拷贝缓存根布局。
+- 修复 `SceneExitHandler` 在不可关闭的根页面误播退场动画、`LeaveGuardHandler` 原生返回丢失 `from` 与多层容器次级页面 `action` 误报、以及 `ResultEventHandler` 在原生未传数据时 `data` 可能为 `undefined` 的问题。
+- 修复通过受管 `showModal` 实现离开守卫确认后调用 `event.proceed()` 时，底层页面在弹窗关闭到下一个确认弹窗打开或退栈之间的跨层间隙误闪 `visible` 与误触发 `useVisibleEffect` 的问题，并对齐 Android `SceneLifecycleStateMachine` 的 `VISIBLE` 派发时序使其晚于 `onResult`（与 iOS 一致）。
+- 修复双端命令队列与根布局生命周期缺陷：Android 派发超时计时器改为仅在进入 `STARTED` 实际执行导航时启动（避免应用退到后台或系统弹窗期间误超时）且派发前校验是否有排队中的 `setRoot`；iOS `setRoot` 拆旧层级前先广播 `willSetRoot` 并递归标记旧页面 `destroyed`（防止登出切根时旧根页闪现 `visible` 触发 `useVisibleEffect`），修复原生根接入 `viewHierarchyReady` 无法就绪与 Reload 后残留原生根误就绪问题。
+- 修复双端 `NavigatorRegistry` 按类缓存布局导致自定义子类导航器（如继承 `TabNavigator`）串改内置容器布局名的问题，改为在实例上直接标记 `layout`（Android `ARG_LAYOUT` / iOS `hbd_layout`）并收紧内置导航器 `handles` 匹配。
+- 对齐双端弹窗、抽屉与手势语义：修复 Android `OverFullScreen` 弹窗无视显式 `statusBarStyle` / `statusBarHidden` / `navigationBarHiddenAndroid` 与 `Garden.updateOptions` 状态栏刷新早于选项写入的问题；iOS 抽屉 `openMenu` / `closeMenu` / `toggleMenu` 改为等待动画结束后结算 Promise 并移除 `isIphoneX` 状态栏特判；iOS `HBDNavigationController` 侧滑手势检查按栈顶容器解析当前活跃页面。
+- 简化 Android `Parameters.mergeOptions` 为直接递归合并 `Bundle`（移除 `Bundle <-> JavaOnlyMap` 往返转换）与 `PresentationDelegate` 委托实现。
+- 对齐双端 `OverFullScreen` 弹窗（`showModal`）生命周期：下层受管页面在弹窗覆盖期间进入 `invisible`（且覆盖期间下层新增或切换的页面不误发 `visible`），关闭后恢复 `visible` 与方向；原生或 RN `<Modal>` 等非受管弹层不影响受管页面生命周期；修复 iOS `present` 忽略 `animatedTransition: false`、多层弹窗结果覆盖、无动画退栈清理及 Android 从外部 Activity 返回同步 `RESUMED` 可见态等问题。
 
 ## 5.4.0
 

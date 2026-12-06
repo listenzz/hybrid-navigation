@@ -6,15 +6,15 @@ RN 页面如何跳转和传值，我们 [容器与导航](./navigation.md) 一�
 
 ## 结构化返回结果（NavigationResult）
 
-v5.0 起，`push`、`pushLayout`、`present`、`presentLayout`、`showModal`、`showModalLayout` 与 `Navigation.result` 统一返回判别联合对象 `NavigationResult<T>`：
+v5.0 起，`push`、`present`、`showModal` 统一返回判别联合对象 `NavigationResult<T>`：
 
 ```ts
 type CancelReason = 'dismissed' | 'unmounted' | 'root_reset';
 
 type NavigationResult<T = unknown> =
-  | { status: 'ok'; code: number; data: T }
-  | { status: 'cancel'; code: number; reason: CancelReason }
-  | { status: 'blocked'; code: number; reason: DispatchResultCode };
+  | { status: 'ok'; code: number; data: T | null }
+  | { status: 'cancel'; code: 0; reason: CancelReason }
+  | { status: 'blocked'; reason: DispatchResultCode };
 ```
 
 底层结果码常量保留用于 `setResult(resultCode, data)` 与原生页互操作：
@@ -23,7 +23,6 @@ type NavigationResult<T = unknown> =
 | --------------- | ---- | ----------------------------------------------------- |
 | `RESULT_OK`     | `-1` | 用户确认、操作成功（自定义正数 `code >= 1` 同样归入 `status: 'ok'` 并保留 `code`） |
 | `RESULT_CANCEL` | `0`  | 用户取消关闭（`dismissed`）、页面卸载（`unmounted`）或根布局重置（`root_reset`） |
-| `RESULT_BLOCK`  | `-2` | 命令被拦截或拒执（通过 `result.reason` 区分具体 `DispatchResultCode`） |
 
 ```ts
 const result = await navigator.present('Picker');

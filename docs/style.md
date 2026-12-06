@@ -7,11 +7,11 @@
 通过 `Navigation.setDefaultOptions(options)` 设置全局默认样式。
 
 ```ts
-import Navigation, { BarStyleDarkContent } from 'hybrid-navigation';
+import Navigation from 'hybrid-navigation';
 
 Navigation.setDefaultOptions({
   screenBackgroundColor: '#F8F8F8',
-  statusBarStyle: BarStyleDarkContent,
+  statusBarStyle: 'dark-content',
   navigationBarColorAndroid: '#FFFFFF',
   displayCutoutWhenLandscapeAndroid: true,
   tabBarBackgroundColor: '#FFFFFF',
@@ -25,7 +25,6 @@ Navigation.setDefaultOptions({
 ```ts
 interface DefaultOptions {
   injectInitialMetrics?: boolean;
-  prewarmPush?: boolean;
   screenBackgroundColor?: string;
   statusBarStyle?: 'light-content' | 'dark-content';
   navigationBarColorAndroid?: string;
@@ -45,7 +44,7 @@ interface DefaultOptions {
 
 ### 首帧安全区
 
-`injectInitialMetrics` 默认关闭，可与 `prewarmPush` 独立使用。开启后，iOS 和 Android 会在创建符合条件的全屏 React 页面时，通过 `NavigationProps.initialMetrics` 提供当前窗口的 `frame` 和 `insets`。调用方显式传入的 `initialMetrics` 优先。
+`injectInitialMetrics` 默认关闭。开启后，iOS 和 Android 会在创建符合条件的全屏 React 页面时，通过 `NavigationProps.initialMetrics` 提供当前窗口的 `frame` 和 `insets`。调用方显式传入的 `initialMetrics` 优先。
 
 ```tsx
 import Navigation, { type NavigationProps } from 'hybrid-navigation';
@@ -62,25 +61,18 @@ function Detail({ initialMetrics }: NavigationProps<'Detail'>) {
 }
 ```
 
-当页面需要切换方向、位于 Tab 或抽屉菜单中，或原生端无法确认全屏尺寸时，页面可依赖 `SafeAreaProvider` 自行测量。注入值仅用于初始化，后续旋转和布局变化由 Provider 跟踪。它不会改写 `react-native-safe-area-context` 的 `initialWindowMetrics`。
-
-### Push 入场预热
-
-`prewarmPush` 全局默认为 `false`。可通过 `Navigation.setDefaultOptions({ prewarmPush: true })` 全局开启，也可以在页面级 `NavigationItem`（`withNavigationItem`、`registerComponent` 的 `options` 或 `push` 时传入的 `options`）中单独设置 `prewarmPush: true` / `false` 按需覆盖；未设置时继承全局值。
-
-开启后，主窗口中符合条件的同向全屏动画 `push` 会先离屏挂载目标 React 页，收到首帧完成信号后再开始入场动画。等待上限为 iOS 180 ms、Android 280 ms。超时继续入场，跨方向或容器尺寸不匹配时直接走常规入场流程。该选项在页面入栈前生效，不支持通过 `updateOptions` 动态修改。
+当页面需要切换方向、位于 Tab 或抽屉菜单中，或原生端无法确认全屏尺寸时，页面可依赖 `SafeAreaProvider` 自行测量。注入值仅用于初始化，后续旋转和布局变化由 Provider 跟踪。它不会改写 `react-native-safe-area-context` 的 `initialWindowMetrics`。在 Android 上，位于 `Tabs` 容器内的页面还会额外收到 `NavigationProps.tabBarInset`（原生底部 TabBar 高度，单位 dp），便于配合 `SafeAreaInsetsContext` 累加底部安全区。
 
 ## 页面样式
 
-页面级样式可通过三种方式设置：
+页面级样式可通过两种方式设置：
 
-1. 组件静态配置：`withNavigationItem(item)`
-2. 注册期静态配置（支持懒加载）：`Navigation.registerComponent(appKey, provider, { options: item })`
-3. 运行时更新：`Navigation.updateOptions(sceneId, options)`
+1. 注册期静态配置（默认按需懒加载）：`Navigation.registerComponent(appKey, provider, { options: item })`
+2. 运行时更新：`navigator.updateOptions(options)`
 
-### 按需懒加载注册
+### 注册期静态配置与按需懒加载
 
-当页面模块较多时，可以在 `Navigation.registerComponent` 的第三个参数中传入静态 `options` 或 `lazy: true`，这样注册阶段不会立即执行组件 provider，直到页面首次打开时才加载对应模块：
+`Navigation.registerComponent` 默认延迟到页面首次打开时才执行组件 `provider`。静态 `options` 在第三个参数中声明，注册阶段会直接上报给原生端，无需提前求值组件模块：
 
 ```ts
 Navigation.registerComponent(
@@ -94,15 +86,9 @@ Navigation.registerComponent(
   },
 );
 
-// 无静态页面配置时可直接声明 lazy: true
-Navigation.registerComponent(
-  'About',
-  () => require('./About').default,
-  { lazy: true },
-);
+// 无静态页面配置时直接注册即可，同样默认按需加载
+Navigation.registerComponent('About', () => require('./About').default);
 ```
-
-> 启用懒加载（传入 `options` 或 `lazy: true`）时，组件上的 `withNavigationItem` 静态配置会被忽略；两者均未传时保持原有 `withNavigationItem` 兼容行为（注册期会执行 provider 读取静态配置）。
 
 ### NavigationOption
 
@@ -127,7 +113,6 @@ interface NavigationOption {
 ```ts
 interface NavigationItem extends NavigationOption {
   animatedTransition?: boolean;
-  prewarmPush?: boolean;
   tabItem?: {
     key?: string;
     title: string;
@@ -149,12 +134,14 @@ v5.0 移除了 `forceScreenLandscape`，改为统一的三态 `orientation` 配�
 
 ```ts
 // 静态进入横屏
-export default withNavigationItem({
-  orientation: 'landscape',
-})(PlayerScreen);
+Navigation.registerComponent('PlayerScreen', () => PlayerScreen, {
+  options: {
+    orientation: 'landscape',
+  },
+});
 
 // 运行时切换方向
-Navigation.updateOptions(sceneId, { orientation: 'auto' });
+navigator.updateOptions({ orientation: 'auto' });
 ```
 
 - 通过 `showModal` 打开的弹窗默认继承下层页面的已解析方向；如需强制指定方向，可在 `showModal` 的 `options` 中传入 `orientation`。
@@ -168,7 +155,7 @@ Navigation.updateOptions(sceneId, { orientation: 'auto' });
 - `dark-content`：深色文字/图标
 
 ```ts
-Navigation.updateOptions(sceneId, {
+navigator.updateOptions({
   statusBarStyle: 'dark-content',
 });
 ```
@@ -176,7 +163,7 @@ Navigation.updateOptions(sceneId, {
 ### statusBarHidden
 
 ```ts
-Navigation.updateOptions(sceneId, {
+navigator.updateOptions({
   statusBarHidden: true,
 });
 ```
@@ -186,28 +173,32 @@ Navigation.updateOptions(sceneId, {
 ### tabItem
 
 ```ts
-withNavigationItem({
-  tabItem: {
-    key: 'home',
-    title: 'Home',
-    icon: Image.resolveAssetSource(require('./images/home.png')),
+Navigation.registerComponent('HomeScreen', () => HomeScreen, {
+  options: {
+    tabItem: {
+      key: 'home',
+      title: 'Home',
+      icon: Image.resolveAssetSource(require('./images/home.png')),
+    },
   },
-})(HomeScreen);
+});
 ```
 
 ### updateTabBar / setTabItem
 
 ```ts
-Navigation.updateTabBar(sceneId, {
+navigator.updateTabBar({
   tabBarBackgroundColor: '#FFFFFF',
   tabBarItemSelectedColor: '#4CAF50',
 });
 
-Navigation.setTabItem(sceneId, {
+navigator.setTabItem({
   index: 0,
   badge: { hidden: false, text: '99' },
 });
 ```
+
+> 说明：在 iOS 26 及以上版本，系统 TabBar 采用 Liquid Glass 外观，`tabBarBackgroundColor` 会被系统忽略。
 
 ## 迁移说明（TopBar 移除）
 

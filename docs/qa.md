@@ -52,14 +52,11 @@ protected boolean isPredictiveBackToHomeEnabled() {
 
 ## 如何实现 HOC
 
-:exclamation: 实现 [HOC](https://zh-hans.reactjs.org/docs/higher-order-components.html) 时，注意传递 props 给被包裹的组件，以及注意复制 `navigationItem` 这个静态属性，如
+:exclamation: 实现 [HOC](https://zh-hans.reactjs.org/docs/higher-order-components.html) 时，注意把 `props` 透传给被包裹的页面组件（页面静态样式统一在 `Navigation.registerComponent` 的 `{ options }` 参数中配置，无需在 HOC 上复制静态属性），例如：
 
 ```tsx
 export function withRedux(WrappedComponent: ComponentType<any>) {
   return class ReduxProvider extends React.Component {
-    // 注意复制 navigationItem
-    static navigationItem = (WrappedComponent as any).navigationItem;
-
     static displayName = `withRedux(${WrappedComponent.displayName})`;
 
     render() {

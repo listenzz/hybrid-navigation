@@ -31,7 +31,7 @@ TopBarStyle 依赖 Options，当我们通过 `hbd://topBarStyle/xxxx?greeting=yy
 
 mode 表示跳转模式，present 表示使用 `navigator.present` 打开目标页面， `modal` 表示使用 `navigator.showModal` 打开页面，默认是通过 push 的方式打开。
 
-options 表示页面静态配置（`NavigationItem`）；`lazy: true` 也可显式开启懒加载。显式传入 `options` 或 `lazy: true` 时，框架会在注册阶段直接上报给原生端，延迟到页面首次打开时才执行组件加载函数；均未传时仍兼容 `withNavigationItem`。详见 [设置样式 - 页面样式](./style.md#页面样式)。
+options 表示页面静态配置（`NavigationItem`）。`Navigation.registerComponent` 默认按需懒加载：注册阶段会将 `options` 直接上报给原生端，延迟到页面首次打开时才执行组件加载函数。详见 [设置样式 - 页面样式](./style.md#页面样式)。
 
 > 0.23.0 开始支持 queryString，queryString 不能注册在 path 中
 
@@ -71,7 +71,7 @@ DeepLink.activate(['hbd://', 'https://example.com']);
 
 有时我们需要拦截默认的跳转行为
 
-router 对象为我们提供了注册和移除拦截器的一对方法
+router 对象提供了注册路由拦截器的方法，返回的订阅对象可用于取消注册：
 
 `router.addInterceptor(interceptor): NavigationSubscription`
 

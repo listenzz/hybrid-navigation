@@ -70,7 +70,7 @@ function MyScreen() {
 }
 ```
 
-注意：`useVisibleEffect` 内部依赖 `useNavigator()`，因此必须在已挂载到 hybrid-navigation 的页面组件内使用（即通过 `Navigation.registerComponent` 注册的、被 `withNavigationItem` 等包裹的组件）。
+注意：`useVisibleEffect` 内部依赖 `useNavigator()`，因此必须在已挂载到 hybrid-navigation 的页面组件内使用（即通过 `Navigation.registerComponent` 注册的组件）。
 
 ## useNavigator
 
@@ -90,12 +90,13 @@ function Child() {
 
 仅在已注册的页面组件及其子组件树内有效。
 
-## 高级：按 sceneId 或全局监听 FSM 状态
+## 高级：按页面或全局监听 FSM 状态
 
 ```ts
-import Navigation from 'hybrid-navigation';
+import Navigation, { Navigator } from 'hybrid-navigation';
 
-const sub = Navigation.addLifecycleListener(sceneId, (state, prevState) => {
+const nav = Navigator.of(sceneId);
+const sub = nav.addLifecycleListener((state, prevState) => {
   console.log(`${prevState} -> ${state}`);
 });
 sub.remove();
@@ -106,7 +107,7 @@ const globalSub = Navigation.addGlobalLifecycleListener((sceneId, state, prevSta
 globalSub.remove();
 
 // 同步查询当前状态
-const currentState = Navigation.getSceneState(sceneId);
+const currentState = nav.lifecycleState;
 ```
 
 ## 从旧可见性 API 迁移
@@ -114,7 +115,7 @@ const currentState = Navigation.getSceneState(sceneId);
 | 旧入口 | 当前入口 |
 | --- | --- |
 | `navigator.visibility` | `navigator.lifecycleState`，只判断可见时使用 `navigator.lifecycleState === 'visible'` |
-| `Navigation.addVisibilityEventListener(sceneId, listener)` | `Navigation.addLifecycleListener(sceneId, listener)` |
+| `Navigation.addVisibilityEventListener(sceneId, listener)` | `Navigator.of(sceneId).addLifecycleListener(listener)` |
 | `Navigation.addGlobalVisibilityEventListener(listener)` | `Navigation.addGlobalLifecycleListener(listener)` |
 
 旧读数 `pending` 对应 `created`，旧读数 `invisible` 包含 `invisible` 和 `destroyed`。生命周期监听会收到完整状态。统计可见时长时，在进入 `visible` 时开始计时，在从 `visible` 转到 `invisible` 或 `destroyed` 时结束。组件内可直接使用 `useVisibleEffect()`，在隐藏、直接销毁或组件卸载时执行对应的清理函数。

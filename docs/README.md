@@ -34,4 +34,4 @@
 ## 调试与升级
 
 - 查看导航快照、处理 Android 返回键或跨页面共享状态，见[常见问题](./qa.md)。
-- 从 v4 升级时，按[迁移指南](./migration-v5.md)核对破坏性变更。已有 5.x 项目可直接核对 [5.3.0 类型与可见性变更](./migration-v5.md#从较早的-v5-版本升级)。逐版本的改动见[更新记录](https://github.com/listenzz/hybrid-navigation/blob/master/CHANGELOG.md)。
+- 从 v4 升级时，按[迁移指南](./migration-v5.md)核对破坏性变更。已有 5.x 项目可直接核对[从较早的 v5 版本升级](./migration-v5.md#从较早的-v5-版本升级)。逐版本的改动见[更新记录](https://github.com/listenzz/hybrid-navigation/blob/master/CHANGELOG.md)。
