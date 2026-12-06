@@ -37,6 +37,24 @@ NSString *HBDSceneLifecycleStateToString(HBDSceneLifecycleState state) {
     return self.state == HBDSceneLifecycleStateVisible;
 }
 
+- (void)markCovered {
+    if (self.state == HBDSceneLifecycleStateDestroyed) {
+        return;
+    }
+    self.generation += 1;
+    self.appearanceScheduled = NO;
+    if (self.state == HBDSceneLifecycleStateVisible) {
+        [self transitionTo:HBDSceneLifecycleStateInvisible];
+    }
+}
+
+- (void)syncVisibility {
+    if (self.state == HBDSceneLifecycleStateDestroyed) {
+        return;
+    }
+    [self scheduleVisibleIfReady];
+}
+
 - (void)markMounted {
     if (self.state == HBDSceneLifecycleStateDestroyed) {
         return;

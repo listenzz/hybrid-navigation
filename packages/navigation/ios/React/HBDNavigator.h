@@ -32,6 +32,20 @@ static inline NSDictionary *HBDDispatchResultFail(NSString *code, NSString * _Nu
     return @{ @"ok": @NO, @"code": code ?: HBDDispatchCodeInvalidAction };
 }
 
+static inline NSDictionary *HBDRemovalPlan(NSString *status, NSArray<NSString *> * _Nullable sceneIds, NSString * _Nullable effectiveAction, NSString * _Nullable dismissTarget) {
+    NSMutableDictionary *plan = [@{
+        @"status": status ?: @"noop",
+        @"sceneIds": sceneIds ?: @[],
+    } mutableCopy];
+    if (effectiveAction.length > 0) {
+        plan[@"effectiveAction"] = effectiveAction;
+    }
+    if (dismissTarget.length > 0) {
+        plan[@"dismissTarget"] = dismissTarget;
+    }
+    return [plan copy];
+}
+
 @protocol HBDNavigator <NSObject>
 
 @property(nonatomic, copy, readonly) NSString *name;
@@ -46,6 +60,12 @@ static inline NSDictionary *HBDDispatchResultFail(NSString *code, NSString * _Nu
 - (void)handleNavigationWithViewController:(UIViewController *)vc action:(NSString *)action extras:(NSDictionary *)extras completion:(HBDDispatchCompletion)completion;
 
 - (void)invalidate;
+
+@optional
+
+- (BOOL)handlesViewController:(UIViewController *)vc;
+
+- (nullable NSDictionary *)removalPlanWithViewController:(UIViewController *)vc action:(NSString *)action extras:(NSDictionary *)extras;
 
 @end
 

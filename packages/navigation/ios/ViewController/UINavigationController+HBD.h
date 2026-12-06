@@ -2,8 +2,8 @@
 
 @interface UINavigationController (HBD)
 
-- (void)hbd_redirectToViewController:(UIViewController *)controller animated:(BOOL)animated;
+- (BOOL)hbd_redirectToViewController:(UIViewController *)controller animated:(BOOL)animated;
 
-- (void)hbd_redirectToViewController:(UIViewController *)controller target:(UIViewController *)target animated:(BOOL)animated;
+- (BOOL)hbd_redirectToViewController:(UIViewController *)controller target:(UIViewController *)target animated:(BOOL)animated;
 
 @end

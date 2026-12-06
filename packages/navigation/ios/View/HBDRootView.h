@@ -19,6 +19,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 - (void)prepareForSizeTransitionWithCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator;
 
+- (void)stopSurface;
 
 @end
 

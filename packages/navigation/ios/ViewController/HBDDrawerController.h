@@ -1,5 +1,7 @@
 #import <UIKit/UIKit.h>
 
+NS_ASSUME_NONNULL_BEGIN
+
 @interface HBDDrawerController : UIViewController
 
 @property(nonatomic, strong, readonly) UIViewController *contentController;
@@ -12,10 +14,18 @@
 
 - (void)openMenu;
 
+- (void)openMenuWithCompletion:(nullable dispatch_block_t)completion;
+
 - (void)closeMenu;
 
+- (void)closeMenuWithCompletion:(nullable dispatch_block_t)completion;
+
 - (void)toggleMenu;
+
+- (void)toggleMenuWithCompletion:(nullable dispatch_block_t)completion;
 
 - (BOOL)isMenuOpened;
 
 @end
+
+NS_ASSUME_NONNULL_END

@@ -30,6 +30,8 @@ typedef BOOL (^HBDSceneLifecycleReadyBlock)(BOOL flushLayout);
 - (void)viewDidLayoutSubviews;
 - (void)viewWillDisappearWithInteractiveTransition:(BOOL)interactive;
 - (void)viewDidDisappear;
+- (void)markCovered;
+- (void)syncVisibility;
 - (void)handleReload;
 - (void)markDestroyed;
 

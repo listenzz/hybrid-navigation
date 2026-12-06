@@ -12,41 +12,42 @@
     return @[@"toggleMenu", @"openMenu", @"closeMenu", @"setMenuInteractive"];
 }
 
+- (BOOL)handlesViewController:(UIViewController *)vc {
+    return [self isMemberOfClass:[HBDDrawerNavigator class]] && [vc isKindOfClass:[HBDDrawerController class]];
+}
+
 - (UIViewController *)viewControllerWithLayout:(NSDictionary *)layout {
-    NSDictionary *model = layout[self.name];
+    NSDictionary *model = [layout[self.name] isKindOfClass:[NSDictionary class]] ? layout[self.name] : nil;
     if (!model) {
         return nil;
     }
-    
-    NSArray *children = model[@"children"];
-    if (children.count < 2) {
+
+    NSArray *children = [model[@"children"] isKindOfClass:[NSArray class]] ? model[@"children"] : nil;
+    if (children.count < 2 || ![children[0] isKindOfClass:[NSDictionary class]] || ![children[1] isKindOfClass:[NSDictionary class]]) {
         return nil;
     }
-    
+
     UIViewController *content = [[HBDReactBridgeManager get] viewControllerWithLayout:children[0]];
     UIViewController *menu = [[HBDReactBridgeManager get] viewControllerWithLayout:children[1]];
-    
+
     if (!content || !menu) {
         return nil;
     }
 
     HBDDrawerController *drawer = [[HBDDrawerController alloc] initWithContentViewController:content menuViewController:menu];
-    NSDictionary *options = model[@"options"];
+    NSDictionary *options = [model[@"options"] isKindOfClass:[NSDictionary class]] ? model[@"options"] : nil;
 
     if (options) {
-        NSNumber *maxDrawerWidth = options[@"maxDrawerWidth"];
-        if (maxDrawerWidth) {
-            [drawer setMaxDrawerWidth:[maxDrawerWidth floatValue]];
+        if ([options[@"maxDrawerWidth"] isKindOfClass:[NSNumber class]]) {
+            [drawer setMaxDrawerWidth:[options[@"maxDrawerWidth"] floatValue]];
         }
 
-        NSNumber *minDrawerMargin = options[@"minDrawerMargin"];
-        if (minDrawerMargin) {
-            [drawer setMinDrawerMargin:[minDrawerMargin floatValue]];
+        if ([options[@"minDrawerMargin"] isKindOfClass:[NSNumber class]]) {
+            [drawer setMinDrawerMargin:[options[@"minDrawerMargin"] floatValue]];
         }
 
-        NSNumber *menuInteractive = options[@"menuInteractive"];
-        if (menuInteractive) {
-            drawer.menuInteractive = [menuInteractive boolValue];
+        if ([options[@"menuInteractive"] isKindOfClass:[NSNumber class]]) {
+            drawer.menuInteractive = [options[@"menuInteractive"] boolValue];
         }
     }
 
@@ -69,10 +70,11 @@
         [children addObject:menu];
     }
     return @{
-        @"layout": @"drawer",
+        @"layout": self.name,
         @"sceneId": drawer.hbd_sceneId,
         @"children": children,
         @"mode": [drawer hbd_mode],
+        @"menuOpened": @(drawer.isMenuOpened),
     };
 }
 
@@ -83,9 +85,9 @@
     
     HBDDrawerController *drawer = (HBDDrawerController *)vc;
     if (drawer.isMenuOpened) {
-        return [[HBDReactBridgeManager get] primaryViewControllerWithViewController:drawer.menuController];
+        return [[HBDReactBridgeManager get] primaryViewControllerInHierarchy:drawer.menuController];
     } else {
-        return [[HBDReactBridgeManager get] primaryViewControllerWithViewController:drawer.contentController];
+        return [[HBDReactBridgeManager get] primaryViewControllerInHierarchy:drawer.contentController];
     }
 }
 
@@ -97,25 +99,28 @@
     }
 
     if ([action isEqualToString:@"toggleMenu"]) {
-        [drawer toggleMenu];
-        completion(HBDDispatchResultOk());
+        [drawer toggleMenuWithCompletion:^{
+            completion(HBDDispatchResultOk());
+        }];
         return;
     }
     
     if ([action isEqualToString:@"openMenu"]) {
-        [drawer openMenu];
-        completion(HBDDispatchResultOk());
+        [drawer openMenuWithCompletion:^{
+            completion(HBDDispatchResultOk());
+        }];
         return;
     }
     
     if ([action isEqualToString:@"closeMenu"]) {
-        [drawer closeMenu];
-        completion(HBDDispatchResultOk());
+        [drawer closeMenuWithCompletion:^{
+            completion(HBDDispatchResultOk());
+        }];
         return;
     }
 
     if ([action isEqualToString:@"setMenuInteractive"]) {
-        drawer.menuInteractive = [extras[@"enabled"] boolValue];
+        drawer.menuInteractive = [extras[@"enabled"] isKindOfClass:[NSNumber class]] && [extras[@"enabled"] boolValue];
         completion(HBDDispatchResultOk());
         return;
     }

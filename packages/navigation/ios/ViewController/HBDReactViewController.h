@@ -6,10 +6,6 @@ NS_ASSUME_NONNULL_BEGIN
 
 - (void)signalFirstRenderComplete;
 
-- (BOOL)shouldPrewarmPush;
-
-- (BOOL)prepareForAnimatedPushInView:(UIView *)hostView timeout:(NSTimeInterval)timeout completion:(dispatch_block_t)completion;
-
 @end
 
 NS_ASSUME_NONNULL_END

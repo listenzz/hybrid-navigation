@@ -30,35 +30,25 @@
 
 - (instancetype)initWithOptions:(NSDictionary *)options {
     if (self = [super init]) {
-        _options = options ? [options copy] : @{};
+        _options = [options isKindOfClass:[NSDictionary class]] ? [options copy] : @{};
         HBDScreenOrientation parsedOrientation = HBDScreenOrientationFromString(_options[@"orientation"]);
         _defaultOrientation = parsedOrientation != HBDScreenOrientationUnspecified ? parsedOrientation : HBDScreenOrientationPortrait;
 
-        NSString *screenBackgroundColor = _options[@"screenBackgroundColor"];
-        if (screenBackgroundColor) {
-            _screenBackgroundColor = [HBDUtils colorWithHexString:screenBackgroundColor];
-        } else {
-            _screenBackgroundColor = UIColor.whiteColor;
-        }
+        NSString *screenBackgroundColor = [_options[@"screenBackgroundColor"] isKindOfClass:[NSString class]] ? _options[@"screenBackgroundColor"] : nil;
+        _screenBackgroundColor = (screenBackgroundColor ? [HBDUtils colorWithHexString:screenBackgroundColor] : nil) ?: UIColor.whiteColor;
 
         id injectInitialMetrics = _options[@"injectInitialMetrics"];
         _injectInitialMetrics = [injectInitialMetrics isKindOfClass:[NSNumber class]] ? [injectInitialMetrics boolValue] : NO;
 
-        id prewarmPush = _options[@"prewarmPush"];
-        _prewarmPush = [prewarmPush isKindOfClass:[NSNumber class]] ? [prewarmPush boolValue] : NO;
-
-        NSString *statusBarStyle = _options[@"statusBarStyle"];
-        if (statusBarStyle && [statusBarStyle isEqualToString:@"light-content"]) {
+        NSString *statusBarStyle = [_options[@"statusBarStyle"] isKindOfClass:[NSString class]] ? _options[@"statusBarStyle"] : nil;
+        if ([statusBarStyle isEqualToString:@"light-content"]) {
             _statusBarStyle = UIBarStyleBlack;
         } else {
             _statusBarStyle = UIBarStyleDefault;
         }
 
-        NSString *tabBarBackgroundColor = _options[@"tabBarBackgroundColor"];
-        if (!tabBarBackgroundColor) {
-            tabBarBackgroundColor = @"#FFFFFF";
-        }
-        self.tabBarBackgroundColor = [HBDUtils colorWithHexString:tabBarBackgroundColor];
+        NSString *tabBarBackgroundColor = [_options[@"tabBarBackgroundColor"] isKindOfClass:[NSString class]] ? _options[@"tabBarBackgroundColor"] : nil;
+        self.tabBarBackgroundColor = (tabBarBackgroundColor ? [HBDUtils colorWithHexString:tabBarBackgroundColor] : nil) ?: UIColor.whiteColor;
 
         NSDictionary *tabBarShadowImage = _options[@"tabBarShadowImage"];
         if ([tabBarShadowImage isKindOfClass:[NSDictionary class]]) {
@@ -66,29 +56,26 @@
             NSDictionary *imageItem = tabBarShadowImage[@"image"];
             NSString *color = tabBarShadowImage[@"color"];
             if ([imageItem isKindOfClass:[NSDictionary class]]) {
-                image = [HBDUtils UIImage:imageItem];
+                image = [HBDUtils UIImage:imageItem] ?: [UIImage new];
             } else if ([color isKindOfClass:[NSString class]]) {
-                image = [HBDUtils imageWithColor:[HBDUtils colorWithHexString:color]];
+                UIColor *parsed = [HBDUtils colorWithHexString:color];
+                if (parsed) {
+                    image = [HBDUtils imageWithColor:parsed];
+                }
             }
             self.tabBarShadowImage = image;
         }
 
-        NSString *tabBarItemSelectedColor = _options[@"tabBarItemSelectedColor"];
-        NSString *tabBarItemNormalColor = _options[@"tabBarItemNormalColor"];
-        if (!tabBarItemSelectedColor) {
-            tabBarItemSelectedColor = @"#FF5722";
-        }
-        if (!tabBarItemNormalColor) {
-            tabBarItemNormalColor = @"#666666";
-        }
-        self.tabBarItemSelectedColor = [HBDUtils colorWithHexString:tabBarItemSelectedColor];
-        self.tabBarItemNormalColor = [HBDUtils colorWithHexString:tabBarItemNormalColor];
+        NSString *tabBarItemSelectedColor = [_options[@"tabBarItemSelectedColor"] isKindOfClass:[NSString class]] ? _options[@"tabBarItemSelectedColor"] : nil;
+        NSString *tabBarItemNormalColor = [_options[@"tabBarItemNormalColor"] isKindOfClass:[NSString class]] ? _options[@"tabBarItemNormalColor"] : nil;
+        self.tabBarItemSelectedColor = (tabBarItemSelectedColor ? [HBDUtils colorWithHexString:tabBarItemSelectedColor] : nil)
+            ?: [HBDUtils colorWithHexString:@"#FF5722"];
+        self.tabBarItemNormalColor = (tabBarItemNormalColor ? [HBDUtils colorWithHexString:tabBarItemNormalColor] : nil)
+            ?: [HBDUtils colorWithHexString:@"#666666"];
 
-        NSString *tabBarBadgeColor = _options[@"tabBarBadgeColor"];
-        if (!tabBarBadgeColor) {
-            tabBarBadgeColor = @"#FF3B30";
-        }
-        self.tabBarBadgeColor = [HBDUtils colorWithHexString:tabBarBadgeColor];
+        NSString *tabBarBadgeColor = [_options[@"tabBarBadgeColor"] isKindOfClass:[NSString class]] ? _options[@"tabBarBadgeColor"] : nil;
+        self.tabBarBadgeColor = (tabBarBadgeColor ? [HBDUtils colorWithHexString:tabBarBadgeColor] : nil)
+            ?: [HBDUtils colorWithHexString:@"#FF3B30"];
     }
     return self;
 }
@@ -112,18 +99,19 @@
 
     tabBarAppearance.shadowImage = self.tabBarShadowImage;
     tabBarAppearance.stackedLayoutAppearance = tabBarItem;
-
-    tabBar.scrollEdgeAppearance = tabBarAppearance;
-    tabBar.standardAppearance = tabBarAppearance;
+    tabBarAppearance.inlineLayoutAppearance = tabBarItem;
+    tabBarAppearance.compactInlineLayoutAppearance = tabBarItem;
 
     if (self.tabBarBackgroundColor) {
         if (@available(iOS 26.0, *)) {
             //
         } else {
-            tabBar.standardAppearance.backgroundImage = [HBDUtils imageWithColor:self.tabBarBackgroundColor];
-            tabBar.scrollEdgeAppearance.backgroundImage = [HBDUtils imageWithColor:self.tabBarBackgroundColor];
+            tabBarAppearance.backgroundImage = [HBDUtils imageWithColor:self.tabBarBackgroundColor];
         }
     }
+
+    tabBar.standardAppearance = tabBarAppearance;
+    tabBar.scrollEdgeAppearance = tabBarAppearance;
 
     if (self.tabBarShadowImage) {
         [tabBar setShadowImage:self.tabBarShadowImage];

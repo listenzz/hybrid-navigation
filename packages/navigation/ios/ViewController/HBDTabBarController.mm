@@ -2,6 +2,7 @@
 
 #import "HBDFadeAnimation.h"
 #import "HBDGlobalStyle.h"
+#import "HBDReactBridgeManager.h"
 #import "HBDReactViewController.h"
 #import "HBDUtils.h"
 #import "UIViewController+HBD.h"
@@ -55,10 +56,22 @@
 }
 
 - (void)setTabItem:(NSArray<NSDictionary *> *)options {
-    for (NSDictionary *option in options) {
-        NSUInteger index = [option[@"index"] isKindOfClass:NSNumber.class]
-            ? [option[@"index"] unsignedIntegerValue] : [[self tabKeys] indexOfObject:option[@"key"] ?: @""];
-        if (index >= self.viewControllers.count) {
+    if (![options isKindOfClass:[NSArray class]]) {
+        return;
+    }
+    for (id rawOption in options) {
+        if (![rawOption isKindOfClass:[NSDictionary class]]) {
+            continue;
+        }
+        NSDictionary *option = (NSDictionary *)rawOption;
+        NSUInteger index = NSNotFound;
+        if ([option[@"index"] isKindOfClass:NSNumber.class]) {
+            NSInteger signedIndex = [option[@"index"] integerValue];
+            index = signedIndex >= 0 ? (NSUInteger)signedIndex : NSNotFound;
+        } else if ([option[@"key"] isKindOfClass:NSString.class]) {
+            index = [[self tabKeys] indexOfObject:option[@"key"]];
+        }
+        if (index == NSNotFound || index >= self.viewControllers.count) {
             continue;
         }
         UIViewController *tab = self.viewControllers[index];
@@ -79,58 +92,79 @@
 }
 
 - (void)updateTabBar:(NSDictionary *)options {
+    if (![options isKindOfClass:[NSDictionary class]]) {
+        return;
+    }
     UITabBar *tabBar = self.tabBar;
-    NSString *tabBarBackgroundColor = options[@"tabBarBackgroundColor"];
+    UITabBarAppearance *standardAppearance = [tabBar.standardAppearance copy] ?: [UITabBarAppearance new];
+    UITabBarAppearance *scrollEdgeAppearance = [tabBar.scrollEdgeAppearance copy] ?: [standardAppearance copy];
+
+    NSString *tabBarBackgroundColor = [options[@"tabBarBackgroundColor"] isKindOfClass:[NSString class]] ? options[@"tabBarBackgroundColor"] : nil;
     if (tabBarBackgroundColor) {
-        if (@available(iOS 26.0, *)) {
-            //
-        } else {
-            [tabBar standardAppearance].backgroundImage = [HBDUtils imageWithColor:[HBDUtils colorWithHexString:tabBarBackgroundColor]];
-            [tabBar scrollEdgeAppearance].backgroundImage = [HBDUtils imageWithColor:[HBDUtils colorWithHexString:tabBarBackgroundColor]];
+        UIColor *bgColor = [HBDUtils colorWithHexString:tabBarBackgroundColor];
+        if (bgColor) {
+            if (@available(iOS 26.0, *)) {
+                //
+            } else {
+                UIImage *bgImage = [HBDUtils imageWithColor:bgColor];
+                standardAppearance.backgroundImage = bgImage;
+                scrollEdgeAppearance.backgroundImage = bgImage;
+            }
         }
     }
 
-    NSDictionary *tabBarShadowImage = options[@"tabBarShadowImage"];
-    if (RCTNilIfNull(tabBarShadowImage)) {
+    NSDictionary *tabBarShadowImage = [options[@"tabBarShadowImage"] isKindOfClass:[NSDictionary class]] ? options[@"tabBarShadowImage"] : nil;
+    if (tabBarShadowImage) {
         UIImage *image = [UIImage new];
-        NSDictionary *imageItem = tabBarShadowImage[@"image"];
-        NSString *color = tabBarShadowImage[@"color"];
+        NSDictionary *imageItem = [tabBarShadowImage[@"image"] isKindOfClass:[NSDictionary class]] ? tabBarShadowImage[@"image"] : nil;
+        NSString *color = [tabBarShadowImage[@"color"] isKindOfClass:[NSString class]] ? tabBarShadowImage[@"color"] : nil;
         if (imageItem) {
-            image = [HBDUtils UIImage:imageItem];
+            image = [HBDUtils UIImage:imageItem] ?: [UIImage new];
         } else if (color) {
-            image = [HBDUtils imageWithColor:[HBDUtils colorWithHexString:color]];
+            UIColor *parsed = [HBDUtils colorWithHexString:color];
+            if (parsed) {
+                image = [HBDUtils imageWithColor:parsed];
+            }
         }
+        standardAppearance.shadowImage = image;
+        scrollEdgeAppearance.shadowImage = image;
         tabBar.shadowImage = image;
     }
 
-    NSString *tabBarItemSelectedColor = options[@"tabBarItemSelectedColor"];
-    NSString *tabBarItemNormalColor = options[@"tabBarItemNormalColor"];
+    NSString *tabBarItemSelectedColor = [options[@"tabBarItemSelectedColor"] isKindOfClass:[NSString class]] ? options[@"tabBarItemSelectedColor"] : nil;
+    NSString *tabBarItemNormalColor = [options[@"tabBarItemNormalColor"] isKindOfClass:[NSString class]] ? options[@"tabBarItemNormalColor"] : nil;
 
-    if (tabBarItemSelectedColor) {
-        if (!tabBarItemNormalColor) {
-            tabBarItemNormalColor = @"#666666";
-        }
+    if (tabBarItemSelectedColor || tabBarItemNormalColor) {
+        UITabBarItemAppearance *existingItem = standardAppearance.stackedLayoutAppearance;
+        HBDGlobalStyle *style = [self hbd_globalStyle];
+        UIColor *parsedNormal = tabBarItemNormalColor ? [HBDUtils colorWithHexString:tabBarItemNormalColor] : nil;
+        UIColor *parsedSelected = tabBarItemSelectedColor ? [HBDUtils colorWithHexString:tabBarItemSelectedColor] : nil;
+        UIColor *normalColor = parsedNormal ?: existingItem.normal.iconColor ?: style.tabBarItemNormalColor;
+        UIColor *selectedColor = parsedSelected ?: existingItem.selected.iconColor ?: style.tabBarItemSelectedColor;
         UITabBarItemAppearance *tabBarItem = [UITabBarItemAppearance new];
         tabBarItem.normal.titleTextAttributes = @{
-            NSForegroundColorAttributeName: [HBDUtils colorWithHexString:tabBarItemNormalColor],
+            NSForegroundColorAttributeName: normalColor,
         };
-        tabBarItem.normal.iconColor = [HBDUtils colorWithHexString:tabBarItemNormalColor];
+        tabBarItem.normal.iconColor = normalColor;
         tabBarItem.selected.titleTextAttributes = @{
-            NSForegroundColorAttributeName: [HBDUtils colorWithHexString:tabBarItemSelectedColor],
+            NSForegroundColorAttributeName: selectedColor,
         };
-        tabBarItem.selected.iconColor = [HBDUtils colorWithHexString:tabBarItemSelectedColor];
-        tabBar.standardAppearance.stackedLayoutAppearance = tabBarItem;
-        tabBar.scrollEdgeAppearance.stackedLayoutAppearance = tabBarItem;
+        tabBarItem.selected.iconColor = selectedColor;
+        standardAppearance.stackedLayoutAppearance = tabBarItem;
+        standardAppearance.inlineLayoutAppearance = tabBarItem;
+        standardAppearance.compactInlineLayoutAppearance = tabBarItem;
+        scrollEdgeAppearance.stackedLayoutAppearance = tabBarItem;
+        scrollEdgeAppearance.inlineLayoutAppearance = tabBarItem;
+        scrollEdgeAppearance.compactInlineLayoutAppearance = tabBarItem;
     }
 
-    for (UIViewController *tab in self.childViewControllers) {
+    tabBar.standardAppearance = standardAppearance;
+    tabBar.scrollEdgeAppearance = scrollEdgeAppearance;
+
+    for (UIViewController *tab in self.viewControllers) {
         HBDViewController *hbdvc = [self tabViewController:tab];
         [hbdvc applyTabBarOptions:hbdvc.options];
     }
-}
-
-- (void)hbd_didReceiveResultCode:(NSInteger)resultCode resultData:(NSDictionary *)data requestCode:(NSInteger)requestCode {
-    [super hbd_didReceiveResultCode:resultCode resultData:data requestCode:requestCode];
 }
 
 - (void)setSelectedIndex:(NSUInteger)selectedIndex {

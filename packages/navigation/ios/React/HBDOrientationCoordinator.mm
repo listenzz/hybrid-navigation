@@ -123,7 +123,7 @@ HBDScreenOrientation HBDScreenOrientationFromString(NSString * _Nullable value) 
             return [self resolvedOrientationForViewController:(HBDViewController *)presenting visited:visited];
         }
         if (presenting && presenting != modalVC && presenting != modalContainer) {
-            HBDViewController *primary = [[HBDReactBridgeManager get] primaryViewControllerWithViewController:presenting];
+            HBDViewController *primary = [[HBDReactBridgeManager get] primaryViewControllerInHierarchy:presenting];
             if (primary && primary != modalVC && ![visited containsObject:primary]) {
                 return [self resolvedOrientationForViewController:primary visited:visited];
             }
@@ -132,7 +132,7 @@ HBDScreenOrientation HBDScreenOrientationFromString(NSString * _Nullable value) 
 
     UIViewController *presentingVC = modalContainer.presentingViewController ?: modalVC.presentingViewController;
     if (presentingVC && presentingVC != modalVC && presentingVC != modalContainer) {
-        HBDViewController *primary = [[HBDReactBridgeManager get] primaryViewControllerWithViewController:presentingVC];
+        HBDViewController *primary = [[HBDReactBridgeManager get] primaryViewControllerInHierarchy:presentingVC];
         if (primary && primary != modalVC && ![visited containsObject:primary]) {
             return [self resolvedOrientationForViewController:primary visited:visited];
         }
@@ -150,6 +150,17 @@ HBDScreenOrientation HBDScreenOrientationFromString(NSString * _Nullable value) 
 
 - (void)applyOrientationForViewController:(HBDViewController *)viewController
                        allowDeferredModal:(BOOL)allowDeferredModal {
+    if (!viewController) {
+        return;
+    }
+    HBDViewController *primary = [[HBDReactBridgeManager get] primaryViewController];
+    if (primary != nil && primary != viewController && !primary.isBeingDismissed) {
+        if ([self modalContainerForViewController:primary] != nil && primary.screenOrientation == HBDScreenOrientationUnspecified) {
+            [self applyOrientationForViewController:primary allowDeferredModal:allowDeferredModal];
+        }
+        return;
+    }
+
     UIWindow *window = [self windowForViewController:viewController];
     UIWindowScene *windowScene = [self windowSceneForViewController:viewController window:window];
     if (!windowScene) {
@@ -248,7 +259,19 @@ HBDScreenOrientation HBDScreenOrientationFromString(NSString * _Nullable value) 
     if (!viewController.isViewLoaded || !viewController.view.window) {
         return;
     }
-    [self applyOrientationForViewController:viewController];
+    HBDViewController *primary = [[HBDReactBridgeManager get] primaryViewController];
+    if (!primary) {
+        [self applyOrientationForViewController:viewController];
+        return;
+    }
+    if (primary == viewController) {
+        [self applyOrientationForViewController:viewController];
+        return;
+    }
+    // If a transparent modal on top inherits orientation from the underlying scene, re-apply on the modal primary.
+    if ([self modalContainerForViewController:primary] != nil && primary.screenOrientation == HBDScreenOrientationUnspecified) {
+        [self applyOrientationForViewController:primary];
+    }
 }
 
 - (BOOL)isWindowOrientationCompatibleForViewController:(HBDViewController *)viewController window:(UIWindow *)window {

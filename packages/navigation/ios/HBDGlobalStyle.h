@@ -11,7 +11,6 @@ NS_ASSUME_NONNULL_BEGIN
 
 @property(nonatomic, strong, readonly) UIColor *screenBackgroundColor;
 @property(nonatomic, assign, readonly) BOOL injectInitialMetrics;
-@property(nonatomic, assign, readonly) BOOL prewarmPush;
 @property(nonatomic, assign, readonly) UIBarStyle statusBarStyle;
 @property(nonatomic, strong, readonly) UIColor *tabBarBackgroundColor;
 @property(nonatomic, strong, readonly, nullable) UIImage *tabBarShadowImage;

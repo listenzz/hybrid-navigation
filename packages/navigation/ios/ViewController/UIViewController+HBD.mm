@@ -2,6 +2,7 @@
 
 #import "HBDGlobalStyle.h"
 #import "HBDNavigationController.h"
+#import "HBDOrientationCoordinator.h"
 #import "HBDReactBridgeManager.h"
 #import "HBDReactViewController.h"
 #import "HBDTabBarController.h"
@@ -9,6 +10,16 @@
 #import <objc/runtime.h>
 
 #import <React/RCTLog.h>
+
+static const void *kHBDSuppressDismissResultKey = &kHBDSuppressDismissResultKey;
+
+static BOOL HBDIsOverContextModal(UIViewController * _Nullable vc) {
+    if (!vc || [vc isKindOfClass:[UIAlertController class]]) {
+        return NO;
+    }
+    UIModalPresentationStyle style = vc.modalPresentationStyle;
+    return style == UIModalPresentationOverFullScreen || style == UIModalPresentationOverCurrentContext;
+}
 
 static BOOL HBDIsManagedViewController(UIViewController * _Nullable vc) {
     if (!vc) {
@@ -20,7 +31,7 @@ static BOOL HBDIsManagedViewController(UIViewController * _Nullable vc) {
         [vc isKindOfClass:[HBDDrawerController class]]) {
         return YES;
     }
-    return objc_getAssociatedObject(vc, @selector(hbd_presentingSceneId)) != nil;
+    return [[HBDReactBridgeManager get] hasRegisteredLayoutForViewController:vc];
 }
 
 @implementation UIViewController (HBD)
@@ -35,11 +46,110 @@ static BOOL HBDIsManagedViewController(UIViewController * _Nullable vc) {
 }
 
 - (void)hbd_presentViewController:(UIViewController *)viewController animated:(BOOL)animated completion:(void (^)(void))completion {
-    if ((HBDIsManagedViewController(self) || HBDIsManagedViewController(viewController)) &&
+    BOOL isManaged = HBDIsManagedViewController(viewController);
+    if ((isManaged || viewController.hbd_requestCode != 0) &&
         viewController.hbd_presentingSceneId.length == 0) {
         viewController.hbd_presentingSceneId = self.hbd_sceneId;
     }
+    HBDViewController *covered = nil;
+    if (isManaged && HBDIsOverContextModal(viewController) && self.viewIfLoaded.window != nil && self.presentedViewController == nil) {
+        covered = [[HBDReactBridgeManager get] primaryViewControllerInHierarchy:self];
+        if (covered) {
+            [covered.lifecycleStateMachine markCovered];
+        }
+    }
     [self hbd_presentViewController:viewController animated:animated completion:completion];
+    if (covered && viewController.presentingViewController == nil) {
+        [covered.lifecycleStateMachine syncVisibility];
+    }
+}
+
+- (UIViewController *)hbd_modalHostViewController {
+    UIViewController *host = self;
+    while (host.parentViewController != nil) {
+        host = host.parentViewController;
+    }
+    return host;
+}
+
+- (BOOL)hbd_isCoveredByPresentation {
+    UIViewController *host = [self hbd_modalHostViewController];
+    UIViewController *presented = host.presentedViewController;
+    return presented != nil && !presented.isBeingDismissed && ![presented isKindOfClass:[UIAlertController class]];
+}
+
+- (BOOL)hbd_isCoveredInContainers {
+    UIViewController *child = self;
+    UIViewController *parent = child.parentViewController;
+    while (parent != nil) {
+        if ([parent isKindOfClass:[UINavigationController class]]) {
+            UINavigationController *nav = (UINavigationController *)parent;
+            if (nav.topViewController != nil && nav.topViewController != child) {
+                return YES;
+            }
+        } else if ([parent isKindOfClass:[UITabBarController class]]) {
+            UITabBarController *tabs = (UITabBarController *)parent;
+            if (tabs.selectedViewController != nil && tabs.selectedViewController != child) {
+                return YES;
+            }
+        } else if ([parent isKindOfClass:[HBDDrawerController class]]) {
+            HBDDrawerController *drawer = (HBDDrawerController *)parent;
+            if (drawer.isMenuOpened) {
+                if (child == drawer.contentController) {
+                    return YES;
+                }
+            } else {
+                if (child == drawer.menuController) {
+                    return YES;
+                }
+            }
+        }
+        child = parent;
+        parent = child.parentViewController;
+    }
+    return NO;
+}
+
+- (void)hbd_collectLeafSceneIdsInto:(NSMutableArray<NSString *> *)out visited:(NSMutableSet<UIViewController *> *)visited {
+    if ([visited containsObject:self]) {
+        return;
+    }
+    [visited addObject:self];
+    if ([self isKindOfClass:[HBDViewController class]]) {
+        [out addObject:self.hbd_sceneId];
+        return;
+    }
+    if ([self isKindOfClass:[HBDDrawerController class]]) {
+        HBDDrawerController *drawer = (HBDDrawerController *)self;
+        [drawer.menuController hbd_collectLeafSceneIdsInto:out visited:visited];
+        [drawer.contentController hbd_collectLeafSceneIdsInto:out visited:visited];
+        return;
+    }
+    NSArray<UIViewController *> *children = self.childViewControllers;
+    for (NSInteger i = (NSInteger)children.count - 1; i >= 0; i--) {
+        [children[(NSUInteger)i] hbd_collectLeafSceneIdsInto:out visited:visited];
+    }
+}
+
+- (NSArray<NSString *> *)hbd_collectLeafSceneIds {
+    NSMutableArray<NSString *> *result = [NSMutableArray array];
+    [self hbd_collectLeafSceneIdsInto:result visited:[NSMutableSet set]];
+    return result;
+}
+
+- (BOOL)hbd_isCoveredByOverContextModal {
+    UIViewController *current = self;
+    while (current != nil) {
+        UIViewController *presented = current.presentedViewController;
+        if (presented &&
+            !presented.isBeingDismissed &&
+            HBDIsManagedViewController(presented) &&
+            HBDIsOverContextModal(presented)) {
+            return YES;
+        }
+        current = current.parentViewController;
+    }
+    return NO;
 }
 
 - (BOOL)hbd_canPresentViewController {
@@ -56,6 +166,29 @@ static BOOL HBDIsManagedViewController(UIViewController * _Nullable vc) {
     return YES;
 }
 
++ (UIViewController *)hbd_resolveResultCarrier:(UIViewController *)carrier {
+    if (!carrier || carrier.hbd_hasLocalResult) {
+        return carrier;
+    }
+    HBDViewController *primary = [[HBDReactBridgeManager get] primaryViewControllerInHierarchy:carrier];
+    if (primary && primary != carrier && primary.hbd_hasLocalResult) {
+        return primary;
+    }
+    return carrier;
+}
+
+- (void)hbd_dismissForRootResetAnimated:(BOOL)animated completion:(void (^)(void))completion {
+    objc_setAssociatedObject(self, kHBDSuppressDismissResultKey, @YES, OBJC_ASSOCIATION_COPY_NONATOMIC);
+    [self dismissViewControllerAnimated:animated completion:completion];
+}
+
++ (void)hbd_markPresentedChainDestroyed:(NSArray<UIViewController *> *)presentedChain {
+    NSMutableSet<UIViewController *> *visited = [NSMutableSet set];
+    for (NSInteger i = (NSInteger)presentedChain.count - 1; i >= 0; i--) {
+        [presentedChain[(NSUInteger)i] hbd_markDestroyedRecursivelyWithVisited:visited];
+    }
+}
+
 - (void)hbd_dismissViewControllerAnimated:(BOOL)animated completion:(void (^)(void))completion {
     UIViewController *presented = self.presentedViewController;
     UIViewController *presenting = presented.presentingViewController;
@@ -64,52 +197,139 @@ static BOOL HBDIsManagedViewController(UIViewController * _Nullable vc) {
         presented = presenting.presentedViewController;
     }
 
-    BOOL shouldDispatchResult = presented != nil &&
+    NSMutableArray<UIViewController *> *presentedChain = [NSMutableArray array];
+    UIViewController *cursor = presented;
+    while (cursor != nil && ![presentedChain containsObject:cursor]) {
+        [presentedChain addObject:cursor];
+        cursor = cursor.presentedViewController;
+    }
+
+    BOOL suppressResult = [objc_getAssociatedObject(self, kHBDSuppressDismissResultKey) boolValue] ||
+        (presented != nil && [objc_getAssociatedObject(presented, kHBDSuppressDismissResultKey) boolValue]);
+    if (suppressResult) {
+        objc_setAssociatedObject(self, kHBDSuppressDismissResultKey, nil, OBJC_ASSOCIATION_COPY_NONATOMIC);
+        if (presented != nil) {
+            objc_setAssociatedObject(presented, kHBDSuppressDismissResultKey, nil, OBJC_ASSOCIATION_COPY_NONATOMIC);
+        }
+    }
+
+    BOOL shouldHandleDismiss = presented != nil &&
         presenting != nil &&
         ![presented isKindOfClass:[UIAlertController class]] &&
         (HBDIsManagedViewController(presented) || presented.hbd_requestCode != 0);
 
-    if (!shouldDispatchResult) {
+    if (!shouldHandleDismiss) {
+        if (suppressResult && presentedChain.count > 0) {
+            [self hbd_dismissViewControllerAnimated:animated completion:^{
+                if (presented.presentingViewController == nil) {
+                    [UIViewController hbd_markPresentedChainDestroyed:presentedChain];
+                }
+                if (completion) {
+                    completion();
+                }
+            }];
+            return;
+        }
         [self hbd_dismissViewControllerAnimated:animated completion:completion];
         return;
     }
 
     [self hbd_dismissViewControllerAnimated:animated completion:^{
+        if (presented.presentingViewController == nil) {
+            if (!suppressResult) {
+                UIViewController *resultCarrier = [UIViewController hbd_resolveResultCarrier:presented];
+                NSInteger requestCode = presented.hbd_requestCode;
+                NSInteger resultCode = resultCarrier.hbd_resultCode;
+                NSDictionary *resultData = resultCarrier.hbd_resultData;
+
+                BOOL consumed = presented.hbd_presentingSceneId.length > 0 &&
+                    [UIViewController hbd_dispatchResult:presenting
+                                             requestCode:requestCode
+                                              resultCode:resultCode
+                                              resultData:resultData
+                                                 sceneId:presented.hbd_presentingSceneId];
+                if (!consumed) {
+                    [presenting hbd_didReceiveResultCode:resultCode
+                                              resultData:resultData
+                                             requestCode:requestCode];
+                }
+            }
+
+            [UIViewController hbd_markPresentedChainDestroyed:presentedChain];
+            if (!suppressResult && HBDIsManagedViewController(presented) && HBDIsOverContextModal(presented)) {
+                HBDViewController *revealed = [[HBDReactBridgeManager get] primaryViewControllerInHierarchy:presenting];
+                if (revealed) {
+                    [revealed.lifecycleStateMachine syncVisibility];
+                    [[HBDOrientationCoordinator shared] applyOrientationForViewController:revealed];
+                }
+            }
+        }
+
         if (completion) {
             completion();
-        }
-
-        if (presented.presentingViewController != nil) {
-            return;
-        }
-
-        BOOL consumed = presented.hbd_presentingSceneId.length > 0 &&
-            [UIViewController hbd_dispatchResult:presenting presented:presented sceneId:presented.hbd_presentingSceneId];
-        if (!consumed) {
-            [presenting hbd_didReceiveResultCode:presented.hbd_resultCode
-                                      resultData:presented.hbd_resultData
-                                     requestCode:presented.hbd_requestCode];
         }
     }];
 }
 
-+ (BOOL)hbd_dispatchResult:(UIViewController *)presenting presented:(UIViewController *)presented sceneId:(NSString *)sceneId {
++ (BOOL)hbd_dispatchResult:(UIViewController *)presenting
+               requestCode:(NSInteger)requestCode
+                resultCode:(NSInteger)resultCode
+                resultData:(nullable NSDictionary *)resultData
+                   sceneId:(NSString *)sceneId {
     if ([sceneId isEqualToString:presenting.hbd_sceneId]) {
-        [presenting hbd_didReceiveResultCode:presented.hbd_resultCode
-                                  resultData:presented.hbd_resultData
-                                 requestCode:presented.hbd_requestCode];
+        [presenting hbd_didReceiveResultCode:resultCode
+                                  resultData:resultData
+                                 requestCode:requestCode];
         return YES;
     }
 
     NSArray<UIViewController *> *children = presenting.childViewControllers;
     for (UIViewController *vc in children) {
-        BOOL consumed = [self hbd_dispatchResult:vc presented:presented sceneId:sceneId];
+        BOOL consumed = [self hbd_dispatchResult:vc
+                                     requestCode:requestCode
+                                      resultCode:resultCode
+                                      resultData:resultData
+                                         sceneId:sceneId];
         if (consumed) {
             return YES;
         }
     }
 
     return NO;
+}
+
+- (void)hbd_markDestroyedRecursively {
+    [self hbd_markDestroyedRecursivelyWithVisited:[NSMutableSet set]];
+}
+
+- (void)hbd_markDestroyedRecursivelyWithVisited:(NSMutableSet<UIViewController *> *)visited {
+    if ([visited containsObject:self]) {
+        return;
+    }
+    [visited addObject:self];
+
+    UIViewController *presented = self.presentedViewController;
+    if (presented && presented != self) {
+        [presented hbd_markDestroyedRecursivelyWithVisited:visited];
+    }
+
+    if ([self isKindOfClass:[HBDDrawerController class]]) {
+        HBDDrawerController *drawer = (HBDDrawerController *)self;
+        if (drawer.contentController) {
+            [drawer.contentController hbd_markDestroyedRecursivelyWithVisited:visited];
+        }
+        if (drawer.menuController) {
+            [drawer.menuController hbd_markDestroyedRecursivelyWithVisited:visited];
+        }
+    }
+
+    for (UIViewController *child in [self.childViewControllers copy]) {
+        [child hbd_markDestroyedRecursivelyWithVisited:visited];
+    }
+
+    if ([self isKindOfClass:[HBDViewController class]]) {
+        [(HBDViewController *)self markSceneDestroyed];
+    }
 }
 
 - (NSString *)hbd_sceneId {
@@ -119,6 +339,18 @@ static BOOL HBDIsManagedViewController(UIViewController * _Nullable vc) {
         objc_setAssociatedObject(self, @selector(hbd_sceneId), obj, OBJC_ASSOCIATION_COPY_NONATOMIC);
     }
     return obj;
+}
+
+- (nullable NSString *)hbd_existingSceneId {
+    return objc_getAssociatedObject(self, @selector(hbd_sceneId));
+}
+
+- (nullable NSString *)hbd_layout {
+    return objc_getAssociatedObject(self, _cmd);
+}
+
+- (void)setHbd_layout:(nullable NSString *)layout {
+    objc_setAssociatedObject(self, @selector(hbd_layout), layout, OBJC_ASSOCIATION_COPY_NONATOMIC);
 }
 
 - (UIBarStyle)hbd_barStyle {
@@ -151,20 +383,22 @@ static BOOL HBDIsManagedViewController(UIViewController * _Nullable vc) {
     objc_setAssociatedObject(self, @selector(hbd_backInteractive), @(interactive), OBJC_ASSOCIATION_COPY_NONATOMIC);
 }
 
-- (BOOL)hbd_beforeRemoveEnabled {
+- (BOOL)hbd_interceptBackPop {
     id obj = objc_getAssociatedObject(self, _cmd);
     return obj ? [obj boolValue] : NO;
 }
 
-- (void)setHbd_beforeRemoveEnabled:(BOOL)enabled {
-    objc_setAssociatedObject(self, @selector(hbd_beforeRemoveEnabled), @(enabled), OBJC_ASSOCIATION_COPY_NONATOMIC);
+- (void)setHbd_interceptBackPop:(BOOL)enabled {
+    objc_setAssociatedObject(self, @selector(hbd_interceptBackPop), @(enabled), OBJC_ASSOCIATION_COPY_NONATOMIC);
+}
+
+- (BOOL)hbd_hasLocalResult {
+    id obj = objc_getAssociatedObject(self, _cmd);
+    return obj ? [obj boolValue] : NO;
 }
 
 - (void)setHbd_resultCode:(NSInteger)resultCode {
-    UIViewController *presenting = self.presentingViewController;
-    if (presenting) {
-        objc_setAssociatedObject(presenting.presentedViewController, @selector(hbd_resultCode), @(resultCode), OBJC_ASSOCIATION_COPY_NONATOMIC);
-    }
+    objc_setAssociatedObject(self, @selector(hbd_hasLocalResult), @YES, OBJC_ASSOCIATION_COPY_NONATOMIC);
     objc_setAssociatedObject(self, @selector(hbd_resultCode), @(resultCode), OBJC_ASSOCIATION_COPY_NONATOMIC);
 }
 
@@ -174,10 +408,7 @@ static BOOL HBDIsManagedViewController(UIViewController * _Nullable vc) {
 }
 
 - (void)setHbd_resultData:(NSDictionary *)data {
-    UIViewController *presenting = self.presentingViewController;
-    if (presenting) {
-        objc_setAssociatedObject(presenting.presentedViewController, @selector(hbd_resultData), data, OBJC_ASSOCIATION_COPY_NONATOMIC);
-    }
+    objc_setAssociatedObject(self, @selector(hbd_hasLocalResult), @YES, OBJC_ASSOCIATION_COPY_NONATOMIC);
     objc_setAssociatedObject(self, @selector(hbd_resultData), data, OBJC_ASSOCIATION_COPY_NONATOMIC);
 }
 
@@ -195,13 +426,19 @@ static BOOL HBDIsManagedViewController(UIViewController * _Nullable vc) {
 }
 
 - (void)hbd_setLocalResultCode:(NSInteger)resultCode resultData:(NSDictionary *)data {
+    objc_setAssociatedObject(self, @selector(hbd_hasLocalResult), @YES, OBJC_ASSOCIATION_COPY_NONATOMIC);
     objc_setAssociatedObject(self, @selector(hbd_resultCode), @(resultCode), OBJC_ASSOCIATION_COPY_NONATOMIC);
     objc_setAssociatedObject(self, @selector(hbd_resultData), data, OBJC_ASSOCIATION_COPY_NONATOMIC);
 }
 
+- (void)hbd_restoreLocalResult:(BOOL)hasLocalResult resultCode:(NSInteger)resultCode resultData:(NSDictionary *)data {
+    objc_setAssociatedObject(self, @selector(hbd_hasLocalResult), hasLocalResult ? @YES : nil, OBJC_ASSOCIATION_COPY_NONATOMIC);
+    objc_setAssociatedObject(self, @selector(hbd_resultCode), hasLocalResult ? @(resultCode) : nil, OBJC_ASSOCIATION_COPY_NONATOMIC);
+    objc_setAssociatedObject(self, @selector(hbd_resultData), hasLocalResult ? data : nil, OBJC_ASSOCIATION_COPY_NONATOMIC);
+}
+
 - (void)hbd_setResultCode:(NSInteger)resultCode resultData:(NSDictionary *)data {
-    self.hbd_resultCode = resultCode;
-    self.hbd_resultData = data;
+    [self hbd_setLocalResultCode:resultCode resultData:data];
 }
 
 - (NSString *)hbd_presentingSceneId {
@@ -210,6 +447,14 @@ static BOOL HBDIsManagedViewController(UIViewController * _Nullable vc) {
 
 - (void)setHbd_presentingSceneId:(NSString *)presentingSceneId {
     objc_setAssociatedObject(self, @selector(hbd_presentingSceneId), presentingSceneId, OBJC_ASSOCIATION_COPY_NONATOMIC);
+}
+
+- (NSString *)hbd_pushCallerSceneId {
+    return objc_getAssociatedObject(self, _cmd);
+}
+
+- (void)setHbd_pushCallerSceneId:(NSString *)pushCallerSceneId {
+    objc_setAssociatedObject(self, @selector(hbd_pushCallerSceneId), pushCallerSceneId, OBJC_ASSOCIATION_COPY_NONATOMIC);
 }
 
 - (void)hbd_didReceiveResultCode:(NSInteger)resultCode resultData:(NSDictionary *)data requestCode:(NSInteger)requestCode {
@@ -226,9 +471,18 @@ static BOOL HBDIsManagedViewController(UIViewController * _Nullable vc) {
     }
 
     if ([self isKindOfClass:[HBDDrawerController class]]) {
-        UIViewController *child = ((HBDDrawerController *)self).contentController;
+        HBDDrawerController *drawer = (HBDDrawerController *)self;
+        UIViewController *child = drawer.isMenuOpened ? drawer.menuController : drawer.contentController;
         [child hbd_didReceiveResultCode:resultCode resultData:data requestCode:requestCode];
         return;
+    }
+
+    if (![self isKindOfClass:[HBDViewController class]]) {
+        HBDViewController *primary = [[HBDReactBridgeManager get] primaryViewControllerInHierarchy:self];
+        if (primary && primary != self) {
+            [primary hbd_didReceiveResultCode:resultCode resultData:data requestCode:requestCode];
+            return;
+        }
     }
 
     NSArray *children = self.childViewControllers;
@@ -253,13 +507,17 @@ static BOOL HBDIsManagedViewController(UIViewController * _Nullable vc) {
 }
 
 - (NSString *)hbd_mode {
-    if (self.modalPresentationStyle == UIModalPresentationOverFullScreen) {
-        return @"modal";
-    } else if (self.presentingViewController != nil) {
-        return @"present";
-    } else {
-        return @"normal";
+    UIViewController *current = self;
+    while (current != nil) {
+        if (current.modalPresentationStyle == UIModalPresentationOverFullScreen) {
+            return @"modal";
+        }
+        current = current.parentViewController;
     }
+    if (self.presentingViewController != nil) {
+        return @"present";
+    }
+    return @"normal";
 }
 
 - (HBDGlobalStyle *)hbd_globalStyle {

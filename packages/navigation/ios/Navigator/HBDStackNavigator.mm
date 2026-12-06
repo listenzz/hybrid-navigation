@@ -1,14 +1,10 @@
 #import "HBDStackNavigator.h"
 
-#import "HBDGlobalStyle.h"
 #import "HBDNavigationController.h"
 #import "HBDReactBridgeManager.h"
-#import "HBDReactViewController.h"
 #import "UINavigationController+HBD.h"
 
 #import <React/RCTLog.h>
-
-static const NSTimeInterval HBDPushPrewarmTimeoutSeconds = 0.18;
 
 @implementation HBDStackNavigator
 
@@ -17,11 +13,15 @@ static const NSTimeInterval HBDPushPrewarmTimeoutSeconds = 0.18;
 }
 
 - (NSArray<NSString *> *)supportActions {
-    return @[@"push", @"pushLayout", @"pop", @"popTo", @"popToRoot", @"redirectTo"];
+    return @[@"push", @"pop", @"popTo", @"popToRoot", @"redirectTo"];
+}
+
+- (BOOL)handlesViewController:(UIViewController *)vc {
+    return [self isMemberOfClass:[HBDStackNavigator class]] && [vc isKindOfClass:[HBDNavigationController class]];
 }
 
 - (UIViewController *)viewControllerWithLayout:(NSDictionary *)layout {
-    NSDictionary *model = layout[self.name];
+    NSDictionary *model = [layout[self.name] isKindOfClass:[NSDictionary class]] ? layout[self.name] : nil;
     if (!model) {
         return nil;
     }
@@ -30,7 +30,11 @@ static const NSTimeInterval HBDPushPrewarmTimeoutSeconds = 0.18;
     if (![children isKindOfClass:[NSArray class]] || children.count == 0) {
         return nil;
     }
-    UIViewController *vc = [[HBDReactBridgeManager get] viewControllerWithLayout:children.firstObject];
+    NSDictionary *firstChild = [children.firstObject isKindOfClass:[NSDictionary class]] ? children.firstObject : nil;
+    if (!firstChild) {
+        return nil;
+    }
+    UIViewController *vc = [[HBDReactBridgeManager get] viewControllerWithLayout:firstChild];
     if (!vc) {
         return nil;
     }
@@ -54,7 +58,7 @@ static const NSTimeInterval HBDPushPrewarmTimeoutSeconds = 0.18;
     }
 
     return @{
-        @"layout": @"stack",
+        @"layout": self.name,
         @"sceneId": nav.hbd_sceneId,
         @"children": children,
         @"mode": [nav hbd_mode],
@@ -66,7 +70,7 @@ static const NSTimeInterval HBDPushPrewarmTimeoutSeconds = 0.18;
         return nil;
     }
     UINavigationController *nav = (UINavigationController *)vc;
-    return [[HBDReactBridgeManager get] primaryViewControllerWithViewController:nav.topViewController];
+    return [[HBDReactBridgeManager get] primaryViewControllerInHierarchy:nav.topViewController];
 }
 
 - (void)handleNavigationWithViewController:(UIViewController *)vc action:(NSString *)action extras:(NSDictionary *)extras completion:(HBDDispatchCompletion)completion {
@@ -80,22 +84,17 @@ static const NSTimeInterval HBDPushPrewarmTimeoutSeconds = 0.18;
     if (nav.transitionCoordinator) {
         RCTLogInfo(@"[Navigation] 等待上个 action 执行完成 from:%@ %@ to:%@", extras[@"from"], action, extras[@"to"]);
         HBDReactBridgeManager *manager = [HBDReactBridgeManager get];
-        NSUInteger commandId = manager.activeCommandId;
-        [nav.transitionCoordinator animateAlongsideTransition:^(id<UIViewControllerTransitionCoordinatorContext> _Nonnull context) {
-            // empty
-        } completion:^(id<UIViewControllerTransitionCoordinatorContext> _Nonnull context) {
-            dispatch_async(dispatch_get_main_queue(), ^{
-                if (commandId != 0 && manager.activeCommandId != commandId) {
-                    return;
-                }
-                [self handleNavigationWithViewController:vc action:action extras:extras completion:completion];
-            });
-        }];
+        [manager waitForTransitionOnViewController:nav
+                                         commandId:manager.activeCommandId
+                                        retryCount:0
+                                            action:^{
+            [self handleNavigationWithViewController:vc action:action extras:extras completion:completion];
+        } onTimeout:nil];
         return;
     }
 
     if ([action isEqualToString:@"push"]) {
-        [self handlePushWithNavigationController:nav extras:extras completion:completion];
+        [self handlePushWithNavigationController:nav caller:vc extras:extras completion:completion];
         return;
     }
 
@@ -119,24 +118,88 @@ static const NSTimeInterval HBDPushPrewarmTimeoutSeconds = 0.18;
         return;
     }
 
-    if ([action isEqualToString:@"pushLayout"]) {
-        [self handlePushLayoutWithNavigationController:nav extras:extras completion:completion];
-        return;
-    }
-
     completion(HBDDispatchResultFail(HBDDispatchCodeInvalidAction, [NSString stringWithFormat:@"Unsupported stack action: %@", action]));
 }
 
-- (void)handlePushWithNavigationController:(UINavigationController *)nav extras:(NSDictionary *)extras completion:(HBDDispatchCompletion)completion {
+- (BOOL)isCallerCoveredInNavigationController:(UINavigationController *)nav caller:(UIViewController *)caller {
+    return caller != nil && ([caller hbd_isCoveredByPresentation] || [caller hbd_isCoveredInContainers]);
+}
+
+- (nullable NSDictionary *)removalPlanWithViewController:(UIViewController *)vc action:(NSString *)action extras:(NSDictionary *)extras {
+    UINavigationController *nav = [self navigationControllerForViewController:vc];
+    if (!nav) {
+        return HBDRemovalPlan(HBDDispatchCodeInvalidAction, @[], nil, nil);
+    }
+    NSArray<UIViewController *> *children = nav.viewControllers;
+    if ([action isEqualToString:@"pop"]) {
+        if ([self isCallerCoveredInNavigationController:nav caller:vc]) {
+            return HBDRemovalPlan(HBDDispatchCodeCovered, @[], nil, nil);
+        }
+        if (children.count <= 1) {
+            return HBDRemovalPlan(HBDDispatchCodeInvalidAction, @[], nil, nil);
+        }
+        return HBDRemovalPlan(HBDDispatchCodeOk, [children.lastObject hbd_collectLeafSceneIds], @"pop", nil);
+    }
+    if ([action isEqualToString:@"popTo"]) {
+        UIViewController *target = [self findViewControllerWithNavigationController:nav extras:extras];
+        if (!target) {
+            return HBDRemovalPlan(HBDDispatchCodeSceneNotFound, @[], nil, nil);
+        }
+        NSUInteger targetIndex = [children indexOfObject:target];
+        if (targetIndex == NSNotFound || targetIndex + 1 >= children.count) {
+            return HBDRemovalPlan(@"noop", @[], nil, nil);
+        }
+        NSMutableArray<NSString *> *sceneIds = [NSMutableArray array];
+        for (NSInteger i = (NSInteger)children.count - 1; i > (NSInteger)targetIndex; i--) {
+            [sceneIds addObjectsFromArray:[children[(NSUInteger)i] hbd_collectLeafSceneIds]];
+        }
+        return HBDRemovalPlan(HBDDispatchCodeOk, sceneIds, @"popTo", nil);
+    }
+    if ([action isEqualToString:@"popToRoot"]) {
+        if (children.count <= 1) {
+            return HBDRemovalPlan(@"noop", @[], nil, nil);
+        }
+        NSMutableArray<NSString *> *sceneIds = [NSMutableArray array];
+        for (NSInteger i = (NSInteger)children.count - 1; i > 0; i--) {
+            [sceneIds addObjectsFromArray:[children[(NSUInteger)i] hbd_collectLeafSceneIds]];
+        }
+        return HBDRemovalPlan(HBDDispatchCodeOk, sceneIds, @"popToRoot", nil);
+    }
+    if ([action isEqualToString:@"redirectTo"]) {
+        NSUInteger targetIndex = [children indexOfObject:vc];
+        if (targetIndex == NSNotFound) {
+            return HBDRemovalPlan(@"noop", @[], nil, nil);
+        }
+        NSMutableArray<NSString *> *sceneIds = [NSMutableArray array];
+        for (NSInteger i = (NSInteger)children.count - 1; i >= (NSInteger)targetIndex; i--) {
+            [sceneIds addObjectsFromArray:[children[(NSUInteger)i] hbd_collectLeafSceneIds]];
+        }
+        return HBDRemovalPlan(HBDDispatchCodeOk, sceneIds, @"redirectTo", nil);
+    }
+    return HBDRemovalPlan(@"noop", @[], nil, nil);
+}
+
+- (void)handlePushWithNavigationController:(UINavigationController *)nav
+                                    caller:(UIViewController *)caller
+                                    extras:(NSDictionary *)extras
+                                completion:(HBDDispatchCompletion)completion {
+    if ([self isCallerCoveredInNavigationController:nav caller:caller]) {
+        completion(HBDDispatchResultFail(HBDDispatchCodeCovered, @"Target scene is covered in its stack."));
+        return;
+    }
+
     UIViewController *vc = [self viewControllerWithExtras:extras];
     if (!vc) {
         RCTLogInfo(@"[Navigation] 无法创建对应的页面 %@", extras[@"moduleName"]);
         completion(HBDDispatchResultFail(HBDDispatchCodeInvalidAction, @"Unable to create target screen for push."));
         return;
     }
-    NSInteger requestCode = [extras[@"requestCode"] integerValue];
+    NSInteger requestCode = [extras[@"requestCode"] isKindOfClass:[NSNumber class]] ? [extras[@"requestCode"] integerValue] : 0;
     if (requestCode != 0) {
         [vc setHbd_requestCode:requestCode];
+        if (caller && caller != nav && caller != nav.topViewController && caller.hbd_sceneId.length > 0) {
+            [vc setHbd_pushCallerSceneId:caller.hbd_sceneId];
+        }
     }
 
     BOOL animated = YES;
@@ -147,37 +210,6 @@ static const NSTimeInterval HBDPushPrewarmTimeoutSeconds = 0.18;
 
     NSString *sceneId = vc.hbd_sceneId;
     if (animated) {
-        BOOL canPrewarm = [vc isKindOfClass:[HBDReactViewController class]] &&
-            [(HBDReactViewController *)vc shouldPrewarmPush] &&
-            nav.tabBarController == nil &&
-            nav.presentingViewController == nil &&
-            nav.view.window != nil &&
-            CGSizeEqualToSize(nav.view.bounds.size, nav.view.window.bounds.size);
-        if (canPrewarm) {
-            HBDReactViewController *reactVC = (HBDReactViewController *)vc;
-            HBDReactBridgeManager *manager = [HBDReactBridgeManager get];
-            NSUInteger commandId = manager.activeCommandId;
-            __weak HBDStackNavigator *weakSelf = self;
-            __weak UINavigationController *weakNav = nav;
-            BOOL prewarming = [reactVC prepareForAnimatedPushInView:nav.view
-                                                                timeout:HBDPushPrewarmTimeoutSeconds
-                                                             completion:^{
-                HBDStackNavigator *strongSelf = weakSelf;
-                UINavigationController *strongNav = weakNav;
-                if (commandId != 0 && manager.activeCommandId != commandId) {
-                    return;
-                }
-                if (!strongSelf || !strongNav || !strongNav.view.window || vc.navigationController != nil) {
-                    completion(HBDDispatchResultFail(HBDDispatchCodeHostUnavailable, @"Navigation stack is unavailable after push prewarm."));
-                    return;
-                }
-                [strongNav pushViewController:vc animated:YES];
-                [strongSelf animateAlongsideTransition:strongNav result:HBDDispatchResultOkWithSceneId(sceneId) completion:completion];
-            }];
-            if (prewarming) {
-                return;
-            }
-        }
         [nav pushViewController:vc animated:YES];
         [self animateAlongsideTransition:nav result:HBDDispatchResultOkWithSceneId(sceneId) completion:completion];
     } else {
@@ -187,9 +219,18 @@ static const NSTimeInterval HBDPushPrewarmTimeoutSeconds = 0.18;
 }
 
 - (void)handlePopWithNavigationController:(UINavigationController *)nav viewController:(UIViewController *)vc completion:(HBDDispatchCompletion)completion {
+    if ([self isCallerCoveredInNavigationController:nav caller:vc]) {
+        completion(HBDDispatchResultFail(HBDDispatchCodeCovered, @"Target scene is covered."));
+        return;
+    }
+    if (nav.viewControllers.count <= 1) {
+        completion(HBDDispatchResultFail(HBDDispatchCodeInvalidAction, @"Cannot pop the root scene of a stack."));
+        return;
+    }
+    UIViewController *top = nav.topViewController ?: vc;
     BOOL animated = YES;
-    if ([vc isKindOfClass:[HBDViewController class]]) {
-        HBDViewController *hbdvc = (HBDViewController *)vc;
+    if ([top isKindOfClass:[HBDViewController class]]) {
+        HBDViewController *hbdvc = (HBDViewController *)top;
         animated = hbdvc.animatedTransition || hbdvc.screenOrientation == HBDScreenOrientationLandscape;
     }
 
@@ -203,10 +244,15 @@ static const NSTimeInterval HBDPushPrewarmTimeoutSeconds = 0.18;
 }
 
 - (void)handlePopToWithNavigationController:(UINavigationController *)nav extras:(NSDictionary *)extras completion:(HBDDispatchCompletion)completion {
+    NSString *moduleName = [extras[@"moduleName"] isKindOfClass:[NSString class]] ? extras[@"moduleName"] : nil;
+    if (moduleName.length == 0) {
+        completion(HBDDispatchResultFail(HBDDispatchCodeInvalidAction, @"Target moduleName or sceneId is required for popTo."));
+        return;
+    }
     UIViewController *vc = [self findViewControllerWithNavigationController:nav extras:extras];
     if (!vc) {
-        RCTLogInfo(@"[Navigation] 找不到要 popTo 的页面 %@", extras[@"moduleName"]);
-        completion(HBDDispatchResultFail(HBDDispatchCodeSceneNotFound, [NSString stringWithFormat:@"Can't find target scene to popTo: %@", extras[@"moduleName"]]));
+        RCTLogInfo(@"[Navigation] 找不到要 popTo 的页面 %@", moduleName);
+        completion(HBDDispatchResultFail(HBDDispatchCodeSceneNotFound, [NSString stringWithFormat:@"Can't find target scene to popTo: %@", moduleName]));
         return;
     }
 
@@ -229,28 +275,30 @@ static const NSTimeInterval HBDPushPrewarmTimeoutSeconds = 0.18;
 
 - (UIViewController *)findFromViewControllerWithNavigationController:(UINavigationController *)nav extras:(NSDictionary *)extras {
     NSArray *children = nav.childViewControllers;
-    NSString *moduleName = extras[@"from"];
-    BOOL inclusive = [extras[@"inclusive"] boolValue];
+    NSString *moduleName = [extras[@"from"] isKindOfClass:[NSString class]] ? extras[@"from"] : nil;
+    if (moduleName.length == 0) {
+        return nav.topViewController;
+    }
 
     for (NSUInteger i = children.count; i > 0; i--) {
         NSUInteger index = i - 1;
         UIViewController *vc = children[index];
         NSString *vcModuleName = [vc isKindOfClass:[HBDViewController class]] ? ((HBDViewController *)vc).moduleName : nil;
         if ([moduleName isEqualToString:vcModuleName] || [moduleName isEqualToString:vc.hbd_sceneId]) {
-            if (inclusive && index > 0) {
-                return children[index - 1];
-            }
             return vc;
         }
     }
 
-    return nil;
+    return nav.topViewController;
 }
 
 - (UIViewController *)findViewControllerWithNavigationController:(UINavigationController *)nav extras:(NSDictionary *)extras {
     NSArray *children = nav.childViewControllers;
-    NSString *moduleName = extras[@"moduleName"];
-    BOOL inclusive = [extras[@"inclusive"] boolValue];
+    NSString *moduleName = [extras[@"moduleName"] isKindOfClass:[NSString class]] ? extras[@"moduleName"] : nil;
+    if (moduleName.length == 0) {
+        return nil;
+    }
+    BOOL inclusive = [extras[@"inclusive"] isKindOfClass:[NSNumber class]] && [extras[@"inclusive"] boolValue];
 
     for (NSUInteger i = children.count; i > 0; i--) {
         NSUInteger index = i - 1;
@@ -286,14 +334,26 @@ static const NSTimeInterval HBDPushPrewarmTimeoutSeconds = 0.18;
 }
 
 - (void)handleRedirectToWithNavigationController:(UINavigationController *)nav target:(UIViewController *)target extras:(NSDictionary *)extras completion:(HBDDispatchCompletion)completion {
+    if (nav.viewControllers.count == 0) {
+        completion(HBDDispatchResultFail(HBDDispatchCodeInvalidAction, @"Navigation stack is empty."));
+        return;
+    }
     UIViewController *vc = [self viewControllerWithExtras:extras];
     if (!vc) {
         RCTLogInfo(@"[Navigation] 无法创建对应的页面 %@", extras[@"moduleName"]);
         completion(HBDDispatchResultFail(HBDDispatchCodeInvalidAction, @"Unable to create target screen for redirectTo."));
         return;
     }
-    if (vc.hbd_requestCode == 0 && target.hbd_requestCode != 0) {
-        [vc setHbd_requestCode:target.hbd_requestCode];
+    BOOL targetInStack = target != nil && [nav.viewControllers containsObject:target];
+    if (targetInStack) {
+        if (vc.hbd_requestCode == 0 && target.hbd_requestCode != 0) {
+            [vc setHbd_requestCode:target.hbd_requestCode];
+        }
+        if (vc.hbd_pushCallerSceneId.length == 0 && target.hbd_pushCallerSceneId.length > 0) {
+            [vc setHbd_pushCallerSceneId:target.hbd_pushCallerSceneId];
+        }
+        [target setHbd_requestCode:0];
+        [target setHbd_pushCallerSceneId:nil];
     }
 
     BOOL animated = YES;
@@ -304,31 +364,18 @@ static const NSTimeInterval HBDPushPrewarmTimeoutSeconds = 0.18;
 
     NSString *sceneId = vc.hbd_sceneId;
     if (animated) {
-        [nav hbd_redirectToViewController:vc target:target animated:YES];
+        if (![nav hbd_redirectToViewController:vc target:target animated:YES]) {
+            completion(HBDDispatchResultFail(HBDDispatchCodeInvalidAction, @"Unable to redirectTo on navigation stack."));
+            return;
+        }
         [self animateAlongsideTransition:nav result:HBDDispatchResultOkWithSceneId(sceneId) completion:completion];
     } else {
-        [nav hbd_redirectToViewController:vc target:target animated:NO];
+        if (![nav hbd_redirectToViewController:vc target:target animated:NO]) {
+            completion(HBDDispatchResultFail(HBDDispatchCodeInvalidAction, @"Unable to redirectTo on navigation stack."));
+            return;
+        }
         completion(HBDDispatchResultOkWithSceneId(sceneId));
     }
-}
-
-- (void)handlePushLayoutWithNavigationController:(UINavigationController *)nav extras:(NSDictionary *)extras completion:(HBDDispatchCompletion)completion {
-    NSDictionary *layout = extras[@"layout"];
-    UIViewController *vc = [[HBDReactBridgeManager get] viewControllerWithLayout:layout];
-    if (!vc) {
-        RCTLogInfo(@"[Navigation] 无法创建对应的 vc");
-        completion(HBDDispatchResultFail(HBDDispatchCodeInvalidAction, @"Unable to create layout for pushLayout."));
-        return;
-    }
-    NSInteger requestCode = [extras[@"requestCode"] integerValue];
-    if (requestCode != 0) {
-        [vc setHbd_requestCode:requestCode];
-    }
-    HBDViewController *primary = [[HBDReactBridgeManager get] primaryViewControllerWithViewController:vc];
-    NSString *sceneId = primary.hbd_sceneId.length > 0 ? primary.hbd_sceneId : vc.hbd_sceneId;
-
-    [nav pushViewController:vc animated:YES];
-    [self animateAlongsideTransition:nav result:HBDDispatchResultOkWithSceneId(sceneId) completion:completion];
 }
 
 - (void)animateAlongsideTransition:(UINavigationController *)nav completion:(HBDDispatchCompletion)completion {
@@ -349,9 +396,12 @@ static const NSTimeInterval HBDPushPrewarmTimeoutSeconds = 0.18;
 }
 
 - (UIViewController *)viewControllerWithExtras:(NSDictionary *)extras {
-    NSString *moduleName = extras[@"moduleName"];
-    NSDictionary *props = extras[@"props"];
-    NSDictionary *options = extras[@"options"];
+    NSString *moduleName = [extras[@"moduleName"] isKindOfClass:[NSString class]] ? extras[@"moduleName"] : nil;
+    if (moduleName.length == 0) {
+        return nil;
+    }
+    NSDictionary *props = [extras[@"props"] isKindOfClass:[NSDictionary class]] ? extras[@"props"] : nil;
+    NSDictionary *options = [extras[@"options"] isKindOfClass:[NSDictionary class]] ? extras[@"options"] : nil;
     return [[HBDReactBridgeManager get] viewControllerWithModuleName:moduleName props:props options:options];
 }
 

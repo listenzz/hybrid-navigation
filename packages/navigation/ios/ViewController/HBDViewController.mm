@@ -37,6 +37,7 @@ static void HBDEmitSceneStateChange(NSString *sceneId, HBDSceneLifecycleState pr
 @property(nonatomic, copy, readwrite) NSDictionary *options;
 @property(nonatomic, assign, readwrite) BOOL animatedTransition;
 @property(nonatomic, strong, readwrite) HBDSceneLifecycleStateMachine *lifecycleStateMachine;
+@property(nonatomic, assign) BOOL pendingVisibleEmission;
 
 @end
 
@@ -45,7 +46,7 @@ static void HBDEmitSceneStateChange(NSString *sceneId, HBDSceneLifecycleState pr
 - (void)dealloc {
     HBDSceneLifecycleState prevState = self.lifecycleStateMachine.state;
     if (prevState != HBDSceneLifecycleStateDestroyed) {
-        NSString *sceneId = self.hbd_sceneId;
+        NSString *sceneId = self.hbd_existingSceneId;
         if (prevState == HBDSceneLifecycleStateVisible) {
             HBDEmitSceneStateChange(sceneId, HBDSceneLifecycleStateVisible, HBDSceneLifecycleStateInvisible);
             prevState = HBDSceneLifecycleStateInvisible;
@@ -77,9 +78,14 @@ static void HBDEmitSceneStateChange(NSString *sceneId, HBDSceneLifecycleState pr
                 [strongSelf sceneLifecycleDidChangeFromState:prevState toState:newState];
             }
         };
+        _lifecycleStateMachine.readyForVisibleCheck = ^BOOL(BOOL flushLayout) {
+            HBDViewController *controller = weakSelf;
+            return controller != nil && ![controller hbd_isCoveredByOverContextModal];
+        };
 
-        if (_options[@"animatedTransition"]) {
-            _animatedTransition = [_options[@"animatedTransition"] boolValue];
+        id animatedTransition = _options[@"animatedTransition"];
+        if ([animatedTransition isKindOfClass:[NSNumber class]]) {
+            _animatedTransition = [animatedTransition boolValue];
         }
 
         [self applyOptions:_options];
@@ -98,25 +104,70 @@ static void HBDEmitSceneStateChange(NSString *sceneId, HBDSceneLifecycleState pr
 
 - (void)sceneLifecycleDidChangeFromState:(HBDSceneLifecycleState)prevState toState:(HBDSceneLifecycleState)newState {
     if ([HBDReactBridgeManager get].isReactModuleRegisterCompleted || newState == HBDSceneLifecycleStateDestroyed) {
+        self.pendingVisibleEmission = NO;
         HBDEmitSceneStateChange(self.hbd_sceneId, prevState, newState);
+    } else {
+        self.pendingVisibleEmission = (newState == HBDSceneLifecycleStateVisible);
     }
+}
+
+- (void)syncPendingVisibleEmissionIfNeeded {
+    if (self.pendingVisibleEmission &&
+        self.lifecycleStateMachine.state == HBDSceneLifecycleStateVisible &&
+        [HBDReactBridgeManager get].isReactModuleRegisterCompleted) {
+        self.pendingVisibleEmission = NO;
+        HBDEmitSceneStateChange(self.hbd_sceneId, HBDSceneLifecycleStateCreated, HBDSceneLifecycleStateVisible);
+    }
+}
+
+- (void)markSceneDestroyed {
+    [self.lifecycleStateMachine markDestroyed];
 }
 
 - (void)setAppProperties:(NSDictionary *)props {
     self.props = props;
 }
 
+- (BOOL)hasExplicitStatusBarOptions {
+    return [self.options[@"statusBarStyle"] isKindOfClass:[NSString class]] ||
+        [self.options[@"statusBarHidden"] isKindOfClass:[NSNumber class]];
+}
+
+- (void)syncModalStatusBarCapture {
+    if (self.modalPresentationStyle == UIModalPresentationOverFullScreen ||
+        self.modalPresentationStyle == UIModalPresentationOverCurrentContext) {
+        self.modalPresentationCapturesStatusBarAppearance = [self hasExplicitStatusBarOptions];
+    }
+}
+
 - (UIStatusBarStyle)preferredStatusBarStyle {
+    if (self.modalPresentationCapturesStatusBarAppearance &&
+        ![self.options[@"statusBarStyle"] isKindOfClass:[NSString class]] &&
+        self.presentingViewController != nil) {
+        HBDViewController *presenter = [[HBDReactBridgeManager get] primaryViewControllerInHierarchy:self.presentingViewController];
+        if (presenter && presenter != self) {
+            return [presenter preferredStatusBarStyle];
+        }
+    }
     return self.hbd_barStyle == UIBarStyleDefault ? UIStatusBarStyleDarkContent : UIStatusBarStyleLightContent;
 }
 
 - (BOOL)prefersStatusBarHidden {
+    if (self.modalPresentationCapturesStatusBarAppearance &&
+        ![self.options[@"statusBarHidden"] isKindOfClass:[NSNumber class]] &&
+        self.presentingViewController != nil) {
+        HBDViewController *presenter = [[HBDReactBridgeManager get] primaryViewControllerInHierarchy:self.presentingViewController];
+        if (presenter && presenter != self) {
+            return [presenter prefersStatusBarHidden];
+        }
+    }
     return [self hbd_statusBarHidden];
 }
 
 - (BOOL)prefersHomeIndicatorAutoHidden {
-    if (self.options[@"homeIndicatorAutoHiddenIOS"]) {
-        return [self.options[@"homeIndicatorAutoHiddenIOS"] boolValue];
+    id value = self.options[@"homeIndicatorAutoHiddenIOS"];
+    if ([value isKindOfClass:[NSNumber class]]) {
+        return [value boolValue];
     }
     return NO;
 }
@@ -124,7 +175,7 @@ static void HBDEmitSceneStateChange(NSString *sceneId, HBDSceneLifecycleState pr
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
     BOOL interactive = self.transitionCoordinator.interactive || self.navigationController.transitionCoordinator.interactive;
-    if (!interactive) {
+    if (!interactive && self.lifecycleStateMachine.state != HBDSceneLifecycleStateDestroyed) {
         [[HBDOrientationCoordinator shared] applyOrientationForViewController:self];
     }
     [self.lifecycleStateMachine viewWillAppearWithInteractiveTransition:interactive];
@@ -132,7 +183,9 @@ static void HBDEmitSceneStateChange(NSString *sceneId, HBDSceneLifecycleState pr
 
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
-    [[HBDOrientationCoordinator shared] applyOrientationForViewController:self];
+    if (self.lifecycleStateMachine.state != HBDSceneLifecycleStateDestroyed) {
+        [[HBDOrientationCoordinator shared] applyOrientationForViewController:self];
+    }
     [self.lifecycleStateMachine viewDidAppear];
 }
 
@@ -158,51 +211,49 @@ static void HBDEmitSceneStateChange(NSString *sceneId, HBDSceneLifecycleState pr
     if ([self isNativeManagedLifecycle]) {
         [self.lifecycleStateMachine markMounted];
         [self.lifecycleStateMachine markFirstRenderComplete];
+        [[HBDReactBridgeManager get] markViewHierarchyReadyIfManagedNativeRootExists];
     }
 }
 
 - (void)setScreenBackgroundColor {
-    if (self.modalPresentationStyle == UIModalPresentationOverFullScreen) {
+    if ([[self hbd_mode] isEqualToString:@"modal"]) {
         [self setModalBackgroundColor];
         return;
     }
 
-    NSString *screenColor = self.options[@"screenBackgroundColor"];
-    if (screenColor) {
-        self.view.backgroundColor = [HBDUtils colorWithHexString:screenColor];
-    } else {
-        self.view.backgroundColor = [self hbd_globalStyle].screenBackgroundColor;
-    }
+    NSString *screenColor = [self.options[@"screenBackgroundColor"] isKindOfClass:[NSString class]] ? self.options[@"screenBackgroundColor"] : nil;
+    UIColor *parsed = screenColor ? [HBDUtils colorWithHexString:screenColor] : nil;
+    self.view.backgroundColor = parsed ?: [self hbd_globalStyle].screenBackgroundColor;
 }
 
 - (void)setModalBackgroundColor {
     self.view.backgroundColor = UIColor.clearColor;
 
-    NSString *screenColor = self.options[@"screenBackgroundColor"];
-
+    NSString *screenColor = [self.options[@"screenBackgroundColor"] isKindOfClass:[NSString class]] ? self.options[@"screenBackgroundColor"] : nil;
     if (!screenColor) {
         return;
     }
 
     UIColor *color = [HBDUtils colorWithHexString:screenColor];
-    if (colorHasAlphaComponent(color)) {
+    if (color && colorHasAlphaComponent(color)) {
         self.view.backgroundColor = color;
     }
 }
 
 - (void)applyTabBarOptions:(NSDictionary *)options {
-    NSDictionary *tabItem = options[@"tabItem"];
+    NSDictionary *tabItem = [options isKindOfClass:[NSDictionary class]] ? options[@"tabItem"] : nil;
     if ([tabItem isKindOfClass:[NSDictionary class]]) {
         UITabBarItem *tabBarItem = self.tabBarItem;
-        tabBarItem.title = tabItem[@"title"];
+        id title = tabItem[@"title"];
+        tabBarItem.title = [title isKindOfClass:[NSString class]] ? title : nil;
 
-        NSDictionary *badge = tabItem[@"badge"];
+        NSDictionary *badge = [tabItem[@"badge"] isKindOfClass:[NSDictionary class]] ? tabItem[@"badge"] : nil;
         tabBarItem.badgeValue = [self badgeText:badge];
         HBDGlobalStyle *style = [self hbd_globalStyle];
         tabBarItem.badgeColor = style.tabBarBadgeColor;
 
-        NSDictionary *unselectedIcon = tabItem[@"unselectedIcon"];
-        NSDictionary *icon = tabItem[@"icon"];
+        NSDictionary *unselectedIcon = [tabItem[@"unselectedIcon"] isKindOfClass:[NSDictionary class]] ? tabItem[@"unselectedIcon"] : nil;
+        NSDictionary *icon = [tabItem[@"icon"] isKindOfClass:[NSDictionary class]] ? tabItem[@"icon"] : nil;
         UITabBar *tabBar = self.tabBarController.tabBar;
         BOOL dot = [self showDotBadge:badge];
 
@@ -256,24 +307,27 @@ static void HBDEmitSceneStateChange(NSString *sceneId, HBDSceneLifecycleState pr
 }
 
 - (BOOL)showDotBadge:(NSDictionary *)badge {
-    if (badge) {
-        BOOL hidden = badge[@"hidden"] ? [badge[@"hidden"] boolValue] : YES;
-        return hidden ? NO : (badge[@"dot"] ? [badge[@"dot"] boolValue] : NO);
+    if ([badge isKindOfClass:[NSDictionary class]]) {
+        BOOL hidden = [badge[@"hidden"] isKindOfClass:[NSNumber class]] ? [badge[@"hidden"] boolValue] : YES;
+        return hidden ? NO : ([badge[@"dot"] isKindOfClass:[NSNumber class]] ? [badge[@"dot"] boolValue] : NO);
     }
     return NO;
 }
 
 - (NSString *)badgeText:(NSDictionary *)badge {
-    if (badge) {
-        BOOL hidden = badge[@"hidden"] ? [badge[@"hidden"] boolValue] : YES;
-        return hidden ? nil : (badge[@"text"] ? badge[@"text"] : nil);
+    if ([badge isKindOfClass:[NSDictionary class]]) {
+        BOOL hidden = [badge[@"hidden"] isKindOfClass:[NSNumber class]] ? [badge[@"hidden"] boolValue] : YES;
+        return hidden ? nil : ([badge[@"text"] isKindOfClass:[NSString class]] ? badge[@"text"] : nil);
     }
     return nil;
 }
 
 - (void)applyOptions:(NSDictionary *)options {
-    NSString *statusBarStyle = options[@"statusBarStyle"];
-    if (statusBarStyle) {
+    if (![options isKindOfClass:[NSDictionary class]]) {
+        return;
+    }
+    id statusBarStyle = options[@"statusBarStyle"];
+    if ([statusBarStyle isKindOfClass:[NSString class]]) {
         if ([statusBarStyle isEqualToString:@"dark-content"]) {
             self.hbd_barStyle = UIBarStyleDefault;
         } else {
@@ -284,29 +338,32 @@ static void HBDEmitSceneStateChange(NSString *sceneId, HBDSceneLifecycleState pr
     // Native TopBar has been removed and UINavigationBar stays hidden.
     self.extendedLayoutIncludesOpaqueBars = YES;
 
-    NSNumber *statusBarHidden = options[@"statusBarHidden"];
-    if (statusBarHidden) {
+    id statusBarHidden = options[@"statusBarHidden"];
+    if ([statusBarHidden isKindOfClass:[NSNumber class]]) {
         self.hbd_statusBarHidden = [statusBarHidden boolValue];
     }
 
-    NSNumber *backInteractive = options[@"backInteractive"];
-    if (backInteractive) {
+    id backInteractive = options[@"backInteractive"];
+    if ([backInteractive isKindOfClass:[NSNumber class]]) {
         self.hbd_backInteractive = [backInteractive boolValue];
     }
 }
 
 - (void)updateOptions:(NSDictionary *)options {
+    if (![options isKindOfClass:[NSDictionary class]]) {
+        return;
+    }
     self.options = [HBDUtils mergeItem:options withTarget:self.options ?: @{}];
 
     NSMutableDictionary *target = [options mutableCopy];
     [self applyOptions:target];
 
-    NSString *screenColor = options[@"screenBackgroundColor"];
-    if (screenColor && [self isViewLoaded]) {
-        self.view.backgroundColor = [HBDUtils colorWithHexString:screenColor];
+    if ([options[@"screenBackgroundColor"] isKindOfClass:[NSString class]] && [self isViewLoaded]) {
+        [self setScreenBackgroundColor];
     }
 
     if (options[@"statusBarHidden"] || options[@"statusBarStyle"]) {
+        [self syncModalStatusBarCapture];
         [self setNeedsStatusBarAppearanceUpdate];
     }
 

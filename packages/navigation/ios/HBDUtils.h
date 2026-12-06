@@ -30,6 +30,4 @@ UIKIT_STATIC_INLINE void hbd_exchangeImplementations(Class clazz, SEL originalSe
 
 + (UIImage *)imageWithColor:(UIColor *)color;
 
-+ (BOOL)isIphoneX;
-
 @end

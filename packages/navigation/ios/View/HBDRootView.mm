@@ -77,6 +77,84 @@ static void HBDRestoreParagraphViewStates(NSMapTable<UIView *, HBDParagraphViewS
 	}];
 }
 
+@interface HBDDeferredSurfaceStopper : NSObject <RCTSurfaceDelegate>
+
+@property (nonatomic, strong, nullable) id<RCTSurfaceProtocol> surface;
+@property (nonatomic, assign) BOOL finished;
+
++ (void)stopSurfaceWhenReady:(id<RCTSurfaceProtocol>)surface;
+
+@end
+
+@implementation HBDDeferredSurfaceStopper
+
++ (NSMutableSet<HBDDeferredSurfaceStopper *> *)activeStoppers {
+	static NSMutableSet<HBDDeferredSurfaceStopper *> *stoppers = nil;
+	static dispatch_once_t onceToken;
+	dispatch_once(&onceToken, ^{
+		stoppers = [NSMutableSet set];
+	});
+	return stoppers;
+}
+
++ (void)stopSurfaceWhenReady:(id<RCTSurfaceProtocol>)surface {
+	if (!surface) {
+		return;
+	}
+	HBDDeferredSurfaceStopper *stopper = [[HBDDeferredSurfaceStopper alloc] init];
+	stopper.surface = surface;
+	NSMutableSet<HBDDeferredSurfaceStopper *> *active = [self activeStoppers];
+	@synchronized (active) {
+		[active addObject:stopper];
+	}
+	surface.delegate = stopper;
+
+	// Re-check in case start() finished concurrently before delegate assignment.
+	if (RCTSurfaceStageIsRunning(surface.stage)) {
+		dispatch_async(dispatch_get_main_queue(), ^{
+			[stopper finishAndStop:YES];
+		});
+		return;
+	}
+
+	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+		[stopper finishAndStop:NO];
+	});
+}
+
+- (void)finishAndStop:(BOOL)forceStop {
+	id<RCTSurfaceProtocol> surface = nil;
+	NSMutableSet<HBDDeferredSurfaceStopper *> *active = [HBDDeferredSurfaceStopper activeStoppers];
+	@synchronized (active) {
+		if (self.finished) {
+			return;
+		}
+		self.finished = YES;
+		surface = self.surface;
+		self.surface = nil;
+		[active removeObject:self];
+	}
+	if (!surface) {
+		return;
+	}
+	if (surface.delegate == self) {
+		surface.delegate = nil;
+	}
+	if (forceStop || RCTSurfaceStageIsRunning(surface.stage)) {
+		[surface stop];
+	}
+}
+
+- (void)surface:(__unused RCTSurface *)surface didChangeStage:(RCTSurfaceStage)stage {
+	if (RCTSurfaceStageIsRunning(stage)) {
+		dispatch_async(dispatch_get_main_queue(), ^{
+			[self finishAndStop:YES];
+		});
+	}
+}
+
+@end
+
 @interface HBDRootView ()
 
 @property (nonatomic, assign) BOOL isSurfaceViewVisible;
@@ -113,9 +191,9 @@ RCT_NOT_IMPLEMENTED(-(nullable instancetype)initWithCoder : (NSCoder *)coder)
 	return self;
 }
 
-- (void)dealloc {
+- (void)stopSurface {
 	NSMapTable<UIView *, HBDParagraphViewState *> *savedStates = _savedParagraphStates;
-	_savedParagraphStates = nil;
+	_savedParagraphStates = [NSMapTable weakToStrongObjectsMapTable];
 	if (savedStates.count > 0) {
 		if ([NSThread isMainThread]) {
 			HBDRestoreParagraphViewStates(savedStates);
@@ -125,7 +203,34 @@ RCT_NOT_IMPLEMENTED(-(nullable instancetype)initWithCoder : (NSCoder *)coder)
 			});
 		}
 	}
-	[_surface stop];
+
+	id<RCTSurfaceProtocol> surface = _surface;
+	_surface = nil;
+	if (!surface) {
+		return;
+	}
+	_isSurfaceViewVisible = NO;
+	UIView *surfaceView = _surfaceView;
+	_surfaceView = nil;
+	if (surfaceView) {
+		if ([NSThread isMainThread]) {
+			[surfaceView removeFromSuperview];
+		} else {
+			dispatch_async(dispatch_get_main_queue(), ^{
+				[surfaceView removeFromSuperview];
+			});
+		}
+	}
+	if (RCTSurfaceStageIsRunning(surface.stage)) {
+		surface.delegate = nil;
+		[surface stop];
+	} else {
+		[HBDDeferredSurfaceStopper stopSurfaceWhenReady:surface];
+	}
+}
+
+- (void)dealloc {
+	[self stopSurface];
 }
 
 - (NSDictionary *)appProperties {
@@ -305,7 +410,7 @@ RCT_NOT_IMPLEMENTED(-(nullable instancetype)initWithCoder : (NSCoder *)coder)
 }
 
 - (void)_updateViews {
-	self.isSurfaceViewVisible = RCTSurfaceStageIsRunning(_stage);
+	self.isSurfaceViewVisible = _surface != nil && RCTSurfaceStageIsRunning(_stage);
 }
 
 - (void)didMoveToWindow {
@@ -317,6 +422,9 @@ RCT_NOT_IMPLEMENTED(-(nullable instancetype)initWithCoder : (NSCoder *)coder)
 
 - (void)surface:(__unused RCTSurface *)surface didChangeStage:(RCTSurfaceStage)stage {
 	RCTExecuteOnMainQueue(^{
+		if (!self->_surface) {
+			return;
+		}
 		[self setStage:stage];
 	});
 }

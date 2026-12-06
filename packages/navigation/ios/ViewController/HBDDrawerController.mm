@@ -39,8 +39,11 @@ static const CGFloat HBDDrawerMenuOverlayMaxAlpha = 0.34;
 @property(nonatomic, assign) BOOL drawerPanStartedNearOpenEdge;
 @property(nonatomic, assign) BOOL drawerPanStartedInMenu;
 @property(nonatomic, assign) BOOL drawerPanHasDrawer;
+@property(nonatomic, assign) BOOL outerAppeared;
 @property(nonatomic, assign) BOOL menuAppearanceTransitionInProgress;
 @property(nonatomic, assign) BOOL menuAppearanceTransitionAppearing;
+@property(nonatomic, assign) BOOL forwardedMenuAppearanceOnOuterAppear;
+@property(nonatomic, assign) BOOL forwardedMenuAppearanceOnOuterDisappear;
 
 @end
 
@@ -82,6 +85,11 @@ static const CGFloat HBDDrawerMenuOverlayMaxAlpha = 0.34;
     [self.view addSubview:self.contentWrapperView];
     [self.contentController didMoveToParentViewController:self];
 
+    if (self.menuController && self.menuController.parentViewController != self) {
+        [self addChildViewController:self.menuController];
+        [self.menuController didMoveToParentViewController:self];
+    }
+
     UIScreenEdgePanGestureRecognizer *edgePanGestureRecognizer = [[UIScreenEdgePanGestureRecognizer alloc] initWithTarget:self action:@selector(handleEdgePanGestureRecognizer:)];
     edgePanGestureRecognizer.edges = UIRectEdgeLeft;
     edgePanGestureRecognizer.delegate = self;
@@ -106,7 +114,7 @@ static const CGFloat HBDDrawerMenuOverlayMaxAlpha = 0.34;
 }
 
 - (UIViewController *)childViewControllerForStatusBarHidden {
-    return self.menuOpened ? self.menuController : self.contentController;
+    return self.contentController;
 }
 
 - (UIViewController *)childViewControllerForHomeIndicatorAutoHidden {
@@ -115,33 +123,41 @@ static const CGFloat HBDDrawerMenuOverlayMaxAlpha = 0.34;
 
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
+    self.outerAppeared = YES;
     [self.contentController beginAppearanceTransition:YES animated:animated];
-    if (self.isMenuOpened) {
-        [self.menuController beginAppearanceTransition:YES animated:animated];
+    self.forwardedMenuAppearanceOnOuterDisappear = NO;
+    self.forwardedMenuAppearanceOnOuterAppear = self.isMenuOpened && self.menuHolderView != nil;
+    if (self.forwardedMenuAppearanceOnOuterAppear) {
+        [self beginMenuAppearanceTransition:YES animated:animated];
     }
 }
 
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
     [self.contentController endAppearanceTransition];
-    if (self.isMenuOpened) {
-        [self.menuController endAppearanceTransition];
+    if (self.forwardedMenuAppearanceOnOuterAppear) {
+        self.forwardedMenuAppearanceOnOuterAppear = NO;
+        [self endMenuAppearanceTransitionIfNeededForAppearing:YES];
     }
 }
 
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
+    self.outerAppeared = NO;
     [self.contentController beginAppearanceTransition:NO animated:animated];
-    if (self.isMenuOpened) {
-        [self.menuController beginAppearanceTransition:NO animated:animated];
+    self.forwardedMenuAppearanceOnOuterAppear = NO;
+    self.forwardedMenuAppearanceOnOuterDisappear = self.isMenuOpened || self.menuAppearanceTransitionInProgress;
+    if (self.forwardedMenuAppearanceOnOuterDisappear) {
+        [self beginMenuAppearanceTransition:NO animated:animated];
     }
 }
 
 - (void)viewDidDisappear:(BOOL)animated {
     [super viewDidDisappear:animated];
     [self.contentController endAppearanceTransition];
-    if (self.isMenuOpened) {
-        [self.menuController endAppearanceTransition];
+    if (self.forwardedMenuAppearanceOnOuterDisappear) {
+        self.forwardedMenuAppearanceOnOuterDisappear = NO;
+        [self endMenuAppearanceTransitionIfNeededForAppearing:NO];
     }
 }
 
@@ -164,32 +180,47 @@ static const CGFloat HBDDrawerMenuOverlayMaxAlpha = 0.34;
 }
 
 - (void)openMenu {
-    if (!self.isMenuOpened) {
-        [self presentMenuView];
+    [self openMenuWithCompletion:nil];
+}
+
+- (void)openMenuWithCompletion:(nullable dispatch_block_t)completion {
+    if (self.isMenuOpened && self.drawerProgress >= 1) {
+        if (completion) {
+            completion();
+        }
+        return;
+    }
+    if (self.menuHolderView) {
+        [self settleMenuViewWithAppearanceTransition:!self.isMenuOpened completion:completion];
+    } else {
+        [self presentMenuViewWithCompletion:completion];
     }
 }
 
 - (void)closeMenu {
-    if (self.isMenuOpened) {
-        [self dismissMenuView];
+    [self closeMenuWithCompletion:nil];
+}
+
+- (void)closeMenuWithCompletion:(nullable dispatch_block_t)completion {
+    if (!self.isMenuOpened && !self.menuHolderView) {
+        if (completion) {
+            completion();
+        }
+        return;
     }
+    [self dismissMenuViewWithAppearanceTransition:YES completion:completion];
 }
 
 - (void)toggleMenu {
-    if (self.isMenuOpened) {
-        [self closeMenu];
-    } else {
-        [self openMenu];
-    }
+    [self toggleMenuWithCompletion:nil];
 }
 
-- (void)setMenuOpened:(BOOL)menuOpened {
-    _menuOpened = menuOpened;
-    BOOL hideStatusBar = menuOpened && ![HBDUtils isIphoneX];
-    self.menuController.hbd_statusBarHidden = hideStatusBar;
-    dispatch_async(dispatch_get_main_queue(), ^{
-        [self setNeedsStatusBarAppearanceUpdate];
-    });
+- (void)toggleMenuWithCompletion:(nullable dispatch_block_t)completion {
+    if (self.isMenuOpened) {
+        [self closeMenuWithCompletion:completion];
+    } else {
+        [self openMenuWithCompletion:completion];
+    }
 }
 
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)gestureRecognizer {
@@ -224,24 +255,31 @@ static const CGFloat HBDDrawerMenuOverlayMaxAlpha = 0.34;
     return YES;
 }
 
-- (void)presentMenuView {
+- (void)presentMenuViewWithCompletion:(nullable dispatch_block_t)completion {
     [self removeMenuView];
     [self cancelReactTouches];
     [self addMenuView];
 
     UIViewController *menu = self.menuController;
 
-    [self beginMenuAppearanceTransition:YES animated:YES];
+    BOOL usesAppearanceTransition = self.outerAppeared;
+    if (usesAppearanceTransition) {
+        [self beginMenuAppearanceTransition:YES animated:YES];
+    }
     NSUInteger animationGeneration = [self nextDrawerAnimationGeneration];
 
     [UIView animateWithDuration:HBDDrawerAnimationDuration delay:0. options:UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionCurveEaseOut animations:^{
         [self applyDrawerProgress:1];
     }                completion:^(BOOL finished) {
-        if (![self isCurrentDrawerAnimationGeneration:animationGeneration]) {
-            return;
+        if ([self isCurrentDrawerAnimationGeneration:animationGeneration]) {
+            if (usesAppearanceTransition) {
+                [self endMenuAppearanceTransitionIfNeededForAppearing:YES];
+            }
+            menu.view.userInteractionEnabled = YES;
         }
-        [self endMenuAppearanceTransitionIfNeededForAppearing:YES];
-        menu.view.userInteractionEnabled = YES;
+        if (completion) {
+            completion();
+        }
     }];
 }
 
@@ -303,36 +341,40 @@ static const CGFloat HBDDrawerMenuOverlayMaxAlpha = 0.34;
 }
 
 - (void)dismissMenuView {
-    [self dismissMenuViewWithAppearanceTransition:YES];
+    [self dismissMenuViewWithAppearanceTransition:YES completion:nil];
 }
 
-- (void)dismissMenuViewWithAppearanceTransition:(BOOL)appearanceTransition {
+- (void)dismissMenuViewWithAppearanceTransition:(BOOL)appearanceTransition completion:(nullable dispatch_block_t)completion {
     self.menuOpened = NO;
+    if (!self.menuHolderView) {
+        if (completion) {
+            completion();
+        }
+        return;
+    }
     [self cancelReactTouches];
 
     CGFloat duration = MAX(0.08, HBDDrawerAnimationDuration * self.drawerProgress);
 
-    if (!appearanceTransition && self.menuAppearanceTransitionInProgress) {
-        appearanceTransition = YES;
-    }
-
-    if (appearanceTransition) {
+    BOOL usesAppearanceTransition = self.outerAppeared && (appearanceTransition || self.menuAppearanceTransitionInProgress);
+    if (usesAppearanceTransition) {
         [self beginMenuAppearanceTransition:NO animated:YES];
     }
 
-    BOOL usesAppearanceTransition = appearanceTransition;
     NSUInteger animationGeneration = [self nextDrawerAnimationGeneration];
 
     [UIView animateWithDuration:duration delay:0. options:UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionCurveEaseIn animations:^{
         [self applyDrawerProgress:0];
     }                completion:^(BOOL finished) {
-        if (![self isCurrentDrawerAnimationGeneration:animationGeneration]) {
-            return;
+        if ([self isCurrentDrawerAnimationGeneration:animationGeneration]) {
+            if (usesAppearanceTransition) {
+                [self endMenuAppearanceTransitionIfNeededForAppearing:NO];
+            }
+            [self removeMenuView];
         }
-        if (usesAppearanceTransition) {
-            [self endMenuAppearanceTransitionIfNeededForAppearing:NO];
+        if (completion) {
+            completion();
         }
-        [self removeMenuView];
     }];
 }
 
@@ -342,17 +384,9 @@ static const CGFloat HBDDrawerMenuOverlayMaxAlpha = 0.34;
     self.activeDrawerGestureRecognizer = nil;
     self.drawerPanHasDrawer = NO;
     [self applyDrawerProgress:0];
-    BOOL isMenuViewLoaded = self.menuController.isViewLoaded;
-    BOOL shouldRemoveFromParent = self.menuController.parentViewController == self;
-    if (shouldRemoveFromParent) {
-        [self.menuController willMoveToParentViewController:nil];
-    }
-    if (isMenuViewLoaded) {
+    if (self.menuController.isViewLoaded) {
         [self.menuController.view removeFromSuperview];
         self.menuController.view.transform = CGAffineTransformIdentity;
-    }
-    if (shouldRemoveFromParent) {
-        [self.menuController removeFromParentViewController];
     }
     [self.contentDimmingView removeFromSuperview];
     self.contentDimmingView = nil;
@@ -363,29 +397,28 @@ static const CGFloat HBDDrawerMenuOverlayMaxAlpha = 0.34;
     self.menuHolderView = nil;
 }
 
-- (void)settleMenuViewWithAppearanceTransition:(BOOL)appearanceTransition {
+- (void)settleMenuViewWithAppearanceTransition:(BOOL)appearanceTransition completion:(nullable dispatch_block_t)completion {
     self.menuOpened = YES;
     CGFloat duration = MAX(0.08, HBDDrawerAnimationDuration * (1 - self.drawerProgress));
     [self cancelReactTouches];
-    if (!appearanceTransition && self.menuAppearanceTransitionInProgress) {
-        appearanceTransition = YES;
-    }
-    if (appearanceTransition) {
+    BOOL usesAppearanceTransition = self.outerAppeared && (appearanceTransition || self.menuAppearanceTransitionInProgress);
+    if (usesAppearanceTransition) {
         [self beginMenuAppearanceTransition:YES animated:YES];
     }
 
-    BOOL usesAppearanceTransition = appearanceTransition;
     NSUInteger animationGeneration = [self nextDrawerAnimationGeneration];
 
     [UIView animateWithDuration:duration delay:0.0 options:UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionCurveEaseOut animations:^{
         [self applyDrawerProgress:1];
     }                completion:^(BOOL finished) {
-        if (![self isCurrentDrawerAnimationGeneration:animationGeneration]) {
-            return;
+        if ([self isCurrentDrawerAnimationGeneration:animationGeneration]) {
+            self.menuController.view.userInteractionEnabled = YES;
+            if (usesAppearanceTransition) {
+                [self endMenuAppearanceTransitionIfNeededForAppearing:YES];
+            }
         }
-        self.menuController.view.userInteractionEnabled = YES;
-        if (usesAppearanceTransition) {
-            [self endMenuAppearanceTransitionIfNeededForAppearing:YES];
+        if (completion) {
+            completion();
         }
     }];
 }
@@ -472,11 +505,8 @@ static const CGFloat HBDDrawerMenuOverlayMaxAlpha = 0.34;
 }
 
 - (void)beginMenuAppearanceTransition:(BOOL)appearing animated:(BOOL)animated {
-    if (self.menuAppearanceTransitionInProgress) {
-        if (self.menuAppearanceTransitionAppearing == appearing) {
-            return;
-        }
-        [self endMenuAppearanceTransitionIfNeeded];
+    if (self.menuAppearanceTransitionInProgress && self.menuAppearanceTransitionAppearing == appearing) {
+        return;
     }
 
     [self.menuController beginAppearanceTransition:appearing animated:animated];
@@ -546,7 +576,9 @@ static const CGFloat HBDDrawerMenuOverlayMaxAlpha = 0.34;
     [self prepareDrawerHapticFeedback];
     if (!self.menuHolderView) {
         [self addMenuView];
-        [self beginMenuAppearanceTransition:YES animated:YES];
+        if (self.outerAppeared) {
+            [self beginMenuAppearanceTransition:YES animated:YES];
+        }
     }
     [self applyDrawerProgress:progress];
 }
@@ -602,14 +634,14 @@ static const CGFloat HBDDrawerMenuOverlayMaxAlpha = 0.34;
             } else {
                 [self cancelDrawerHapticFeedback];
             }
-            [self settleMenuViewWithAppearanceTransition:self.drawerPanStartProgress <= 0];
+            [self settleMenuViewWithAppearanceTransition:self.drawerPanStartProgress <= 0 completion:nil];
         } else {
             if (recognizer.state == UIGestureRecognizerStateEnded) {
                 [self triggerDrawerHapticFeedback];
             } else {
                 [self cancelDrawerHapticFeedback];
             }
-            [self dismissMenuViewWithAppearanceTransition:self.drawerPanStartProgress > 0];
+            [self dismissMenuViewWithAppearanceTransition:self.drawerPanStartProgress > 0 completion:nil];
         }
         [self finishDrawerPanGestureRecognizer:recognizer];
     }

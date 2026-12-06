@@ -17,6 +17,7 @@ Pod::Spec.new do |s|
   s.private_header_files = [
     "ios/React/HBDNativeNavigation.h",
     "ios/React/HBDNativeEvent.h",
+    "ios/React/HBDNavigationCommandQueue.h",
     "ios/Navigator/HBDNavigatorRegistry.h",
     "ios/ViewController/HBDReactViewController.h",
     "ios/ViewController/HBDFadeAnimation.h",

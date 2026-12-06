@@ -4,8 +4,7 @@
 #import "HBDStackNavigator.h"
 #import "HBDTabNavigator.h"
 #import "HBDDrawerNavigator.h"
-#import "HBDNavigationController.h"
-#import "HBDTabBarController.h"
+#import "UIViewController+HBD.h"
 
 #import <React/RCTLog.h>
 
@@ -15,7 +14,6 @@
 @property(nonatomic, strong) NSMutableArray<id <HBDNavigator>> *navigators;
 @property(nonatomic, strong) NSMutableDictionary<NSString *, id <HBDNavigator>> *actionNavigatorPairs;
 @property(nonatomic, strong) NSMutableDictionary<NSString *, id <HBDNavigator>> *layoutNavigatorPairs;
-@property(nonatomic, strong) NSMutableDictionary<NSString *, NSString *> *classLayoutPairs;
 
 @end
 
@@ -27,7 +25,6 @@
         _navigators = [NSMutableArray new];
         _actionNavigatorPairs = [NSMutableDictionary new];
         _layoutNavigatorPairs = [NSMutableDictionary new];
-        _classLayoutPairs = [NSMutableDictionary new];
     }
 
     [self registerNavigator:[HBDStackNavigator new]];
@@ -48,14 +45,17 @@
     }
 
     NSString *layout = [navigator name];
-    [self.layouts addObject:layout];
-    
+    if (![self.layouts containsObject:layout]) {
+        [self.layouts addObject:layout];
+    }
+
     id <HBDNavigator> duplicatedLayout = self.layoutNavigatorPairs[layout];
     if (duplicatedLayout) {
         RCTLogError(@"[Navigation] The layout %@ that %@ wants to register has been registered by %@", layout, [navigator class], [duplicatedLayout class]);
+        [self.navigators removeObject:duplicatedLayout];
     }
     self.layoutNavigatorPairs[layout] = navigator;
-    
+
     [self.navigators addObject:navigator];
 }
 
@@ -68,32 +68,29 @@
 }
 
 - (NSString *)layoutForViewController:(UIViewController *)vc {
-    NSString *layout = self.classLayoutPairs[NSStringFromClass([vc class])];
-    if (layout) {
-        return layout;
+    if (!vc) {
+        return nil;
     }
-   
-    if ([vc isKindOfClass:[HBDViewController class]]) {
-        return @"screen";
+    NSString *tagged = vc.hbd_layout;
+    if (tagged.length > 0 && self.layoutNavigatorPairs[tagged] != nil) {
+        return tagged;
     }
-    if ([vc isKindOfClass:[HBDNavigationController class]]) {
-        return @"stack";
+
+    for (NSInteger i = (NSInteger)self.navigators.count - 1; i >= 0; i--) {
+        id<HBDNavigator> navigator = self.navigators[(NSUInteger)i];
+        if ([navigator respondsToSelector:@selector(handlesViewController:)] && [navigator handlesViewController:vc]) {
+            NSString *matched = [navigator name];
+            if (matched.length > 0) {
+                return matched;
+            }
+        }
     }
-    if ([vc isKindOfClass:[HBDTabBarController class]]) {
-        return @"tabs";
-    }
-    if ([vc isKindOfClass:[HBDDrawerController class]]) {
-        return @"drawer";
-    }
-    
+
     return nil;
 }
 
 - (void)setLayout:(NSString *)layout forViewController:(UIViewController *)vc {
-    NSString *current = self.classLayoutPairs[NSStringFromClass([vc class])];
-    if (!current || ![current isEqualToString:layout]) {
-        self.classLayoutPairs[NSStringFromClass([vc class])] = layout;
-    }
+    vc.hbd_layout = layout;
 }
 
 - (NSArray<NSString *> *)allLayouts {

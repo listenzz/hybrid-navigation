@@ -7,7 +7,6 @@ extern NSString *const HBDReactModuleRegistryDidCompletedNotification;
 extern NSString *const HBDReactBridgeWillReloadNotification;
 extern const NSInteger HBDResultOK;
 extern const NSInteger HBDResultCancel;
-extern const NSInteger HBDResultBlock;
 
 @class HBDGlobalStyle;
 @class HBDReactBridgeManager;
@@ -29,9 +28,12 @@ extern const NSInteger HBDResultBlock;
 @property(nonatomic, assign, readonly, getter=isReactModuleRegisterCompleted) BOOL reactModuleRegisterCompleted;
 @property(nonatomic, assign, getter=isViewHierarchyReady) BOOL viewHierarchyReady;
 @property(nonatomic, assign) BOOL hasRootLayout;
-@property(nonatomic, copy, nullable) HBDDispatchCompletion didSetRoot;
 @property(nonatomic, assign, readonly) NSUInteger activeCommandId;
 @property(nonatomic, assign, readonly) NSUInteger rootGeneration;
+
+- (BOOL)hasRegisteredLayoutForViewController:(UIViewController *)vc;
+
+- (void)markViewHierarchyReadyIfManagedNativeRootExists;
 
 - (void)installWithReactHost:(RCTHost *)rctHost;
 
@@ -57,10 +59,6 @@ extern const NSInteger HBDResultBlock;
 
 - (nullable UIViewController *)viewControllerBySceneId:(NSString *)sceneId;
 
-- (void)registerPrewarmingViewController:(UIViewController *)vc;
-
-- (void)unregisterPrewarmingViewController:(UIViewController *)vc;
-
 - (nullable UIWindow *)mainWindow;
 
 - (void)setRootViewController:(UIViewController *)rootViewController;
@@ -73,9 +71,13 @@ extern const NSInteger HBDResultBlock;
 
 - (nullable HBDViewController *)primaryViewControllerWithViewController:(nullable UIViewController *)vc;
 
+- (nullable HBDViewController *)primaryViewControllerInHierarchy:(nullable UIViewController *)vc;
+
 - (nullable NSString *)findSceneIdByModuleName:(NSString *)moduleName;
 
 - (void)handleNavigationWithViewController:(UIViewController *)vc action:(NSString *)action extras:(NSDictionary *)extras completion:(HBDDispatchCompletion)completion;
+
+- (NSDictionary *)removalPlanWithSceneId:(NSString *)sceneId action:(NSString *)action extras:(NSDictionary *)extras;
 
 - (void)enqueueNavigationWithSceneId:(NSString *)sceneId action:(NSString *)action extras:(NSDictionary *)extras completion:(nullable HBDDispatchCompletion)completion;
 
@@ -85,7 +87,17 @@ extern const NSInteger HBDResultBlock;
 
 - (void)runWhenViewHierarchyReady:(dispatch_block_t)task onCancelled:(nullable dispatch_block_t)onCancelled;
 
+- (void)waitForTransitionOnViewController:(nullable UIViewController *)transitioning
+                                commandId:(NSUInteger)commandId
+                               retryCount:(NSUInteger)retryCount
+                                   action:(dispatch_block_t)action
+                                onTimeout:(nullable dispatch_block_t)onTimeout;
+
 - (void)registerNavigator:(id<HBDNavigator>)navigator;
+
+- (void)bindNavigationModule:(id)module;
+
+- (void)invalidateForModule:(id)module;
 
 - (void)invalidate;
 

@@ -21,7 +21,13 @@
 
 - (void)sceneLifecycleDidChangeFromState:(HBDSceneLifecycleState)prevState toState:(HBDSceneLifecycleState)newState;
 
+- (void)syncPendingVisibleEmissionIfNeeded;
+
+- (void)markSceneDestroyed;
+
 - (void)updateOptions:(NSDictionary *)options;
+
+- (void)syncModalStatusBarCapture;
 
 - (void)applyTabBarOptions:(NSDictionary *)options;
 

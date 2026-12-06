@@ -37,12 +37,13 @@
 
 - (void)initialize {
 	RCTLogInfo(@"[Navigation] HBDNativeNavigation#initialize");
+	[self.bridgeManager bindNavigationModule:self];
 }
 
 - (void)invalidate {
 	RCTLogInfo(@"[Navigation] HBDNativeNavigation#invalidate");
 	[NSObject cancelPreviousPerformRequestsWithTarget:self];
-	[self.bridgeManager invalidate];
+	[self.bridgeManager invalidateForModule:self];
 }
 
 - (std::shared_ptr<facebook::react::TurboModule>)getTurboModule:(const facebook::react::ObjCTurboModule::InitParams &)params {
@@ -52,8 +53,7 @@
 - (nonnull facebook::react::ModuleConstants<JS::NativeNavigation::Constants::Builder>)constantsToExport {
 	JS::NativeNavigation::Constants::Builder::Input input = {
 		HBDResultOK,
-		HBDResultCancel,
-		HBDResultBlock
+		HBDResultCancel
 	};
 	return facebook::react::typedConstants<JS::NativeNavigation::Constants::Builder>(std::move(input));
 }
@@ -63,6 +63,7 @@
 }
 
 - (void)startRegisterReactComponent {
+	[self.bridgeManager bindNavigationModule:self];
 	[self.bridgeManager startRegisterReactModule];
 }
 
@@ -82,13 +83,17 @@
 }
 
 - (void)currentTab:(nonnull NSString *)sceneId resolve:(nonnull RCTPromiseResolveBlock)resolve reject:(nonnull RCTPromiseRejectBlock)reject {
-	UIViewController *vc = [self.bridgeManager viewControllerBySceneId:sceneId];
-	UITabBarController *tabs = vc.tabBarController;
-	if (tabs) {
-		resolve(@(tabs.selectedIndex));
-	} else {
+	[self.bridgeManager runWhenViewHierarchyReady:^{
+		UIViewController *vc = [self.bridgeManager viewControllerBySceneId:sceneId];
+		UITabBarController *tabs = [self tabBarControllerWithViewController:vc];
+		if (tabs) {
+			resolve(@(tabs.selectedIndex));
+		} else {
+			resolve(@(-1));
+		}
+	} onCancelled:^{
 		resolve(@(-1));
-	}
+	}];
 }
 
 - (nullable NSString *)resolvedPresentingSceneIdForViewController:(UIViewController *)vc {
@@ -100,15 +105,6 @@
 	return nil;
 }
 
-- (NSInteger)resolvedRequestCodeForViewController:(UIViewController *)vc {
-	for (UIViewController *current = vc; current != nil; current = current.parentViewController) {
-		if (current.hbd_requestCode != 0) {
-			return current.hbd_requestCode;
-		}
-	}
-	return 0;
-}
-
 - (nullable NSDictionary *)routeDictionaryForViewController:(nullable HBDViewController *)current {
 	if (!current) {
 		return nil;
@@ -118,7 +114,6 @@
 		@"sceneId": current.hbd_sceneId,
 		@"presentingId": RCTNullIfNil([self resolvedPresentingSceneIdForViewController:current]),
 		@"mode": [current hbd_mode],
-		@"requestCode": @([self resolvedRequestCodeForViewController:current]),
 	};
 }
 
@@ -134,15 +129,6 @@
 		}
 	} onCancelled:^{
 		resolve(nil);
-	}];
-}
-
-- (void)routeGraph:(nonnull RCTPromiseResolveBlock)resolve reject:(nonnull RCTPromiseRejectBlock)reject {
-	[self.bridgeManager runWhenViewHierarchyReady:^{
-		NSArray *root = [self.bridgeManager routeGraph];
-		resolve(root ?: @[]);
-	} onCancelled:^{
-		resolve(@[]);
 	}];
 }
 
@@ -182,31 +168,35 @@
 }
 
 - (void)isStackRoot:(nonnull NSString *)sceneId resolve:(nonnull RCTPromiseResolveBlock)resolve reject:(nonnull RCTPromiseRejectBlock)reject {
-	UIViewController *vc = [self.bridgeManager viewControllerBySceneId:sceneId];
-	if (!vc) {
+	[self.bridgeManager runWhenViewHierarchyReady:^{
+		UIViewController *vc = [self.bridgeManager viewControllerBySceneId:sceneId];
+		if (!vc) {
+			resolve(@NO);
+			return;
+		}
+
+		UINavigationController *nav = vc.navigationController;
+		if (!nav) {
+			resolve(@NO);
+			return;
+		}
+
+		NSArray *children = nav.childViewControllers;
+		if (children.count == 0) {
+			resolve(@NO);
+			return;
+		}
+
+		UIViewController *root = children[0];
+		if ([self viewController:vc hasAncestorOrSelf:root]) {
+			resolve(@YES);
+			return;
+		}
+
 		resolve(@NO);
-		return;
-	}
-
-	UINavigationController *nav = vc.navigationController;
-	if (!nav) {
+	} onCancelled:^{
 		resolve(@NO);
-		return;
-	}
-
-	NSArray *children = nav.childViewControllers;
-	if (children.count == 0) {
-		resolve(@NO);
-		return;
-	}
-
-	UIViewController *root = children[0];
-	if ([self viewController:vc hasAncestorOrSelf:root]) {
-		resolve(@YES);
-		return;
-	}
-
-	resolve(@NO);
+	}];
 }
 
 - (BOOL)viewController:(UIViewController *)viewController hasAncestorOrSelf:(UIViewController *)ancestor {
@@ -240,6 +230,14 @@ static HBDDispatchCompletion HBDOnceDispatchResolve(RCTPromiseResolveBlock resol
 	[self.bridgeManager enqueueNavigationWithSceneId:sceneId action:action extras:params completion:HBDOnceDispatchResolve(resolve)];
 }
 
+- (void)planRemoval:(nonnull NSString *)sceneId action:(nonnull NSString *)action params:(nonnull NSDictionary *)params resolve:(nonnull RCTPromiseResolveBlock)resolve reject:(nonnull RCTPromiseRejectBlock)reject {
+	[self.bridgeManager runWhenViewHierarchyReady:^{
+		resolve([self.bridgeManager removalPlanWithSceneId:sceneId action:action extras:params ?: @{}]);
+	} onCancelled:^{
+		resolve(HBDRemovalPlan(@"noop", @[], nil, nil));
+	}];
+}
+
 - (void)setRoot:(nonnull NSDictionary *)layout sticky:(BOOL)sticky resolve:(nonnull RCTPromiseResolveBlock)resolve reject:(nonnull RCTPromiseRejectBlock)reject {
 	[self.bridgeManager enqueueSetRootWithLayout:layout completion:HBDOnceDispatchResolve(resolve)];
 }
@@ -261,10 +259,10 @@ static HBDDispatchCompletion HBDOnceDispatchResolve(RCTPromiseResolveBlock resol
 	}
 }
 
-- (void)setBeforeRemoveEnabled:(nonnull NSString *)sceneId enabled:(BOOL)enabled {
+- (void)setBeforeRemovePolicy:(nonnull NSString *)sceneId interceptPop:(BOOL)interceptPop interceptDismiss:(BOOL)interceptDismiss {
 	UIViewController *vc = [self.bridgeManager viewControllerBySceneId:sceneId];
 	if (vc) {
-		vc.hbd_beforeRemoveEnabled = enabled;
+		vc.hbd_interceptBackPop = interceptPop;
 	}
 }
 

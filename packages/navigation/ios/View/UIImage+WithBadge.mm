@@ -16,13 +16,15 @@
 			[self drawAtPoint:CGPointZero];
 		}
 
-		CGSize badgeSize = CGSizeMake(8, 8);
-		CGPoint badgeOrigin = CGPointMake(imageSize.width - badgeSize.width, 0);
-		CGRect badgeRect = CGRectMake(badgeOrigin.x, badgeOrigin.y, badgeSize.width, badgeSize.height);
+		if (badgeColor && CGColorGetAlpha(badgeColor.CGColor) > 0) {
+			CGSize badgeSize = CGSizeMake(8, 8);
+			CGPoint badgeOrigin = CGPointMake(imageSize.width - badgeSize.width, 0);
+			CGRect badgeRect = CGRectMake(badgeOrigin.x, badgeOrigin.y, badgeSize.width, badgeSize.height);
 
-		UIBezierPath *badgePath = [UIBezierPath bezierPathWithOvalInRect:badgeRect];
-		[badgeColor setFill];
-		[badgePath fill];
+			UIBezierPath *badgePath = [UIBezierPath bezierPathWithOvalInRect:badgeRect];
+			[badgeColor setFill];
+			[badgePath fill];
+		}
 	}];
 
 	return [resultImage imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal];
