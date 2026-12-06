@@ -7,8 +7,8 @@ import {
 	View,
 	TouchableWithoutFeedback,
 } from 'react-native';
-import { useLayout, useBackHandler } from '@react-native-community/hooks';
-import { NavigationProps, useSceneExitHandler } from 'hybrid-navigation';
+import { useLayout } from '@react-native-community/hooks';
+import { NavigationProps, useBeforeRemove, useSceneExitHandler } from 'hybrid-navigation';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import demoTheme from './Theme';
 
@@ -16,7 +16,6 @@ export default function withBottomModal({
 	cancelable = true,
 	backdropColor = demoTheme.colors.backdrop,
 	safeAreaColor = demoTheme.colors.surface,
-	navigationBarColor = demoTheme.colors.surface,
 } = {}) {
 	return function (WrappedComponent: ComponentType<any>) {
 		function BottomModal(props: NavigationProps, ref: React.Ref<ComponentType<any>>) {
@@ -64,14 +63,13 @@ export default function withBottomModal({
 				}
 			}, [height]);
 
+			useBeforeRemove(!cancelable, () => {}, { actions: ['back'] });
+
 			const handleCancel = useCallback(() => {
 				if (cancelable) {
 					props.navigator.closeSelf();
 				}
-				return true;
 			}, [props.navigator]);
-
-			useBackHandler(handleCancel);
 
 			const translateY = animationProgress.current.interpolate({
 				inputRange: [0, 1],
@@ -109,12 +107,6 @@ export default function withBottomModal({
 		const FC = React.forwardRef<ComponentType<any>, NavigationProps>(BottomModal);
 		const name = WrappedComponent.displayName || WrappedComponent.name;
 		FC.displayName = `withBottomModal(${name})`;
-
-		const navigationItem = (WrappedComponent as any).navigationItem || {};
-		if (!navigationItem.navigationBarColorAndroid) {
-			navigationItem.navigationBarColorAndroid = navigationBarColor;
-		}
-		(FC as any).navigationItem = navigationItem;
 
 		return FC;
 	};

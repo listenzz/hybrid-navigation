@@ -26,8 +26,6 @@ function TabBarInsetAdjuster({
 
 export default function SafeAreaContextHOC(WrappedComponent: ComponentType<any>) {
 	return class SafeAreaContextProvider extends React.Component<any> {
-		static navigationItem = (WrappedComponent as any).navigationItem;
-
 		render() {
 			const { tabBarInset, ...rest } = this.props;
 			const needsAdjust =

@@ -1,10 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, ScrollView } from 'react-native';
-import Navigation, {
-	BarStyleLightContent,
-	BarStyleDarkContent,
+import {
 	NavigationOption,
-	withNavigationItem,
 	NavigationProps,
 } from 'hybrid-navigation';
 import styles from './Styles';
@@ -18,9 +15,7 @@ import {
 	DemoTileRow,
 } from './DemoUI';
 
-export default withNavigationItem({
-	statusBarStyle: BarStyleLightContent,
-})(TopBarStyle);
+export default TopBarStyle;
 
 const icons = {
 	push: require('./images/action_push.png'),
@@ -29,27 +24,27 @@ const icons = {
 
 type BarMode = 'light' | 'dark';
 
-function TopBarStyle({ navigator, sceneId }: NavigationProps) {
+function TopBarStyle({ navigator }: NavigationProps) {
 	const [options, setOptions] = useState<NavigationOption>();
 
 	useEffect(() => {
 		if (options) {
-			Navigation.updateOptions(sceneId, options);
+			navigator.updateOptions(options);
 		}
-	}, [options, sceneId]);
+	}, [options, navigator]);
 
-	const darkContent = options?.statusBarStyle === BarStyleDarkContent;
+	const darkContent = options?.statusBarStyle === 'dark-content';
 	const barMode: BarMode = darkContent ? 'dark' : 'light';
 
 	function handleModeChange(mode: BarMode) {
 		if (mode === 'dark') {
 			setOptions({
-				statusBarStyle: BarStyleDarkContent,
+				statusBarStyle: 'dark-content',
 				screenBackgroundColor: demoTheme.colors.surfaceSoft,
 			});
 		} else {
 			setOptions({
-				statusBarStyle: BarStyleLightContent,
+				statusBarStyle: 'light-content',
 				screenBackgroundColor: demoTheme.colors.background,
 			});
 		}

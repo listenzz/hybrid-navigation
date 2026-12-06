@@ -1,13 +1,11 @@
 import React, { useState } from 'react';
 import { ScrollView } from 'react-native';
-import Navigation, { withNavigationItem, NavigationProps } from 'hybrid-navigation';
+import { NavigationProps } from 'hybrid-navigation';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import styles from './Styles';
 import { DemoActionRow, DemoHeroCard, DemoSection, DemoSegmentedControl } from './DemoUI';
 
-export default withNavigationItem({
-	statusBarHidden: true,
-})(StatusBarHidden);
+export default StatusBarHidden;
 
 const icons = {
 	push: require('./images/action_push.png'),
@@ -16,7 +14,7 @@ const icons = {
 
 type VisibilityMode = 'hidden' | 'visible';
 
-function StatusBarHidden({ navigator, sceneId }: NavigationProps) {
+function StatusBarHidden({ navigator }: NavigationProps) {
 	const [mode, setMode] = useState<VisibilityMode>('hidden');
 
 	function statusBarHiddenPage() {
@@ -25,7 +23,7 @@ function StatusBarHidden({ navigator, sceneId }: NavigationProps) {
 
 	function handleVisibilityChange(next: VisibilityMode) {
 		setMode(next);
-		Navigation.updateOptions(sceneId, { statusBarHidden: next === 'hidden' });
+		navigator.updateOptions({ statusBarHidden: next === 'hidden' });
 	}
 
 	function goBack() {

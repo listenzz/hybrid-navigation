@@ -6,18 +6,14 @@ import { DemoActionRow, DemoActionTile, DemoSection, DemoTileRow } from './DemoU
 
 import {
 	RESULT_OK,
-	withNavigationItem,
 	NavigationProps,
 	useVisibleEffect,
-	BarStyleDarkContent,
 } from 'hybrid-navigation';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import TopBar from './TopBar';
 import demoTheme from './Theme';
 
-export default withNavigationItem({
-	statusBarStyle: BarStyleDarkContent,
-})(Result);
+export default Result;
 
 const icons = {
 	push: require('./images/action_push.png'),

@@ -1,12 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { View, ScrollView } from 'react-native';
-import Navigation, {
-	NavigationProps,
+import {
 	ScreenOrientation,
 	useNavigator,
 	useSceneState,
 	useVisibleEffect,
-	withNavigationItem,
 } from 'hybrid-navigation';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import styles from './Styles';
@@ -19,19 +17,14 @@ import {
 	DemoTileRow,
 } from './DemoUI';
 
-export default withNavigationItem({
-	statusBarHidden: true,
-	backInteractive: false,
-	orientation: 'landscape',
-	homeIndicatorAutoHiddenIOS: true,
-})(Landscape);
+export default Landscape;
 
 const icons = {
 	back: require('./images/action_back.png'),
 	modal: require('./images/action_modal.png'),
 };
 
-function Landscape({ sceneId }: NavigationProps<'Landscape'>) {
+function Landscape() {
 	const sceneState = useSceneState();
 	const [orientation, setOrientation] = useState<ScreenOrientation>('landscape');
 
@@ -55,7 +48,7 @@ function Landscape({ sceneId }: NavigationProps<'Landscape'>) {
 
 	const switchOrientation = (next: ScreenOrientation) => {
 		setOrientation(next);
-		Navigation.updateOptions(sceneId, { orientation: next });
+		navigator.updateOptions({ orientation: next });
 	};
 
 	const showModal = () => {

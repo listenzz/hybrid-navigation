@@ -32,7 +32,7 @@ type GuardMode = 'guarded' | 'unlocked';
 
 export default function LeaveGuard({ navigator, sceneId }: NavigationProps<'LeaveGuard'>) {
 	const insets = useSafeAreaInsets();
-	const visible = useSceneState() === 'visible';
+	const sceneState = useSceneState();
 	const [guardMode, setGuardMode] = useState<GuardMode>('guarded');
 	const [blockedCount, setBlockedCount] = useState(0);
 	const [lastAction, setLastAction] = useState<LeaveAction>();
@@ -109,8 +109,8 @@ export default function LeaveGuard({ navigator, sceneId }: NavigationProps<'Leav
 								? 'Swipe back, press back, or tap an action below to prompt for confirmation.'
 								: 'Back gestures and leave actions proceed immediately.'
 						}
-						statusLabel={visible ? 'visible' : 'hidden'}
-						statusActive={visible}
+						statusLabel={sceneState}
+						statusActive={sceneState === 'visible'}
 						chips={[
 							{ label: 'Prompts', value: String(blockedCount) },
 							...(lastAction ? [{ label: 'Last action', value: lastAction }] : []),

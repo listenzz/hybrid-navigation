@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { View, Image, ScrollView, PixelRatio } from 'react-native';
-import Navigation, {
-	withNavigationItem,
+import {
 	NavigationProps,
 	ImageSource,
 	TabBarStyle,
@@ -15,13 +14,7 @@ import demoTheme from './Theme';
 import { DemoActionRow, DemoActionTile, DemoSection, DemoTileRow } from './DemoUI';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-export default withNavigationItem({
-	tabItem: {
-		key: 'options',
-		title: 'Options',
-		icon: Image.resolveAssetSource(require('./images/settings.png')),
-	},
-})(Options);
+export default Options;
 
 const icons = {
 	screen: require('./images/action_screen.png'),
@@ -34,7 +27,7 @@ const icons = {
 	palette: require('./images/action_palette.png'),
 };
 
-function Options({ sceneId, navigator }: NavigationProps<'Options'>) {
+function Options({ navigator }: NavigationProps<'Options'>) {
 	const insets = useSafeAreaInsets();
 	const [menuInteractive, setMenuInteractive] = useState(true);
 
@@ -78,9 +71,9 @@ function Options({ sceneId, navigator }: NavigationProps<'Options'>) {
 
 	useEffect(() => {
 		if (badges) {
-			Navigation.setTabItem(sceneId, badges);
+			navigator.setTabItem(badges);
 		}
-	}, [badges, sceneId]);
+	}, [badges, navigator]);
 
 	function statusBarStyle() {
 		navigator.push('TopBarStyle');
@@ -118,14 +111,14 @@ function Options({ sceneId, navigator }: NavigationProps<'Options'>) {
 
 	useEffect(() => {
 		if (icon) {
-			Navigation.setTabItem(sceneId, {
+			navigator.setTabItem({
 				key: 'options',
 				icon: {
 					selected: icon,
 				},
 			});
 		}
-	}, [icon, sceneId]);
+	}, [icon, navigator]);
 
 	const [tabItemColor, setTabItemColor] = useState<TabBarStyle>();
 
@@ -145,9 +138,9 @@ function Options({ sceneId, navigator }: NavigationProps<'Options'>) {
 
 	useEffect(() => {
 		if (tabItemColor) {
-			Navigation.updateTabBar(sceneId, tabItemColor);
+			navigator.updateTabBar(tabItemColor);
 		}
-	}, [tabItemColor, sceneId]);
+	}, [tabItemColor, navigator]);
 
 	const [tabBarColor, setTabBarColor] = useState<TabBarStyle>();
 
@@ -171,9 +164,9 @@ function Options({ sceneId, navigator }: NavigationProps<'Options'>) {
 
 	useEffect(() => {
 		if (tabBarColor) {
-			Navigation.updateTabBar(sceneId, tabBarColor);
+			navigator.updateTabBar(tabBarColor);
 		}
-	}, [tabBarColor, sceneId]);
+	}, [tabBarColor, navigator]);
 
 	const badgeShown = Boolean(badges && badges[0].badge?.dot);
 	const usingFlowerIcon = icon?.uri === 'flower';

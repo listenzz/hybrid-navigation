@@ -1,13 +1,11 @@
 import React, { useState } from 'react';
 import { View, ScrollView } from 'react-native';
-import Navigation, { withNavigationItem, NavigationProps } from 'hybrid-navigation';
+import { NavigationProps } from 'hybrid-navigation';
 import styles from './Styles';
 import TopBar from './TopBar';
 import { DemoActionRow, DemoHeroCard, DemoSection, DemoSegmentedControl } from './DemoUI';
 
-export default withNavigationItem({
-	backInteractive: false,
-})(Noninteractive);
+export default Noninteractive;
 
 const icons = {
 	back: require('./images/action_back.png'),
@@ -15,7 +13,7 @@ const icons = {
 
 type GestureState = 'locked' | 'enabled';
 
-function Noninteractive({ navigator, sceneId }: NavigationProps) {
+function Noninteractive({ navigator }: NavigationProps) {
 	const [backInteractive, setBackInteractive] = useState(false);
 
 	function handleBackClick() {
@@ -24,7 +22,7 @@ function Noninteractive({ navigator, sceneId }: NavigationProps) {
 
 	function handleGestureChange(mode: GestureState) {
 		const enabled = mode === 'enabled';
-		Navigation.updateOptions(sceneId, {
+		navigator.updateOptions({
 			backInteractive: enabled,
 		});
 		setBackInteractive(enabled);

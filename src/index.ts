@@ -1,6 +1,6 @@
+import { Image } from 'react-native';
 import Navigation, {
 	DeepLink,
-	BarStyleDarkContent,
 	Drawer,
 	Screen,
 	Tabs,
@@ -25,9 +25,8 @@ import demoTheme from './Theme';
 // 设置全局样式
 Navigation.setDefaultOptions({
 	injectInitialMetrics: true,
-	prewarmPush: true,
 	screenBackgroundColor: demoTheme.colors.background,
-	statusBarStyle: BarStyleDarkContent,
+	statusBarStyle: 'dark-content',
 	navigationBarColorAndroid: demoTheme.colors.surface,
 
 	tabBarBackgroundColor: demoTheme.colors.surface,
@@ -43,30 +42,71 @@ Navigation.setDefaultOptions({
 
 Navigation.startRegisterComponent(SafeAreaContextHOC);
 
-Navigation.registerComponent('Navigation', () => NavigationScreen);
+Navigation.registerComponent('Navigation', () => NavigationScreen, {
+	options: {
+		tabItem: {
+			key: 'navigation',
+			title: 'Navigation',
+			icon: Image.resolveAssetSource(require('./images/navigation.png')),
+		},
+	},
+});
 Navigation.registerComponent('Result', () => Result, {
 	path: '/result',
 	mode: 'present',
+	options: {
+		statusBarStyle: 'dark-content',
+	},
 });
-Navigation.registerComponent('Options', () => Options, { path: '/options' });
+Navigation.registerComponent('Options', () => Options, {
+	path: '/options',
+	options: {
+		tabItem: {
+			key: 'options',
+			title: 'Options',
+			icon: Image.resolveAssetSource(require('./images/settings.png')),
+		},
+	},
+});
 Navigation.registerComponent('Menu', () => Menu, { path: '/menu' });
 Navigation.registerComponent('LeaveGuard', () => LeaveGuard, { path: '/leaveGuard' });
 Navigation.registerComponent('PassOptions', () => PassOptions);
 
-Navigation.registerComponent('Noninteractive', () => Noninteractive);
-Navigation.registerComponent('StatusBarHidden', () => StatusBarHidden);
+Navigation.registerComponent('Noninteractive', () => Noninteractive, {
+	options: {
+		backInteractive: false,
+	},
+});
+Navigation.registerComponent('StatusBarHidden', () => StatusBarHidden, {
+	options: {
+		statusBarHidden: true,
+	},
+});
 Navigation.registerComponent('TopBarStyle', () => TopBarStyle, {
 	path: '/topBarStyle/:who',
 	dependency: 'Options',
+	options: {
+		statusBarStyle: 'light-content',
+	},
 });
 
 Navigation.registerComponent('ReactModal', () => ReactModal, {
 	path: '/modal',
 	mode: 'modal',
+	options: {
+		navigationBarColorAndroid: demoTheme.colors.surface,
+	},
 });
 Navigation.registerComponent('ConfirmModal', () => ConfirmModal);
 
-Navigation.registerComponent('Landscape', () => Landscape);
+Navigation.registerComponent('Landscape', () => Landscape, {
+	options: {
+		statusBarHidden: true,
+		backInteractive: false,
+		orientation: 'landscape',
+		homeIndicatorAutoHiddenIOS: true,
+	},
+});
 
 // 完成注册组件
 Navigation.endRegisterComponent();

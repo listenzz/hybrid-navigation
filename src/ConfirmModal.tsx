@@ -9,7 +9,6 @@ import {
 	TouchableOpacity,
 	View,
 } from 'react-native';
-import { useBackHandler } from '@react-native-community/hooks';
 import { NavigationProps, RESULT_OK, useSceneExitHandler } from 'hybrid-navigation';
 import demoTheme from './Theme';
 
@@ -67,7 +66,6 @@ function ConfirmModal({
 
 	const handleCancel = useCallback(() => {
 		navigator.closeSelf();
-		return true;
 	}, [navigator]);
 
 	const handleConfirm = useCallback(() => {
@@ -78,8 +76,6 @@ function ConfirmModal({
 			},
 		});
 	}, [navigator]);
-
-	useBackHandler(handleCancel);
 
 	const cardScale = progress.interpolate({
 		inputRange: [0, 1],

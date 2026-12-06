@@ -1,12 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { Text, View, ScrollView, Image } from 'react-native';
+import { Text, View, ScrollView } from 'react-native';
 
 import { showNavigationSnapshotOverlay } from './SnapshotOverlay';
 import styles from './Styles';
 import { DemoActionRow, DemoActionTile, DemoHeroCard, DemoSection, DemoTileRow } from './DemoUI';
 import {
 	RESULT_OK,
-	withNavigationItem,
 	NavigationProps,
 	NavigationResult,
 	useSceneState,
@@ -15,13 +14,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import TopBar from './TopBar';
 
-export default withNavigationItem({
-	tabItem: {
-		key: 'navigation',
-		title: 'Navigation',
-		icon: Image.resolveAssetSource(require('./images/navigation.png')),
-	},
-})(NavigationScreen);
+export default NavigationScreen;
 
 const icons = {
 	push: require('./images/action_push.png'),
