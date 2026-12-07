@@ -3,7 +3,6 @@ import { View, ScrollView } from 'react-native';
 import {
 	ScreenOrientation,
 	useNavigator,
-	useSceneState,
 	useVisibleEffect,
 } from 'hybrid-navigation';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -25,7 +24,6 @@ const icons = {
 };
 
 function Landscape() {
-	const sceneState = useSceneState();
 	const [orientation, setOrientation] = useState<ScreenOrientation>('landscape');
 
 	useEffect(() => {
@@ -71,8 +69,6 @@ function Landscape() {
 						eyebrow="Screen orientation"
 						title="Landscape Scene"
 						subtitle="Starts in landscape and lets you switch orientation at runtime."
-						statusLabel={sceneState}
-						statusActive={sceneState === 'visible'}
 						chips={[{ label: 'Mode', value: orientation }]}
 					>
 						<DemoSegmentedControl<ScreenOrientation>

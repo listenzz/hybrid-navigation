@@ -49,8 +49,6 @@ function Noninteractive({ navigator }: NavigationProps) {
 								? 'Swipe back, system back, and the top bar back button are enabled.'
 								: 'Swipe back, system back, and the top bar back button are disabled.'
 						}
-						statusLabel={backInteractive ? 'Unlocked' : 'Locked'}
-						statusActive={backInteractive}
 					>
 						<DemoSegmentedControl<GestureState>
 							value={backInteractive ? 'enabled' : 'locked'}

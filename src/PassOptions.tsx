@@ -20,7 +20,6 @@ export default function PassOptions({ navigator }: NavigationProps) {
 						eyebrow="Top bar"
 						title="Shared RN Top Bar"
 						subtitle="A lightweight scene rendered with the shared React Native header and synced safe-area insets."
-						statusLabel="Active"
 						chips={[
 							{ label: 'Header', value: 'Custom RN' },
 							{ label: 'Safe area', value: 'Synced' },

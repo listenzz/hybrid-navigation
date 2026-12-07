@@ -27,9 +27,9 @@ const colors = {
 };
 
 const radius = {
-	sm: 10,
-	md: 12,
-	lg: 16,
+	sm: 8,
+	md: 10,
+	lg: 12,
 };
 
 const demoTheme = {

@@ -8,7 +8,6 @@ import {
 	RESULT_OK,
 	NavigationProps,
 	NavigationResult,
-	useSceneState,
 	useVisibleEffect,
 } from 'hybrid-navigation';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -28,7 +27,6 @@ const icons = {
 
 function NavigationScreen({ navigator, sceneId, popToId }: NavigationProps<'Navigation'>) {
 	const insets = useSafeAreaInsets();
-	const sceneState = useSceneState();
 	const [text, setText] = useState<string>();
 	const [error, setError] = useState<string>();
 	const [isRoot, setIsRoot] = useState(false);
@@ -165,7 +163,7 @@ function NavigationScreen({ navigator, sceneId, popToId }: NavigationProps<'Navi
 				contentInsetAdjustmentBehavior="never"
 				automaticallyAdjustContentInsets={false}
 				contentInset={{ top: 0, left: 0, bottom: 0, right: 0 }}
-				contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 24 }]}
+				contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom }]}
 			>
 				<View style={styles.container}>
 					<DemoHeroCard
@@ -176,8 +174,6 @@ function NavigationScreen({ navigator, sceneId, popToId }: NavigationProps<'Navi
 								? 'Native stack, drawer, tabs, and modal transitions.'
 								: 'Pop, redirect, or return to the root scene.'
 						}
-						statusLabel={sceneState}
-						statusActive={sceneState === 'visible'}
 						chips={[
 							{ label: 'ID', value: shortSceneId },
 							...(popToId ? [{ label: 'Pop target', value: 'First pushed' }] : []),

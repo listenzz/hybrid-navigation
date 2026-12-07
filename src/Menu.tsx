@@ -3,6 +3,7 @@ import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'rea
 import { Navigator, NavigationProps, useVisibleEffect } from 'hybrid-navigation';
 
 import demoTheme from './Theme';
+import { DemoSceneStateBadge } from './DemoUI';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const BRAND_MARK = require('./images/brand_mark.png');
@@ -55,14 +56,21 @@ export default function Menu({ navigator }: NavigationProps<'Menu'>) {
 		<View
 			style={[
 				menuStyles.root,
-				{ paddingTop: inset.top + 14, paddingBottom: inset.bottom + 14 },
+				{ paddingTop: inset.top + 10, paddingBottom: inset.bottom + 10 },
 			]}
 		>
 			<View style={menuStyles.header}>
 				<Image source={BRAND_MARK} style={menuStyles.markImage} />
 				<View style={menuStyles.headerText}>
-					<Text style={menuStyles.title}>Hybrid Navigation</Text>
-					<Text style={menuStyles.subtitle}>Example app</Text>
+					<Text style={menuStyles.title} numberOfLines={1}>
+						Hybrid Navigation
+					</Text>
+					<View style={menuStyles.subtitleRow}>
+						<Text style={menuStyles.subtitle} numberOfLines={1}>
+							Example app
+						</Text>
+						<DemoSceneStateBadge />
+					</View>
 				</View>
 			</View>
 
@@ -124,39 +132,46 @@ const menuStyles = StyleSheet.create({
 	root: {
 		flex: 1,
 		backgroundColor: colors.background,
-		paddingHorizontal: 14,
+		paddingHorizontal: 12,
 	},
 	header: {
-		minHeight: 52,
+		minHeight: 44,
 		flexDirection: 'row',
 		alignItems: 'center',
 		paddingHorizontal: 2,
 	},
 	markImage: {
-		width: 38,
-		height: 38,
-		borderRadius: 10,
+		width: 32,
+		height: 32,
+		borderRadius: 8,
 	},
 	headerText: {
 		flex: 1,
-		marginLeft: 12,
+		marginLeft: 10,
 	},
 	title: {
 		color: colors.textStrong,
-		fontSize: 17,
+		fontSize: 15.5,
 		fontWeight: '700',
 		letterSpacing: -0.2,
 	},
+	subtitleRow: {
+		flexDirection: 'row',
+		alignItems: 'center',
+		justifyContent: 'space-between',
+		marginTop: 2,
+		gap: 6,
+	},
 	subtitle: {
+		flexShrink: 1,
 		color: colors.textMuted,
-		fontSize: 12,
-		marginTop: 1,
+		fontSize: 11.5,
 	},
 	primaryAction: {
-		height: 42,
+		height: 38,
 		borderRadius: radius.md,
-		marginTop: 14,
-		paddingHorizontal: 14,
+		marginTop: 10,
+		paddingHorizontal: 12,
 		backgroundColor: colors.surface,
 		justifyContent: 'center',
 		borderWidth: StyleSheet.hairlineWidth,
@@ -164,79 +179,79 @@ const menuStyles = StyleSheet.create({
 	},
 	primaryActionText: {
 		color: colors.text,
-		fontSize: 15,
+		fontSize: 14,
 		fontWeight: '600',
 	},
 	list: {
 		flex: 1,
-		marginTop: 18,
+		marginTop: 12,
 	},
 	listContent: {
-		paddingBottom: 18,
+		paddingBottom: 12,
 		flexGrow: 1,
 	},
 	sectionTitle: {
 		color: colors.textSubtle,
-		fontSize: 11.5,
+		fontSize: 11,
 		fontWeight: '600',
 		letterSpacing: 0.6,
-		marginBottom: 8,
-		paddingHorizontal: 10,
+		marginBottom: 6,
+		paddingHorizontal: 8,
 		textTransform: 'uppercase',
 	},
 	item: {
-		height: 42,
+		height: 38,
 		borderRadius: radius.md,
-		paddingHorizontal: 12,
+		paddingHorizontal: 10,
 		justifyContent: 'center',
-		marginBottom: 4,
+		marginBottom: 3,
 	},
 	itemActive: {
 		backgroundColor: colors.primaryMuted,
 	},
 	itemText: {
 		color: colors.textBody,
-		fontSize: 14.5,
+		fontSize: 13.5,
 	},
 	itemTextActive: {
 		color: colors.primary,
 		fontWeight: '600',
 	},
 	footer: {
-		minHeight: 56,
+		minHeight: 48,
 		borderRadius: radius.lg,
 		flexDirection: 'row',
 		alignItems: 'center',
-		paddingHorizontal: 10,
+		paddingHorizontal: 9,
 		backgroundColor: colors.surface,
 		borderWidth: StyleSheet.hairlineWidth,
 		borderColor: colors.border,
 	},
 	footerAvatar: {
-		width: 34,
-		height: 34,
-		borderRadius: 17,
+		width: 30,
+		height: 30,
+		borderRadius: 15,
 		backgroundColor: colors.primaryMuted,
 		alignItems: 'center',
 		justifyContent: 'center',
 	},
 	footerAvatarText: {
 		color: colors.primary,
-		fontSize: 14,
+		fontSize: 13,
 		fontWeight: '700',
 	},
 	footerText: {
 		flex: 1,
-		marginLeft: 10,
+		marginLeft: 9,
 	},
 	footerTitle: {
 		color: colors.text,
-		fontSize: 14,
+		fontSize: 13.5,
 		fontWeight: '600',
 	},
 	footerSubtitle: {
 		color: colors.textMuted,
-		fontSize: 12,
+		fontSize: 11.5,
 		marginTop: 1,
 	},
 });

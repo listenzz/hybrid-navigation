@@ -2,7 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { TextInput, ScrollView, View, TouchableOpacity, Text, StyleSheet } from 'react-native';
 import { showNavigationSnapshotOverlay } from './SnapshotOverlay';
 import styles from './Styles';
-import { DemoActionRow, DemoActionTile, DemoSection, DemoTileRow } from './DemoUI';
+import {
+	DemoActionRow,
+	DemoActionTile,
+	DemoSceneStateBadge,
+	DemoSection,
+	DemoTileRow,
+} from './DemoUI';
 
 import {
 	RESULT_OK,
@@ -28,7 +34,7 @@ function Result({ navigator, sceneId }: NavigationProps<'Result'>) {
 	const [isRoot, setIsRoot] = useState(false);
 	const [inputFocused, setInputFocused] = useState(false);
 	const insets = useSafeAreaInsets();
-	const bottomPadding = insets.bottom > 0 ? insets.bottom : 16;
+	const bottomPadding = Math.max(insets.bottom, 14);
 
 	useEffect(() => {
 		navigator.isStackRoot().then(root => {
@@ -93,7 +99,7 @@ function Result({ navigator, sceneId }: NavigationProps<'Result'>) {
 					{ paddingBottom: bottomPadding },
 				]}
 			>
-				<DemoSection title="Return value">
+				<DemoSection title="Return value" headerRight={<DemoSceneStateBadge />}>
 					<View style={styles.inputPanel}>
 						<View style={[styles.inputFrame, inputFocused && styles.inputFrameFocused]}>
 							<TextInput
@@ -168,16 +174,16 @@ function Result({ navigator, sceneId }: NavigationProps<'Result'>) {
 
 const localStyles = StyleSheet.create({
 	sendButton: {
-		height: 46,
+		height: 40,
 		borderRadius: demoTheme.radius.md,
 		backgroundColor: demoTheme.colors.primary,
 		alignItems: 'center',
 		justifyContent: 'center',
-		marginTop: 10,
+		marginTop: 8,
 	},
 	sendButtonText: {
 		color: demoTheme.colors.surface,
-		fontSize: 15,
+		fontSize: 14,
 		fontWeight: '600',
 	},
 });

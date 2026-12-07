@@ -42,8 +42,6 @@ function StatusBarHidden({ navigator }: NavigationProps) {
 					eyebrow="Status bar"
 					title={mode === 'hidden' ? 'Status Bar Hidden' : 'Status Bar Visible'}
 					subtitle="Toggle system status bar visibility while keeping layout insets stable."
-					statusLabel={mode === 'hidden' ? 'Hidden' : 'Visible'}
-					statusActive={mode === 'visible'}
 				>
 					<DemoSegmentedControl<VisibilityMode>
 						value={mode}

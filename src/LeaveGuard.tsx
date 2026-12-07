@@ -6,7 +6,6 @@ import Navigation, {
 	Navigator,
 	NavigationProps,
 	useBeforeRemove,
-	useSceneState,
 } from 'hybrid-navigation';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import styles from './Styles';
@@ -32,7 +31,6 @@ type GuardMode = 'guarded' | 'unlocked';
 
 export default function LeaveGuard({ navigator, sceneId }: NavigationProps<'LeaveGuard'>) {
 	const insets = useSafeAreaInsets();
-	const sceneState = useSceneState();
 	const [guardMode, setGuardMode] = useState<GuardMode>('guarded');
 	const [blockedCount, setBlockedCount] = useState(0);
 	const [lastAction, setLastAction] = useState<LeaveAction>();
@@ -95,10 +93,7 @@ export default function LeaveGuard({ navigator, sceneId }: NavigationProps<'Leav
 				contentInsetAdjustmentBehavior="never"
 				automaticallyAdjustContentInsets={false}
 				contentInset={{ top: 0, left: 0, bottom: 0, right: 0 }}
-				contentContainerStyle={[
-					styles.scrollContent,
-					{ paddingBottom: insets.bottom + 24 },
-				]}
+				contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom }]}
 			>
 				<View style={styles.container}>
 					<DemoHeroCard
@@ -109,8 +104,6 @@ export default function LeaveGuard({ navigator, sceneId }: NavigationProps<'Leav
 								? 'Swipe back, press back, or tap an action below to prompt for confirmation.'
 								: 'Back gestures and leave actions proceed immediately.'
 						}
-						statusLabel={sceneState}
-						statusActive={sceneState === 'visible'}
 						chips={[
 							{ label: 'Prompts', value: String(blockedCount) },
 							...(lastAction ? [{ label: 'Last action', value: lastAction }] : []),

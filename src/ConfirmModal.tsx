@@ -10,6 +10,7 @@ import {
 	View,
 } from 'react-native';
 import { NavigationProps, RESULT_OK, useSceneExitHandler } from 'hybrid-navigation';
+import { DemoSceneStateBadge } from './DemoUI';
 import demoTheme from './Theme';
 
 const { colors, radius } = demoTheme;
@@ -121,6 +122,7 @@ function ConfirmModal({
 							]}
 						/>
 					</View>
+					<DemoSceneStateBadge />
 				</View>
 
 				<Text style={styles.title}>{title}</Text>
@@ -184,12 +186,12 @@ const styles = StyleSheet.create({
 	},
 	card: {
 		width: '100%',
-		maxWidth: 340,
+		maxWidth: 332,
 		backgroundColor: colors.surface,
-		borderRadius: 22,
+		borderRadius: 18,
 		borderWidth: StyleSheet.hairlineWidth,
 		borderColor: colors.border,
-		padding: 20,
+		padding: 16,
 		shadowColor: '#0B1220',
 		shadowOffset: { width: 0, height: 14 },
 		shadowOpacity: 0.16,
@@ -199,12 +201,13 @@ const styles = StyleSheet.create({
 	headerRow: {
 		flexDirection: 'row',
 		alignItems: 'center',
-		marginBottom: 14,
+		justifyContent: 'space-between',
+		marginBottom: 10,
 	},
 	iconShell: {
-		width: 44,
-		height: 44,
-		borderRadius: 14,
+		width: 36,
+		height: 36,
+		borderRadius: 10,
 		backgroundColor: colors.primaryMuted,
 		alignItems: 'center',
 		justifyContent: 'center',
@@ -213,26 +216,27 @@ const styles = StyleSheet.create({
 		backgroundColor: colors.dangerSoft,
 	},
 	icon: {
-		width: 20,
-		height: 20,
+		width: 17,
+		height: 17,
 		resizeMode: 'contain',
 	},
 	title: {
 		color: colors.textStrong,
-		fontSize: 18,
+		fontSize: 16.5,
 		fontWeight: '700',
-		letterSpacing: -0.3,
+		letterSpacing: -0.2,
 	},
 	message: {
 		color: colors.textMuted,
-		fontSize: 14,
-		lineHeight: 20,
-		marginTop: 6,
+		fontSize: 13,
+		lineHeight: 18.5,
+		marginTop: 4,
 	},
 	metaRow: {
 		flexDirection: 'row',
 		flexWrap: 'wrap',
-		marginTop: 14,
+		gap: 6,
+		marginTop: 10,
 	},
 	chip: {
 		flexDirection: 'row',
@@ -240,37 +244,35 @@ const styles = StyleSheet.create({
 		backgroundColor: colors.background,
 		borderWidth: StyleSheet.hairlineWidth,
 		borderColor: colors.border,
-		borderRadius: 8,
-		paddingHorizontal: 9,
-		paddingVertical: 5,
-		marginRight: 8,
-		marginBottom: 4,
+		borderRadius: 6,
+		paddingHorizontal: 7,
+		paddingVertical: 3,
 	},
 	chipLabel: {
 		color: colors.textSubtle,
-		fontSize: 11.5,
+		fontSize: 11,
 		fontWeight: '600',
 	},
 	chipValue: {
 		color: colors.text,
-		fontSize: 11.5,
+		fontSize: 11,
 		fontWeight: '600',
-		marginLeft: 5,
+		marginLeft: 4,
 	},
 	actions: {
 		flexDirection: 'row',
-		marginTop: 18,
+		gap: 8,
+		marginTop: 14,
 	},
 	button: {
 		flex: 1,
-		height: 44,
+		height: 40,
 		borderRadius: radius.md,
 		alignItems: 'center',
 		justifyContent: 'center',
 	},
 	cancelButton: {
 		backgroundColor: colors.surfaceSoft,
-		marginRight: 10,
 	},
 	primaryButton: {
 		backgroundColor: colors.primary,
@@ -280,12 +282,12 @@ const styles = StyleSheet.create({
 	},
 	cancelButtonText: {
 		color: colors.text,
-		fontSize: 15,
+		fontSize: 14,
 		fontWeight: '600',
 	},
 	confirmButtonText: {
 		color: colors.surface,
-		fontSize: 15,
+		fontSize: 14,
 		fontWeight: '600',
 	},
 });

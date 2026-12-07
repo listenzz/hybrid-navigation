@@ -11,7 +11,13 @@ import {
 import styles from './Styles';
 import TopBar from './TopBar';
 import demoTheme from './Theme';
-import { DemoActionRow, DemoActionTile, DemoSection, DemoTileRow } from './DemoUI';
+import {
+	DemoActionRow,
+	DemoActionTile,
+	DemoSceneStateBadge,
+	DemoSection,
+	DemoTileRow,
+} from './DemoUI';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default Options;
@@ -191,13 +197,14 @@ function Options({ navigator }: NavigationProps<'Options'>) {
 				contentInsetAdjustmentBehavior="never"
 				automaticallyAdjustContentInsets={false}
 				contentInset={{ top: 0, left: 0, bottom: 0, right: 0 }}
-				contentContainerStyle={[
-					styles.scrollContent,
-					{ paddingBottom: insets.bottom + 24 },
-				]}
+				contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom }]}
 			>
 				<View style={styles.container}>
-					<DemoSection title="Appearance & Screens" plain>
+					<DemoSection
+						title="Appearance & Screens"
+						plain
+						headerRight={<DemoSceneStateBadge />}
+					>
 						<DemoTileRow>
 							<DemoActionTile
 								icon={icons.status}

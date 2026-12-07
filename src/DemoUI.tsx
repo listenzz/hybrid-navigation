@@ -9,6 +9,7 @@ import {
 	View,
 } from 'react-native';
 
+import { useSceneState } from 'hybrid-navigation';
 import demoTheme from './Theme';
 
 const { colors, radius } = demoTheme;
@@ -17,6 +18,7 @@ interface DemoSectionProps {
 	title: string;
 	children: React.ReactNode;
 	plain?: boolean;
+	headerRight?: React.ReactNode;
 }
 
 interface DemoActionRowProps {
@@ -48,8 +50,6 @@ interface DemoHeroCardProps {
 	eyebrow?: string;
 	title: string;
 	subtitle?: string;
-	statusLabel?: string;
-	statusActive?: boolean;
 	chips?: Array<{ label: string; value?: string }>;
 	children?: React.ReactNode;
 }
@@ -70,12 +70,41 @@ interface DemoNoteProps {
 	body?: string;
 }
 
-export function DemoSection({ title, children, plain = false }: DemoSectionProps) {
+export function DemoSceneStateBadge() {
+	const sceneState = useSceneState();
+	const active = sceneState === 'visible';
+
+	return (
+		<View style={[styles.statusPill, !active && styles.statusPillMuted]}>
+			<View
+				style={[
+					styles.statusDot,
+					{
+						backgroundColor: active ? colors.accent : colors.iconMuted,
+					},
+				]}
+			/>
+			<Text style={[styles.statusPillText, !active && styles.statusPillTextMuted]}>
+				{sceneState}
+			</Text>
+		</View>
+	);
+}
+
+export function DemoSection({
+	title,
+	children,
+	plain = false,
+	headerRight,
+}: DemoSectionProps) {
 	if (plain) {
 		return (
 			<View style={styles.section}>
-				<Text style={styles.sectionTitle}>{title}</Text>
-				{children}
+				<View style={styles.sectionHeader}>
+					<Text style={styles.sectionTitle}>{title}</Text>
+					{headerRight}
+				</View>
+				<View style={styles.plainBody}>{children}</View>
 			</View>
 		);
 	}
@@ -84,7 +113,10 @@ export function DemoSection({ title, children, plain = false }: DemoSectionProps
 
 	return (
 		<View style={styles.section}>
-			<Text style={styles.sectionTitle}>{title}</Text>
+			<View style={styles.sectionHeader}>
+				<Text style={styles.sectionTitle}>{title}</Text>
+				{headerRight}
+			</View>
 			<View style={styles.rows}>
 				{rows.map((child, index) => (
 					<React.Fragment key={index}>
@@ -101,8 +133,6 @@ export function DemoHeroCard({
 	eyebrow,
 	title,
 	subtitle,
-	statusLabel,
-	statusActive = true,
 	chips,
 	children,
 }: DemoHeroCardProps) {
@@ -110,28 +140,7 @@ export function DemoHeroCard({
 		<View style={styles.heroCard}>
 			<View style={styles.heroTopRow}>
 				{eyebrow ? <Text style={styles.heroEyebrow}>{eyebrow}</Text> : <View />}
-				{statusLabel ? (
-					<View style={[styles.statusPill, !statusActive && styles.statusPillMuted]}>
-						<View
-							style={[
-								styles.statusDot,
-								{
-									backgroundColor: statusActive
-										? colors.accent
-										: colors.iconMuted,
-								},
-							]}
-						/>
-						<Text
-							style={[
-								styles.statusPillText,
-								!statusActive && styles.statusPillTextMuted,
-							]}
-						>
-							{statusLabel}
-						</Text>
-					</View>
-				) : null}
+				<DemoSceneStateBadge />
 			</View>
 			<Text style={styles.heroTitle}>{title}</Text>
 			{subtitle ? <Text style={styles.heroSubtitle}>{subtitle}</Text> : null}
@@ -160,10 +169,7 @@ export function DemoTileRow({ children }: { children: React.ReactNode }) {
 	return (
 		<View style={styles.tileRow}>
 			{items.map((child, index) => (
-				<View
-					key={index}
-					style={[styles.tileSlot, index < items.length - 1 && styles.tileSlotGap]}
-				>
+				<View key={index} style={styles.tileSlot}>
 					{child}
 				</View>
 			))}
@@ -182,14 +188,68 @@ export function DemoActionTile({
 	swatchColor,
 	badge,
 }: DemoActionTileProps) {
-	const isPrimary = emphasis === 'primary' && !disabled;
-	const iconTint = isPrimary
-		? colors.surface
-		: disabled
-		? colors.iconMuted
-		: active
-		? colors.primary
-		: colors.primary;
+	const isPrimaryLayout = emphasis === 'primary';
+	const isPrimary = isPrimaryLayout && !disabled;
+	const iconTint = isPrimary ? colors.surface : disabled ? colors.iconMuted : colors.primary;
+
+	if (isPrimaryLayout) {
+		return (
+			<TouchableOpacity
+				onPress={onPress}
+				disabled={disabled}
+				activeOpacity={0.78}
+				accessibilityRole="button"
+				accessibilityLabel={title}
+				style={[
+					styles.tile,
+					styles.tilePrimaryLayout,
+					isPrimary && styles.tilePrimary,
+					disabled && styles.tileDisabled,
+				]}
+			>
+				<View
+					style={[
+						styles.tileIconShell,
+						styles.tileIconShellHorizontal,
+						isPrimary && styles.tileIconShellPrimary,
+						disabled && styles.iconShellDisabled,
+					]}
+				>
+					<Image source={icon} style={[styles.icon, { tintColor: iconTint }]} />
+				</View>
+				<View style={styles.textBlock}>
+					<Text
+						style={[
+							styles.tileTitle,
+							isPrimary && styles.tileTitlePrimary,
+							disabled && styles.rowTitleDisabled,
+						]}
+						numberOfLines={1}
+					>
+						{title}
+					</Text>
+					{description ? (
+						<Text
+							style={[
+								styles.tileDescription,
+								isPrimary && styles.tileDescriptionPrimary,
+							]}
+							numberOfLines={1}
+						>
+							{description}
+						</Text>
+					) : null}
+				</View>
+				<Text
+					style={[styles.tilePrimaryArrow, !isPrimary && styles.chevronDisabled]}
+					importantForAccessibility="no"
+					accessibilityElementsHidden
+				>
+					→
+				</Text>
+			</TouchableOpacity>
+		);
+	}
 
 	return (
 		<TouchableOpacity
@@ -200,8 +260,7 @@ export function DemoActionTile({
 			accessibilityLabel={title}
 			style={[
 				styles.tile,
-				isPrimary && styles.tilePrimary,
-				active && !isPrimary && styles.tileActive,
+				active && styles.tileActive,
 				disabled && styles.tileDisabled,
 			]}
 		>
@@ -209,7 +268,6 @@ export function DemoActionTile({
 				<View
 					style={[
 						styles.tileIconShell,
-						isPrimary && styles.tileIconShellPrimary,
 						disabled && styles.iconShellDisabled,
 					]}
 				>
@@ -218,48 +276,21 @@ export function DemoActionTile({
 				{swatchColor ? (
 					<View style={[styles.swatchDot, { backgroundColor: swatchColor }]} />
 				) : badge ? (
-					<View
-						style={[
-							styles.tileBadge,
-							isPrimary && styles.tileBadgePrimary,
-							active && !isPrimary && styles.tileBadgeActive,
-						]}
-					>
-						<Text
-							style={[
-								styles.tileBadgeText,
-								isPrimary && styles.tileBadgeTextPrimary,
-								active && !isPrimary && styles.tileBadgeTextActive,
-							]}
-						>
+					<View style={[styles.tileBadge, active && styles.tileBadgeActive]}>
+						<Text style={[styles.tileBadgeText, active && styles.tileBadgeTextActive]}>
 							{badge}
 						</Text>
 					</View>
-				) : isPrimary ? (
-					<Text
-						style={styles.tilePrimaryArrow}
-						importantForAccessibility="no"
-						accessibilityElementsHidden
-					>
-						→
-					</Text>
 				) : null}
 			</View>
 			<Text
-				style={[
-					styles.tileTitle,
-					isPrimary && styles.tileTitlePrimary,
-					disabled && styles.rowTitleDisabled,
-				]}
+				style={[styles.tileTitle, disabled && styles.rowTitleDisabled]}
 				numberOfLines={1}
 			>
 				{title}
 			</Text>
 			{description ? (
-				<Text
-					style={[styles.tileDescription, isPrimary && styles.tileDescriptionPrimary]}
-					numberOfLines={2}
-				>
+				<Text style={styles.tileDescription} numberOfLines={2}>
 					{description}
 				</Text>
 			) : null}
@@ -354,7 +385,13 @@ export function DemoActionRow({
 					) : null}
 				</View>
 				{swatchColor ? (
-					<View style={[styles.swatchDot, { backgroundColor: swatchColor }]} />
+					<View
+						style={[
+							styles.swatchDot,
+							styles.rowSwatchDot,
+							{ backgroundColor: swatchColor },
+						]}
+					/>
 				) : null}
 				{badge ? (
 					<View style={[styles.rowBadge, badgeActive && styles.rowBadgeActive]}>
@@ -388,15 +425,23 @@ export function DemoNote({ title, body }: DemoNoteProps) {
 
 const styles = StyleSheet.create({
 	section: {
-		marginBottom: 18,
+		marginBottom: 12,
+	},
+	plainBody: {
+		gap: 8,
+	},
+	sectionHeader: {
+		flexDirection: 'row',
+		alignItems: 'center',
+		justifyContent: 'space-between',
+		marginBottom: 6,
+		paddingHorizontal: 2,
 	},
 	sectionTitle: {
 		color: colors.textSubtle,
-		fontSize: 11.5,
+		fontSize: 11,
 		fontWeight: '600',
-		letterSpacing: 0.7,
-		marginBottom: 8,
-		paddingHorizontal: 4,
+		letterSpacing: 0.6,
 		textTransform: 'uppercase',
 	},
 	heroCard: {
@@ -404,27 +449,28 @@ const styles = StyleSheet.create({
 		borderRadius: radius.lg,
 		borderWidth: 1,
 		borderColor: colors.border,
-		padding: 16,
-		marginBottom: 18,
+		paddingHorizontal: 13,
+		paddingVertical: 11,
+		marginBottom: 12,
 	},
 	heroTopRow: {
 		flexDirection: 'row',
 		alignItems: 'center',
 		justifyContent: 'space-between',
-		marginBottom: 8,
+		marginBottom: 5,
 	},
 	heroEyebrow: {
 		color: colors.primary,
-		fontSize: 11,
+		fontSize: 10.5,
 		fontWeight: '700',
-		letterSpacing: 0.8,
+		letterSpacing: 0.7,
 		textTransform: 'uppercase',
 	},
 	statusPill: {
 		flexDirection: 'row',
 		alignItems: 'center',
-		paddingHorizontal: 9,
-		paddingVertical: 4,
+		paddingHorizontal: 7,
+		paddingVertical: 2.5,
 		borderRadius: 999,
 		backgroundColor: '#ECFDF5',
 	},
@@ -432,14 +478,14 @@ const styles = StyleSheet.create({
 		backgroundColor: colors.surfaceSoft,
 	},
 	statusDot: {
-		width: 6,
-		height: 6,
-		borderRadius: 3,
-		marginRight: 5,
+		width: 5,
+		height: 5,
+		borderRadius: 2.5,
+		marginRight: 4,
 	},
 	statusPillText: {
 		color: colors.accent,
-		fontSize: 11.5,
+		fontSize: 11,
 		fontWeight: '600',
 	},
 	statusPillTextMuted: {
@@ -447,20 +493,21 @@ const styles = StyleSheet.create({
 	},
 	heroTitle: {
 		color: colors.textStrong,
-		fontSize: 18,
+		fontSize: 16,
 		fontWeight: '700',
-		letterSpacing: -0.3,
+		letterSpacing: -0.2,
 	},
 	heroSubtitle: {
 		color: colors.textMuted,
-		fontSize: 13,
-		lineHeight: 18,
-		marginTop: 4,
+		fontSize: 12.5,
+		lineHeight: 16.5,
+		marginTop: 2,
 	},
 	chipRow: {
 		flexDirection: 'row',
 		flexWrap: 'wrap',
-		marginTop: 12,
+		gap: 6,
+		marginTop: 8,
 	},
 	chip: {
 		flexDirection: 'row',
@@ -468,52 +515,55 @@ const styles = StyleSheet.create({
 		backgroundColor: colors.background,
 		borderWidth: 1,
 		borderColor: colors.border,
-		borderRadius: 8,
-		paddingHorizontal: 9,
-		paddingVertical: 5,
-		marginRight: 8,
-		marginBottom: 4,
+		borderRadius: 6,
+		paddingHorizontal: 7,
+		paddingVertical: 3,
 		maxWidth: '100%',
 	},
 	chipLabel: {
 		color: colors.textSubtle,
-		fontSize: 11.5,
+		fontSize: 11,
 		fontWeight: '600',
 	},
 	chipValue: {
 		color: colors.text,
-		fontSize: 11.5,
+		fontSize: 11,
 		fontWeight: '600',
-		marginLeft: 5,
+		marginLeft: 4,
 		fontVariant: ['tabular-nums'],
 	},
 	heroChildren: {
-		marginTop: 14,
+		marginTop: 10,
 	},
 	tileRow: {
 		flexDirection: 'row',
-		marginBottom: 10,
+		gap: 8,
 	},
 	tileSlot: {
 		flex: 1,
 		minWidth: 0,
-	},
-	tileSlotGap: {
-		marginRight: 10,
 	},
 	tile: {
 		backgroundColor: colors.surface,
 		borderRadius: radius.lg,
 		borderWidth: 1,
 		borderColor: colors.border,
-		padding: 14,
-		minHeight: 104,
+		paddingHorizontal: 11,
+		paddingVertical: 9,
+		minHeight: 72,
 		justifyContent: 'space-between',
+	},
+	tilePrimaryLayout: {
+		flexDirection: 'row',
+		alignItems: 'center',
+		justifyContent: 'flex-start',
+		minHeight: 54,
+		paddingHorizontal: 12,
+		paddingVertical: 9,
 	},
 	tilePrimary: {
 		backgroundColor: colors.primary,
 		borderColor: colors.primary,
-		minHeight: 86,
 	},
 	tileActive: {
 		borderColor: colors.primary,
@@ -526,87 +576,89 @@ const styles = StyleSheet.create({
 		flexDirection: 'row',
 		alignItems: 'center',
 		justifyContent: 'space-between',
-		marginBottom: 12,
+		marginBottom: 6,
 	},
 	tileIconShell: {
-		width: 34,
-		height: 34,
+		width: 28,
+		height: 28,
 		borderRadius: radius.sm,
 		backgroundColor: colors.primaryMuted,
 		alignItems: 'center',
 		justifyContent: 'center',
+	},
+	tileIconShellHorizontal: {
+		marginRight: 10,
 	},
 	tileIconShellPrimary: {
 		backgroundColor: 'rgba(255, 255, 255, 0.2)',
 	},
 	tilePrimaryArrow: {
 		color: 'rgba(255, 255, 255, 0.85)',
-		fontSize: 18,
+		fontSize: 17,
 		fontWeight: '600',
+		marginLeft: 8,
 	},
 	tileTitle: {
 		color: colors.text,
-		fontSize: 14.5,
+		fontSize: 13.5,
 		fontWeight: '600',
 		letterSpacing: -0.1,
 	},
 	tileTitlePrimary: {
 		color: colors.surface,
-		fontSize: 15.5,
+		fontSize: 14.5,
 	},
 	tileDescription: {
 		color: colors.textMuted,
-		fontSize: 12,
-		lineHeight: 16,
-		marginTop: 3,
+		fontSize: 11.5,
+		lineHeight: 15,
+		marginTop: 2,
 	},
 	tileDescriptionPrimary: {
 		color: 'rgba(248, 250, 252, 0.82)',
+		marginTop: 1,
 	},
 	tileBadge: {
-		paddingHorizontal: 8,
-		paddingVertical: 3,
+		paddingHorizontal: 6,
+		paddingVertical: 2,
 		borderRadius: 999,
 		backgroundColor: colors.surfaceSoft,
-	},
-	tileBadgePrimary: {
-		backgroundColor: 'rgba(255, 255, 255, 0.2)',
 	},
 	tileBadgeActive: {
 		backgroundColor: colors.primaryMuted,
 	},
 	tileBadgeText: {
 		color: colors.textMuted,
-		fontSize: 11,
+		fontSize: 10.5,
 		fontWeight: '600',
-	},
-	tileBadgeTextPrimary: {
-		color: colors.surface,
 	},
 	tileBadgeTextActive: {
 		color: colors.primary,
 	},
 	swatchDot: {
-		width: 14,
-		height: 14,
-		borderRadius: 7,
+		width: 12,
+		height: 12,
+		borderRadius: 6,
 		borderWidth: 1.5,
 		borderColor: colors.border,
-		marginRight: 6,
+	},
+	rowSwatchDot: {
+		marginLeft: 8,
+		marginRight: 2,
 	},
 	segmentedTrack: {
 		flexDirection: 'row',
 		backgroundColor: colors.surfaceSoft,
 		borderRadius: radius.md,
-		padding: 3,
+		padding: 2.5,
 	},
 	segmentedItem: {
 		flex: 1,
-		height: 36,
-		borderRadius: 9,
+		height: 31,
+		borderRadius: 7.5,
 		alignItems: 'center',
 		justifyContent: 'center',
-		paddingHorizontal: 8,
+		paddingHorizontal: 6,
 	},
 	segmentedItemSelected: {
 		backgroundColor: colors.surface,
@@ -615,7 +667,7 @@ const styles = StyleSheet.create({
 	},
 	segmentedText: {
 		color: colors.textMuted,
-		fontSize: 13,
+		fontSize: 12.5,
 		fontWeight: '600',
 	},
 	segmentedTextSelected: {
@@ -635,36 +687,36 @@ const styles = StyleSheet.create({
 		opacity: 0.56,
 	},
 	rowContent: {
-		minHeight: 56,
+		minHeight: 46,
 		flexDirection: 'row',
 		alignItems: 'center',
-		paddingHorizontal: 14,
-		paddingVertical: 10,
+		paddingHorizontal: 12,
+		paddingVertical: 8,
 	},
 	note: {
-		paddingHorizontal: 14,
-		paddingVertical: 12,
+		paddingHorizontal: 12,
+		paddingVertical: 9,
 		backgroundColor: colors.surface,
 	},
 	noteTitle: {
 		color: colors.text,
-		fontSize: 14,
+		fontSize: 13.5,
 		fontWeight: '600',
 		fontVariant: ['tabular-nums'],
 	},
 	separator: {
 		height: StyleSheet.hairlineWidth,
-		marginHorizontal: 14,
+		marginHorizontal: 12,
 		backgroundColor: colors.border,
 	},
 	iconShell: {
-		width: 34,
-		height: 34,
+		width: 28,
+		height: 28,
 		borderRadius: radius.sm,
 		backgroundColor: colors.primaryMuted,
 		alignItems: 'center',
 		justifyContent: 'center',
-		marginRight: 12,
+		marginRight: 10,
 	},
 	iconShellDestructive: {
 		backgroundColor: colors.dangerSoft,
@@ -673,8 +725,8 @@ const styles = StyleSheet.create({
 		backgroundColor: colors.surfaceSoft,
 	},
 	icon: {
-		width: 18,
-		height: 18,
+		width: 15,
+		height: 15,
 		resizeMode: 'contain',
 	},
 	textBlock: {
@@ -683,7 +735,7 @@ const styles = StyleSheet.create({
 	},
 	rowTitle: {
 		color: colors.text,
-		fontSize: 14.5,
+		fontSize: 13.5,
 		fontWeight: '600',
 		letterSpacing: -0.1,
 	},
@@ -695,23 +747,23 @@ const styles = StyleSheet.create({
 	},
 	rowDescription: {
 		color: colors.textMuted,
-		fontSize: 12,
-		lineHeight: 16.5,
-		marginTop: 2,
+		fontSize: 11.5,
+		lineHeight: 15,
+		marginTop: 1.5,
 	},
 	rowBadge: {
-		paddingHorizontal: 8,
-		paddingVertical: 3,
+		paddingHorizontal: 7,
+		paddingVertical: 2,
 		borderRadius: 999,
 		backgroundColor: colors.surfaceSoft,
-		marginLeft: 8,
+		marginLeft: 6,
 	},
 	rowBadgeActive: {
 		backgroundColor: colors.primaryMuted,
 	},
 	rowBadgeText: {
 		color: colors.textMuted,
-		fontSize: 11.5,
+		fontSize: 11,
 		fontWeight: '600',
 	},
 	rowBadgeTextActive: {
@@ -719,10 +771,10 @@ const styles = StyleSheet.create({
 	},
 	chevron: {
 		color: colors.chevron,
-		fontSize: 20,
+		fontSize: 18,
 		fontWeight: '500',
-		lineHeight: 22,
-		marginLeft: 8,
+		lineHeight: 20,
+		marginLeft: 6,
 	},
 	chevronDisabled: {
 		opacity: 0.4,

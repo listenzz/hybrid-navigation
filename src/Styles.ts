@@ -15,9 +15,9 @@ export default StyleSheet.create({
 		justifyContent: 'flex-start',
 		alignItems: 'stretch',
 		backgroundColor: colors.background,
-		paddingHorizontal: 16,
-		paddingTop: 16,
-		paddingBottom: 24,
+		paddingHorizontal: 12,
+		paddingTop: 10,
+		paddingBottom: 14,
 	},
 
 	scrollContent: {
@@ -25,17 +25,16 @@ export default StyleSheet.create({
 	},
 
 	result: {
-		marginBottom: 10,
-		paddingHorizontal: 12,
-		paddingVertical: 10,
+		paddingHorizontal: 10,
+		paddingVertical: 7,
 		borderRadius: radius.md,
 		borderLeftWidth: 3,
 		borderLeftColor: colors.primary,
 		backgroundColor: colors.primaryMuted,
 		color: colors.text,
-		fontSize: 13,
+		fontSize: 12.5,
 		fontWeight: '500',
-		lineHeight: 18,
+		lineHeight: 17,
 	},
 
 	resultError: {
@@ -45,20 +44,20 @@ export default StyleSheet.create({
 	},
 
 	input: {
-		minHeight: 46,
-		paddingHorizontal: 14,
+		minHeight: 38,
+		paddingHorizontal: 12,
 		paddingVertical: 0,
 		color: colors.text,
-		fontSize: 15,
+		fontSize: 14,
 	},
 
 	inputPanel: {
 		backgroundColor: colors.surface,
-		padding: 12,
+		padding: 10,
 	},
 
 	inputFrame: {
-		minHeight: 48,
+		minHeight: 40,
 		justifyContent: 'center',
 		borderRadius: radius.md,
 		borderWidth: 1,

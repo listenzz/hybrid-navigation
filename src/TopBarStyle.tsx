@@ -78,8 +78,6 @@ function TopBarStyle({ navigator }: NavigationProps) {
 						eyebrow="Status bar"
 						title={darkContent ? 'Dark Content' : 'Light Content'}
 						subtitle="Switch the status bar text style and matching top bar theme."
-						statusLabel={darkContent ? 'Light theme' : 'Dark theme'}
-						statusActive={!darkContent}
 					>
 						<DemoSegmentedControl<BarMode>
 							value={barMode}

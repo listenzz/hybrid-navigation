@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableHighlight } from 'react-native';
 import { showNavigationSnapshotOverlay } from './SnapshotOverlay';
 import withBottomModal from './withBottomModal';
+import { DemoSceneStateBadge } from './DemoUI';
 import demoTheme from './Theme';
 import {
 	RESULT_OK,
@@ -38,8 +39,12 @@ function ReactModal({ navigator, sceneId }: NavigationProps<'ReactModal'>) {
 
 	return (
 		<View style={styles.container}>
-			<View style={styles.handleBar}>
+			<View style={styles.header}>
 				<View style={styles.handle} />
+				<View style={styles.headerRow}>
+					<Text style={styles.headerTitle}>Modal</Text>
+					<DemoSceneStateBadge />
+				</View>
 			</View>
 			{actionSheets.map(({ text, onPress }, index) => {
 				const isLast = index === actionSheets.length - 1;
@@ -59,24 +64,41 @@ export default withBottomModal({ safeAreaColor: demoTheme.colors.surface })(Reac
 const styles = StyleSheet.create({
 	container: {
 		backgroundColor: demoTheme.colors.background,
-		borderTopLeftRadius: 20,
-		borderTopRightRadius: 20,
+		borderTopLeftRadius: 16,
+		borderTopRightRadius: 16,
 		overflow: 'hidden',
 	},
-	handleBar: {
+	header: {
 		backgroundColor: demoTheme.colors.surface,
 		alignItems: 'center',
-		paddingTop: 10,
-		paddingBottom: 6,
+		paddingTop: 8,
+		paddingBottom: 8,
+		paddingHorizontal: 14,
+		borderBottomWidth: StyleSheet.hairlineWidth,
+		borderBottomColor: demoTheme.colors.border,
 	},
 	handle: {
-		width: 36,
-		height: 4,
+		width: 34,
+		height: 3.5,
 		borderRadius: 2,
 		backgroundColor: demoTheme.colors.chevron,
+		marginBottom: 8,
+	},
+	headerRow: {
+		width: '100%',
+		flexDirection: 'row',
+		alignItems: 'center',
+		justifyContent: 'space-between',
+	},
+	headerTitle: {
+		color: demoTheme.colors.textSubtle,
+		fontSize: 11,
+		fontWeight: '600',
+		letterSpacing: 0.6,
+		textTransform: 'uppercase',
 	},
 	item: {
-		height: 52,
+		height: 46,
 		justifyContent: 'center',
 		alignItems: 'center',
 		backgroundColor: demoTheme.colors.surface,
@@ -86,11 +108,11 @@ const styles = StyleSheet.create({
 		borderBottomColor: demoTheme.colors.border,
 	},
 	itemCancel: {
-		marginTop: 8,
+		marginTop: 6,
 		backgroundColor: demoTheme.colors.surface,
 	},
 	itemText: {
-		fontSize: 16,
+		fontSize: 15,
 		fontWeight: '600',
 		color: demoTheme.colors.text,
 	},
