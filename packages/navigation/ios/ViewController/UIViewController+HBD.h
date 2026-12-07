@@ -25,7 +25,9 @@ NS_ASSUME_NONNULL_BEGIN
 
 - (BOOL)hbd_canPresentViewController;
 
-- (BOOL)hbd_isCoveredByOverContextModal;
+- (BOOL)hbd_isBlockedFromVisibility;
+
+- (void)hbd_syncVisibilityRecursively;
 
 - (UIViewController *)hbd_modalHostViewController;
 

@@ -14,6 +14,7 @@
 @property(nonatomic, weak) UIViewController *poppingHandledEntry;
 @property(nonatomic, assign) NSInteger poppingRequestCode;
 @property(nonatomic, copy, nullable) NSString *poppingCallerSceneId;
+@property(nonatomic, assign, readwrite, getter=isAwaitingPopResult) BOOL awaitingPopResult;
 @property(nonatomic, copy) NSArray<UIViewController *> *trackedViewControllers;
 
 - (void)hideSystemNavigationBar;
@@ -129,6 +130,7 @@
     self.poppingHandledEntry = nil;
     self.poppingRequestCode = 0;
     self.poppingCallerSceneId = nil;
+    self.awaitingPopResult = NO;
 }
 
 - (void)attachCancelCleanupIfNeededForPoppingController:(UIViewController *)poppingVC {
@@ -142,6 +144,7 @@
         HBDNavigationController *strongSelf = weakSelf;
         if (strongSelf && context.isCancelled && strongSelf.poppingViewController == weakPopping) {
             [strongSelf clearPendingPopTracking];
+            [strongSelf.topViewController hbd_syncVisibilityRecursively];
         }
     }];
 }
@@ -155,6 +158,7 @@
     UIViewController *handledEntry = self.poppingHandledEntry;
     NSInteger requestCode = self.poppingRequestCode;
     NSString *callerSceneId = self.poppingCallerSceneId;
+    BOOL wasAwaitingPopResult = self.awaitingPopResult;
     [self clearPendingPopTracking];
 
     NSArray<UIViewController *> *previous = self.trackedViewControllers;
@@ -188,9 +192,14 @@
             [vc hbd_markDestroyedRecursively];
         }
     }
+
+    if (wasAwaitingPopResult && viewController != nil) {
+        [viewController hbd_syncVisibilityRecursively];
+    }
 }
 
 - (void)pushViewController:(UIViewController *)viewController animated:(BOOL)animated {
+    BOOL wasAwaitingPopResult = self.awaitingPopResult;
     [self clearPendingPopTracking];
     [super pushViewController:viewController animated:animated];
     if (self.isViewLoaded) {
@@ -199,13 +208,21 @@
     if ([self shouldReconcileImmediatelyWithAnimated:animated]) {
         self.trackedViewControllers = [self.viewControllers copy];
     }
+    if (wasAwaitingPopResult &&
+        ([self shouldReconcileImmediatelyWithAnimated:animated] || self.transitionCoordinator == nil)) {
+        [self.topViewController hbd_syncVisibilityRecursively];
+    }
 }
 
 - (void)setViewControllers:(NSArray<UIViewController *> *)viewControllers animated:(BOOL)animated {
+    BOOL wasAwaitingPopResult = self.awaitingPopResult;
     [self clearPendingPopTracking];
     [super setViewControllers:viewControllers animated:animated];
-    if ([self shouldReconcileImmediatelyWithAnimated:animated]) {
+    if ([self shouldReconcileImmediatelyWithAnimated:animated] || self.transitionCoordinator == nil) {
         [self reconcileViewControllersForVisibleController:self.topViewController];
+    }
+    if (wasAwaitingPopResult) {
+        [self.topViewController hbd_syncVisibilityRecursively];
     }
 }
 
@@ -220,27 +237,47 @@
     [self reconcileViewControllersForVisibleController:viewController];
 }
 
+- (void)beginTrackingPopWithPoppingController:(UIViewController *)trackedPopping
+                                 handledEntry:(UIViewController *)handledEntry {
+    self.poppingViewController = trackedPopping;
+    self.poppingHandledEntry = handledEntry;
+    self.poppingRequestCode = handledEntry.hbd_requestCode;
+    self.poppingCallerSceneId = handledEntry.hbd_pushCallerSceneId;
+    self.awaitingPopResult = YES;
+}
+
+- (void)finishTrackingPopWithPopped:(BOOL)didPop
+                           animated:(BOOL)animated
+                     trackedPopping:(UIViewController *)trackedPopping {
+    if (!didPop) {
+        BOOL wasAwaitingPopResult = self.awaitingPopResult;
+        [self clearPendingPopTracking];
+        if (wasAwaitingPopResult) {
+            [self.topViewController hbd_syncVisibilityRecursively];
+        }
+        return;
+    }
+
+    if ([self shouldReconcileImmediatelyWithAnimated:animated] ||
+        (self.awaitingPopResult && self.transitionCoordinator == nil)) {
+        [self reconcileViewControllersForVisibleController:self.topViewController];
+    } else {
+        [self attachCancelCleanupIfNeededForPoppingController:trackedPopping];
+    }
+}
+
 - (UIViewController *)popViewControllerAnimated:(BOOL)animated {
     NSArray<UIViewController *> *stack = self.viewControllers;
     BOOL shouldTrackPop = stack.count > 1;
     UIViewController *trackedPopping = nil;
     if (shouldTrackPop) {
         trackedPopping = self.topViewController;
-        self.poppingViewController = trackedPopping;
-        self.poppingHandledEntry = trackedPopping;
-        self.poppingRequestCode = trackedPopping.hbd_requestCode;
-        self.poppingCallerSceneId = trackedPopping.hbd_pushCallerSceneId;
+        [self beginTrackingPopWithPoppingController:trackedPopping handledEntry:trackedPopping];
     }
 
     UIViewController *popped = [super popViewControllerAnimated:animated];
     if (shouldTrackPop) {
-        if (!popped) {
-            [self clearPendingPopTracking];
-        } else if ([self shouldReconcileImmediatelyWithAnimated:animated]) {
-            [self reconcileViewControllersForVisibleController:self.topViewController];
-        } else {
-            [self attachCancelCleanupIfNeededForPoppingController:trackedPopping];
-        }
+        [self finishTrackingPopWithPopped:(popped != nil) animated:animated trackedPopping:trackedPopping];
     }
     return popped;
 }
@@ -252,22 +289,12 @@
     UIViewController *trackedPopping = nil;
     if (shouldTrackPop) {
         trackedPopping = self.topViewController;
-        UIViewController *pushedFromTarget = stack[targetIndex + 1];
-        self.poppingViewController = trackedPopping;
-        self.poppingHandledEntry = pushedFromTarget;
-        self.poppingRequestCode = pushedFromTarget.hbd_requestCode;
-        self.poppingCallerSceneId = pushedFromTarget.hbd_pushCallerSceneId;
+        [self beginTrackingPopWithPoppingController:trackedPopping handledEntry:stack[targetIndex + 1]];
     }
 
     NSArray<UIViewController *> *popped = [super popToViewController:viewController animated:animated];
     if (shouldTrackPop) {
-        if (popped.count == 0) {
-            [self clearPendingPopTracking];
-        } else if ([self shouldReconcileImmediatelyWithAnimated:animated]) {
-            [self reconcileViewControllersForVisibleController:self.topViewController];
-        } else {
-            [self attachCancelCleanupIfNeededForPoppingController:trackedPopping];
-        }
+        [self finishTrackingPopWithPopped:(popped.count > 0) animated:animated trackedPopping:trackedPopping];
     }
     return popped;
 }
@@ -278,22 +305,12 @@
     UIViewController *trackedPopping = nil;
     if (shouldTrackPop) {
         trackedPopping = self.topViewController;
-        UIViewController *firstPushed = stack[1];
-        self.poppingViewController = trackedPopping;
-        self.poppingHandledEntry = firstPushed;
-        self.poppingRequestCode = firstPushed.hbd_requestCode;
-        self.poppingCallerSceneId = firstPushed.hbd_pushCallerSceneId;
+        [self beginTrackingPopWithPoppingController:trackedPopping handledEntry:stack[1]];
     }
 
     NSArray<UIViewController *> *popped = [super popToRootViewControllerAnimated:animated];
     if (shouldTrackPop) {
-        if (popped.count == 0) {
-            [self clearPendingPopTracking];
-        } else if ([self shouldReconcileImmediatelyWithAnimated:animated]) {
-            [self reconcileViewControllersForVisibleController:self.topViewController];
-        } else {
-            [self attachCancelCleanupIfNeededForPoppingController:trackedPopping];
-        }
+        [self finishTrackingPopWithPopped:(popped.count > 0) animated:animated trackedPopping:trackedPopping];
     }
     return popped;
 }

@@ -39,7 +39,10 @@
         __weak HBDReactViewController *weakSelf = self;
         self.lifecycleStateMachine.readyForVisibleCheck = ^BOOL(BOOL flushLayout) {
             HBDReactViewController *controller = weakSelf;
-            if (!controller || !controller.isViewLoaded || !controller.view.window || [controller hbd_isCoveredByOverContextModal]) {
+            if (!controller ||
+                !controller.isViewLoaded ||
+                !controller.view.window ||
+                [controller hbd_isBlockedFromVisibility]) {
                 return NO;
             }
             if (flushLayout) {
@@ -48,7 +51,7 @@
                 [controller.rootView layoutIfNeeded];
             }
             return controller.view.window != nil &&
-                ![controller hbd_isCoveredByOverContextModal] &&
+                ![controller hbd_isBlockedFromVisibility] &&
                 controller.view.bounds.size.width > 0 &&
                 controller.view.bounds.size.height > 0;
         };

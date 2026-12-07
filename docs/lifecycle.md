@@ -23,7 +23,15 @@ type SceneLifecycleState =
 
 iOS 状态机在首次 React 渲染完成、页面开始出现、视图已挂载到窗口且宽高有效后，于下一主队列轮次完成窗口、控制器与 React 根视图的待处理布局并迁移到 `visible`。渲染与挂载顺序不影响重试，同一次出现只通知一次；交互式侧滑取消、页面离开或 Reload 会自动收口状态，确保 `visible` 与 `invisible` 严格配对。
 
-可见通知不代表转场动画结束或异步方向切换完成，也不保证业务子组件已消费安全区测量；依赖这些状态的页面仍需等待对应状态就绪。合法的零安全区不阻止通知，不使用固定毫秒延时。
+正向打开页面时，可见通知不代表转场动画结束或异步方向切换完成，也不保证业务子组件已消费安全区测量；依赖这些状态的页面仍需等待对应状态就绪。合法的零安全区不阻止通知，不使用固定毫秒延时。
+
+## 返回结果与可见通知的顺序契约
+
+双端所有退场返回场景（`pop`、`popTo`、`popToRoot`、`dismiss`、`closeSelf` 及系统返回/交互式侧滑返回）统一遵守 **`NavigationResult`（`onResult`）先于下层页面恢复 `visible`** 的时序：
+
+- 下层页面重新进入 `visible`（以及 `useVisibleEffect` / `useSceneVisible` 触发）时，调用方 `await navigator.push/present/showModal(...)` 已先行结算并完成微任务中的状态更新，避免读取过期状态或产生二次弹窗竞态。
+- 在 `await` 返回的同步回调阶段，下层页面的 `navigator.lifecycleState` 仍为 `'invisible'`（会在下一主线程轮次迁移到 `'visible'`）；如需在结果回调中判断页面是否仍可继续操作，应判断组件未卸载或业务条件，而不是同步检查 `visible`。
+- 关于被退场页面的 `destroyed`：iOS 在退场转场收尾时先派发 `onResult` 与 `destroyed`，再恢复下层页面 `visible`；Android 受 AndroidX Fragment 退场效果异步收尾机制影响（包括 `showModal` 使用的 0ms `nav_none` 动画资源），被退场页面的 `destroyed` 通常在下层页面已先完成 `onResult` 并进入 `visible` 之后触发，业务不应跨端依赖 `destroyed` 先于 `visible`。
 
 ## useSceneState
 

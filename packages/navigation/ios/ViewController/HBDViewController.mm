@@ -80,7 +80,7 @@ static void HBDEmitSceneStateChange(NSString *sceneId, HBDSceneLifecycleState pr
         };
         _lifecycleStateMachine.readyForVisibleCheck = ^BOOL(BOOL flushLayout) {
             HBDViewController *controller = weakSelf;
-            return controller != nil && ![controller hbd_isCoveredByOverContextModal];
+            return controller != nil && ![controller hbd_isBlockedFromVisibility];
         };
 
         id animatedTransition = _options[@"animatedTransition"];

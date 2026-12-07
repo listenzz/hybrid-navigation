@@ -12,6 +12,39 @@
 #import <React/RCTLog.h>
 
 static const void *kHBDSuppressDismissResultKey = &kHBDSuppressDismissResultKey;
+static const void *kHBDPendingDismissCountKey = &kHBDPendingDismissCountKey;
+
+static void HBDBeginAwaitingDismissResult(UIViewController *vc) {
+    NSUInteger count = [objc_getAssociatedObject(vc, kHBDPendingDismissCountKey) unsignedIntegerValue];
+    objc_setAssociatedObject(vc, kHBDPendingDismissCountKey, @(count + 1), OBJC_ASSOCIATION_COPY_NONATOMIC);
+}
+
+static void HBDEndAwaitingDismissResult(UIViewController *vc) {
+    NSUInteger count = [objc_getAssociatedObject(vc, kHBDPendingDismissCountKey) unsignedIntegerValue];
+    if (count > 1) {
+        objc_setAssociatedObject(vc, kHBDPendingDismissCountKey, @(count - 1), OBJC_ASSOCIATION_COPY_NONATOMIC);
+    } else {
+        objc_setAssociatedObject(vc, kHBDPendingDismissCountKey, nil, OBJC_ASSOCIATION_COPY_NONATOMIC);
+    }
+}
+
+static BOOL HBDHasTransitioningInChain(NSArray<UIViewController *> *chain) {
+    for (UIViewController *vc in chain) {
+        if (vc.isBeingDismissed || vc.isBeingPresented) {
+            return YES;
+        }
+    }
+    return NO;
+}
+
+static BOOL HBDHasDismissingInChain(NSArray<UIViewController *> *chain) {
+    for (UIViewController *vc in chain) {
+        if (vc.isBeingDismissed) {
+            return YES;
+        }
+    }
+    return NO;
+}
 
 static BOOL HBDIsOverContextModal(UIViewController * _Nullable vc) {
     if (!vc || [vc isKindOfClass:[UIAlertController class]]) {
@@ -137,19 +170,68 @@ static BOOL HBDIsManagedViewController(UIViewController * _Nullable vc) {
     return result;
 }
 
-- (BOOL)hbd_isCoveredByOverContextModal {
+- (BOOL)hbd_isBlockedFromVisibility {
     UIViewController *current = self;
     while (current != nil) {
+        if (current.isBeingDismissed) {
+            return YES;
+        }
+        if ([objc_getAssociatedObject(current, kHBDPendingDismissCountKey) unsignedIntegerValue] > 0) {
+            return YES;
+        }
         UIViewController *presented = current.presentedViewController;
         if (presented &&
-            !presented.isBeingDismissed &&
             HBDIsManagedViewController(presented) &&
             HBDIsOverContextModal(presented)) {
             return YES;
         }
-        current = current.parentViewController;
+        UIViewController *parent = current.parentViewController;
+        if ([parent isKindOfClass:[HBDNavigationController class]] &&
+            ((HBDNavigationController *)parent).isAwaitingPopResult) {
+            return YES;
+        }
+        current = parent;
     }
     return NO;
+}
+
+- (void)hbd_syncVisibilityRecursively {
+    [self hbd_syncVisibilityRecursivelyWithVisited:[NSMutableSet set]];
+}
+
+- (void)hbd_syncVisibilityRecursivelyWithVisited:(NSMutableSet<UIViewController *> *)visited {
+    if ([visited containsObject:self]) {
+        return;
+    }
+    [visited addObject:self];
+
+    if ([self isKindOfClass:[HBDViewController class]]) {
+        [((HBDViewController *)self).lifecycleStateMachine syncVisibility];
+        return;
+    }
+
+    if ([self isKindOfClass:[HBDDrawerController class]]) {
+        HBDDrawerController *drawer = (HBDDrawerController *)self;
+        [drawer.contentController hbd_syncVisibilityRecursivelyWithVisited:visited];
+        if (drawer.isMenuOpened) {
+            [drawer.menuController hbd_syncVisibilityRecursivelyWithVisited:visited];
+        }
+        return;
+    }
+
+    if ([self isKindOfClass:[UINavigationController class]]) {
+        [((UINavigationController *)self).topViewController hbd_syncVisibilityRecursivelyWithVisited:visited];
+        return;
+    }
+
+    if ([self isKindOfClass:[UITabBarController class]]) {
+        [((UITabBarController *)self).selectedViewController hbd_syncVisibilityRecursivelyWithVisited:visited];
+        return;
+    }
+
+    for (UIViewController *child in self.childViewControllers) {
+        [child hbd_syncVisibilityRecursivelyWithVisited:visited];
+    }
 }
 
 - (BOOL)hbd_canPresentViewController {
@@ -234,8 +316,27 @@ static BOOL HBDIsManagedViewController(UIViewController * _Nullable vc) {
         return;
     }
 
+    BOOL holdDismissVisibility = !suppressResult &&
+        !HBDHasTransitioningInChain(presentedChain) &&
+        !presenting.isBeingDismissed &&
+        !presenting.isBeingPresented &&
+        !self.isBeingDismissed &&
+        !self.isBeingPresented;
+    __block BOOL dismissHoldEnded = NO;
+    dispatch_block_t endDismissHold = ^{
+        if (!holdDismissVisibility || dismissHoldEnded) {
+            return;
+        }
+        dismissHoldEnded = YES;
+        HBDEndAwaitingDismissResult(presenting);
+    };
+    if (holdDismissVisibility) {
+        HBDBeginAwaitingDismissResult(presenting);
+    }
+
     [self hbd_dismissViewControllerAnimated:animated completion:^{
-        if (presented.presentingViewController == nil) {
+        BOOL dismissed = (presented.presentingViewController == nil);
+        if (dismissed) {
             if (!suppressResult) {
                 UIViewController *resultCarrier = [UIViewController hbd_resolveResultCarrier:presented];
                 NSInteger requestCode = presented.hbd_requestCode;
@@ -256,12 +357,21 @@ static BOOL HBDIsManagedViewController(UIViewController * _Nullable vc) {
             }
 
             [UIViewController hbd_markPresentedChainDestroyed:presentedChain];
-            if (!suppressResult && HBDIsManagedViewController(presented) && HBDIsOverContextModal(presented)) {
-                HBDViewController *revealed = [[HBDReactBridgeManager get] primaryViewControllerInHierarchy:presenting];
-                if (revealed) {
-                    [revealed.lifecycleStateMachine syncVisibility];
-                    [[HBDOrientationCoordinator shared] applyOrientationForViewController:revealed];
-                }
+        }
+
+        endDismissHold();
+        if (holdDismissVisibility ||
+            (dismissed && !suppressResult && HBDIsManagedViewController(presented))) {
+            [presenting hbd_syncVisibilityRecursively];
+        }
+
+        if (dismissed &&
+            !suppressResult &&
+            HBDIsManagedViewController(presented) &&
+            HBDIsOverContextModal(presented)) {
+            HBDViewController *revealed = [[HBDReactBridgeManager get] primaryViewControllerInHierarchy:presenting];
+            if (revealed) {
+                [[HBDOrientationCoordinator shared] applyOrientationForViewController:revealed];
             }
         }
 
@@ -269,6 +379,15 @@ static BOOL HBDIsManagedViewController(UIViewController * _Nullable vc) {
             completion();
         }
     }];
+
+    if (holdDismissVisibility &&
+        !dismissHoldEnded &&
+        presenting.transitionCoordinator == nil &&
+        presented.presentingViewController != nil &&
+        !HBDHasDismissingInChain(presentedChain)) {
+        endDismissHold();
+        [presenting hbd_syncVisibilityRecursively];
+    }
 }
 
 + (BOOL)hbd_dispatchResult:(UIViewController *)presenting
