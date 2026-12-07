@@ -5,18 +5,18 @@
 - 根目录示例应用（iOS 与 Android）统一使用 `localhost:8085` 连接 Metro，避免与本机其他 React Native 仓库默认的 `8081` 端口冲突。
 - **Metro / 脚本**：`metro.config.js` 固定 `server.port = 8085`；`yarn start`、`yarn ios`、`yarn android` 均默认携带 `--port 8085`。排查或启动 Metro 前，先检查 `http://127.0.0.1:8085/status`，不要占用或关闭其他仓库在 `8081` 上运行的 Metro。
 - **双端默认配置**：iOS（`ios/HybridNavigationExample/AppDelegate.mm`）与 Android（`android/gradle.properties`、`android/app/src/main/java/com/reactnative/hybridnavigation/example/MainApplication.java`）均在 `DEBUG` 模式下默认指向 `localhost:8085`；仅在未通过 Dev Menu 手动配置 Bundler 地址时写入默认值，不会覆盖手动设置。
-- **Android 端口转发**：通过 `adb` 或 Android Studio 直接启动模拟器或真机时，需确保已建立 `adb -s emulator-5558 reverse tcp:8085 tcp:8085`（`yarn android --device emulator-5558` 会自动执行）。
+- **Android 端口转发**：通过 `adb` 或 Android Studio 直接启动模拟器或真机时，需确保已对当前设备的 `<serial>` 建立 `adb -s <serial> reverse tcp:8085 tcp:8085`（`yarn android --device <serial>` 会自动执行）。
 
 ## 专属调试模拟器约定
 
-为避免与本机其他并行项目（如 `ldmower` 复用的 `iPhone 17 Pro` / `ANTHBOT_Pixel_3a_API_36` (`emulator-5554`)、`MyUiDemo` 使用的 `MyUiDemo iPhone 17 Pro` / `emulator-5556`）发生设备抢占，本仓库示例应用固定使用以下专属模拟器：
+为避免与本机其他并行项目（如 `ldmower` 复用的 `iPhone 17 Pro` / AVD `ANTHBOT_Pixel_3a_API_36`、`MyUiDemo` 使用的 `MyUiDemo iPhone 17 Pro` / AVD `MyUiDemo_Pixel_3a_API_36`）发生设备抢占，本仓库示例应用固定使用以下专属模拟器：
 
 - **iOS 专属模拟器**：`HybridNavigation iPhone 17 Pro`（UDID：`02AF91C0-22AC-45B5-B20B-4B59BE0D8B69`，iOS 27.2）。
-  - 启动与调试：`xcrun simctl boot 02AF91C0-22AC-45B5-B20B-4B59BE0D8B69`、`open -a DeviceHub --args -CurrentDeviceUDID 02AF91C0-22AC-45B5-B20B-4B59BE0D8B69`、`yarn ios --udid 02AF91C0-22AC-45B5-B20B-4B59BE0D8B69`（Metro 已运行时可加 `--no-packager`）。
+  - 启动与调试：`xcrun simctl boot 02AF91C0-22AC-45B5-B20B-4B59BE0D8B69`、`yarn ios --udid 02AF91C0-22AC-45B5-B20B-4B59BE0D8B69`（Metro 已运行时可加 `--no-packager`）；按 UDID 可在后台直接通过 `xcrun simctl` 与 `axe` 调试，不要求单独拉起独立窗口。
   - 构建、安装、UI 检查与交互统一显式传 `--udid 02AF91C0-22AC-45B5-B20B-4B59BE0D8B69`（如 `axe describe-ui --agent --udid 02AF91C0-22AC-45B5-B20B-4B59BE0D8B69`、`xcrun simctl ... 02AF91C0-22AC-45B5-B20B-4B59BE0D8B69`），不要操作其他项目的模拟器。
-- **Android 专属模拟器**：AVD `HybridNavigation_Pixel_3a_API_36`，固定端口 `5558`（设备序列号 `emulator-5558`，须带可见窗口启动）。
-  - 启动命令：`nohup ~/Library/Android/sdk/emulator/emulator -avd HybridNavigation_Pixel_3a_API_36 -port 5558 -no-boot-anim >/tmp/hybrid_navigation_emulator_5558.log 2>&1 </dev/null &`
-  - 端口转发、构建安装与交互统一显式指定 `-s emulator-5558` / `--device emulator-5558`（如 `adb -s emulator-5558 reverse tcp:8085 tcp:8085`、`yarn android --device emulator-5558`、`adb -s emulator-5558 install -r android/app/build/outputs/apk/debug/app-debug.apk`、`android layout --device emulator-5558`），不要对未指定序列号的默认设备或 `emulator-5554` / `emulator-5556` 执行操作。
+- **Android 专属模拟器**：AVD `HybridNavigation_Pixel_3a_API_36`（默认通过 `android emulator start --headless` 后台启动，使 **Android Device Hub** 面板正常识别为 `Online` 并提供 Mirror）。
+  - 启动命令：`~/.local/bin/android emulator start --headless HybridNavigation_Pixel_3a_API_36`
+  - 端口转发、构建安装与交互统一先通过 `android emulator list --long`（或 `adb -s <serial> shell getprop ro.boot.qemu.avd_name`）解析 `HybridNavigation_Pixel_3a_API_36` 的实际 `<serial>`，再显式指定 `-s <serial>` / `--device <serial>`（如 `adb -s <serial> reverse tcp:8085 tcp:8085`、`yarn android --device <serial>`、`adb -s <serial> install -r android/app/build/outputs/apk/debug/app-debug.apk`、`android layout --device <serial>`），不要操作归属其他项目 AVD 的模拟器。
 
 ## 移动端构建与重载策略
 
