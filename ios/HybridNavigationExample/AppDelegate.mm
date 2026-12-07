@@ -20,13 +20,42 @@
 @end
 
 #if DEBUG
+static NSString *const kDefaultMetroPort = @"8085";
 static NSString *const kDefaultMetroLocation = @"localhost:8085";
+
+static NSString *HBDDefaultMetroLocation(void) {
+#if TARGET_OS_SIMULATOR
+	return kDefaultMetroLocation;
+#else
+	NSString *ipPath = [[NSBundle mainBundle] pathForResource:@"ip" ofType:@"txt"];
+	if (ipPath.length > 0) {
+		NSString *ip = [[NSString stringWithContentsOfFile:ipPath encoding:NSUTF8StringEncoding error:nil]
+		    stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+		if (ip.length > 0) {
+			if ([ip rangeOfString:@":"].location != NSNotFound) {
+				return ip;
+			}
+			return [NSString stringWithFormat:@"%@:%@", ip, kDefaultMetroPort];
+		}
+	}
+	return kDefaultMetroLocation;
+#endif
+}
 
 static RCTBundleURLProvider *HBDDefaultBundleURLProvider(void) {
 	RCTBundleURLProvider *settings = [RCTBundleURLProvider sharedSettings];
+#if TARGET_OS_SIMULATOR
 	if (settings.jsLocation.length == 0) {
 		settings.jsLocation = kDefaultMetroLocation;
 	}
+#else
+	if (settings.jsLocation.length == 0 || [settings.jsLocation isEqualToString:kDefaultMetroLocation]) {
+		NSString *deviceLocation = HBDDefaultMetroLocation();
+		if (deviceLocation.length > 0) {
+			settings.jsLocation = deviceLocation;
+		}
+	}
+#endif
 	return settings;
 }
 #endif
@@ -36,9 +65,9 @@ static RCTBundleURLProvider *HBDDefaultBundleURLProvider(void) {
 - (NSURL *)bundleURL {
 #if DEBUG
 	RCTBundleURLProvider *settings = HBDDefaultBundleURLProvider();
-	NSString *packagerHost = settings.jsLocation;
+	NSString *packagerHost = settings.jsLocation.length > 0 ? settings.jsLocation : HBDDefaultMetroLocation();
 	if (![RCTBundleURLProvider isPackagerRunning:packagerHost scheme:settings.packagerScheme]) {
-		return nil;
+		return [[NSBundle mainBundle] URLForResource:@"main" withExtension:@"jsbundle"];
 	}
 	return [RCTBundleURLProvider jsBundleURLForBundleRoot:@"index"
 	                                         packagerHost:packagerHost
