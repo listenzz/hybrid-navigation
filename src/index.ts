@@ -13,7 +13,6 @@ import Menu from './Menu';
 import LeaveGuard from './LeaveGuard';
 import PassOptions from './PassOptions';
 
-import Noninteractive from './Noninteractive';
 import TopBarStyle from './TopBarStyle';
 import ReactModal from './ReactModal';
 import ConfirmModal from './ConfirmModal';
@@ -72,11 +71,6 @@ Navigation.registerComponent('Menu', () => Menu, { path: '/menu' });
 Navigation.registerComponent('LeaveGuard', () => LeaveGuard, { path: '/leaveGuard' });
 Navigation.registerComponent('PassOptions', () => PassOptions);
 
-Navigation.registerComponent('Noninteractive', () => Noninteractive, {
-	options: {
-		backInteractive: false,
-	},
-});
 Navigation.registerComponent('StatusBarHidden', () => StatusBarHidden, {
 	options: {
 		statusBarHidden: true,
@@ -102,7 +96,6 @@ Navigation.registerComponent('ConfirmModal', () => ConfirmModal);
 Navigation.registerComponent('Landscape', () => Landscape, {
 	options: {
 		statusBarHidden: true,
-		backInteractive: false,
 		orientation: 'landscape',
 		homeIndicatorAutoHiddenIOS: true,
 	},

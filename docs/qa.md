@@ -48,7 +48,7 @@ protected boolean isPredictiveBackToHomeEnabled() {
 }
 ```
 
-开启后，当存在子页面栈、模态页、展开的抽屉或当前页设置了 `backInteractive: false` 时，框架仍会自动接管返回；回到根节点时则交由系统展示预测性返回动画。
+开启后，当存在子页面栈、模态页或展开的抽屉时，框架仍会自动接管返回；回到根节点时则交由系统展示预测性返回动画。
 
 ## 如何实现 HOC
 

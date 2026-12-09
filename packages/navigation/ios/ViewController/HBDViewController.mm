@@ -342,11 +342,6 @@ static void HBDEmitSceneStateChange(NSString *sceneId, HBDSceneLifecycleState pr
     if ([statusBarHidden isKindOfClass:[NSNumber class]]) {
         self.hbd_statusBarHidden = [statusBarHidden boolValue];
     }
-
-    id backInteractive = options[@"backInteractive"];
-    if ([backInteractive isKindOfClass:[NSNumber class]]) {
-        self.hbd_backInteractive = [backInteractive boolValue];
-    }
 }
 
 - (void)updateOptions:(NSDictionary *)options {

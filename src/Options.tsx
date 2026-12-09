@@ -89,10 +89,6 @@ function Options({ navigator }: NavigationProps<'Options'>) {
 		navigator.push('StatusBarHidden');
 	}
 
-	function backInteractive() {
-		navigator.push('Noninteractive');
-	}
-
 	function landscape() {
 		navigator.push('Landscape');
 	}
@@ -251,12 +247,6 @@ function Options({ navigator }: NavigationProps<'Options'>) {
 							badge={menuInteractive ? 'On' : 'Off'}
 							badgeActive={menuInteractive}
 							onPress={toggleMenuInteractive}
-						/>
-						<DemoActionRow
-							icon={icons.lock}
-							title="Back gesture"
-							description="Lock or unlock swipe back and system back."
-							onPress={backInteractive}
 						/>
 					</DemoSection>
 

@@ -17,7 +17,6 @@ export interface NavigationOption {
 	displayCutoutWhenLandscapeAndroid?: boolean; // 横屏时，是否将界面延伸至刘海区域，默认 true
 	homeIndicatorAutoHiddenIOS?: boolean; // 是否隐藏 Home 指示器，默认 false
 
-	backInteractive?: boolean; // 是否允许侧滑返回或通过返回键返回
 	orientation?: ScreenOrientation; // 页面方向策略：portrait | landscape | auto
 }
 

@@ -423,9 +423,6 @@ public abstract class AwesomeFragment extends Fragment {
     }
 
     public boolean canInterceptBeforeRemoveBack() {
-        if (!isBackInteractive()) {
-            return false;
-        }
         StackFragment stackFragment = getStackFragment();
         if (stackFragment != null && !isStackRoot()) {
             return mInterceptBackPop;
@@ -437,10 +434,6 @@ public abstract class AwesomeFragment extends Fragment {
         View root = getView();
         if (root != null && SystemUI.isImeVisible(root)) {
             SystemUI.hideIme(getWindow());
-            return true;
-        }
-
-        if (!isBackInteractive()) {
             return true;
         }
 
@@ -473,7 +466,7 @@ public abstract class AwesomeFragment extends Fragment {
             }
         }
 
-        return !isBackInteractive() || canInterceptBeforeRemoveBack();
+        return canInterceptBeforeRemoveBack();
     }
 
     public void setNeedsBackPressedCallbackUpdate() {
@@ -814,10 +807,6 @@ public abstract class AwesomeFragment extends Fragment {
 
     public boolean isStackRoot() {
         return mStackDelegate.isStackRoot();
-    }
-
-    protected boolean isBackInteractive() {
-        return true;
     }
 
     // ------ TabBarFragment -------

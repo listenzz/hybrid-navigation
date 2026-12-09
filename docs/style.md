@@ -103,7 +103,6 @@ interface NavigationOption {
   navigationBarHiddenAndroid?: boolean;
   displayCutoutWhenLandscapeAndroid?: boolean;
   homeIndicatorAutoHiddenIOS?: boolean;
-  backInteractive?: boolean;
   orientation?: ScreenOrientation;
 }
 ```
@@ -219,4 +218,4 @@ navigator.setTabItem({
 
 ## 迁移说明（返回交互）
 
-页面返回交互统一通过 `backInteractive` 控制；`swipeBackEnabledAndroid`、`scrimAlphaAndroid`、`swipeBackEnabled` 不再作为公开配置项提供。
+`backInteractive`（连同旧版 `swipeBackEnabledAndroid`、`scrimAlphaAndroid`、`swipeBackEnabled`）已移除。页面拦截或禁止系统返回（iOS 侧滑返回与 Android 返回键）统一使用 [`useBeforeRemove`](./navigation.md#usebeforeremove)；若仅需禁止用户手动返回、同时放行代码主动 `pop` / `closeSelf`，可配置 `{ actions: ['back'] }`。iOS 横屏页面仍会自动禁用边缘侧滑返回。

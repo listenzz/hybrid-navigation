@@ -8,7 +8,6 @@ declare module 'hybrid-navigation' {
 		Menu: ScreenRoute;
 		LeaveGuard: ScreenRoute;
 		PassOptions: ScreenRoute;
-		Noninteractive: ScreenRoute;
 		StatusBarHidden: ScreenRoute;
 		TopBarStyle: ScreenRoute<{ who?: string }>;
 		ReactModal: ScreenRoute<Record<never, never>, { text?: string; backId?: string }>;

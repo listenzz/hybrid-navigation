@@ -493,15 +493,6 @@ static BOOL HBDIsManagedViewController(UIViewController * _Nullable vc) {
     objc_setAssociatedObject(self, @selector(hbd_statusBarHidden), @(hidden), OBJC_ASSOCIATION_COPY_NONATOMIC);
 }
 
-- (BOOL)hbd_backInteractive {
-    id obj = objc_getAssociatedObject(self, _cmd);
-    return obj ? [obj boolValue] : YES;
-}
-
-- (void)setHbd_backInteractive:(BOOL)interactive {
-    objc_setAssociatedObject(self, @selector(hbd_backInteractive), @(interactive), OBJC_ASSOCIATION_COPY_NONATOMIC);
-}
-
 - (BOOL)hbd_interceptBackPop {
     id obj = objc_getAssociatedObject(self, _cmd);
     return obj ? [obj boolValue] : NO;

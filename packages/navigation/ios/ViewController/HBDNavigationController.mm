@@ -115,9 +115,6 @@
         [[HBDOrientationCoordinator shared] resolvedOrientationForViewController:(HBDViewController *)activeVC] == HBDScreenOrientationLandscape) {
         return nil;
     }
-    if (!topVC.hbd_backInteractive || !activeVC.hbd_backInteractive) {
-        return nil;
-    }
     return activeVC;
 }
 

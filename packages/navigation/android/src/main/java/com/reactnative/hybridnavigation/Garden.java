@@ -30,8 +30,6 @@ public class Garden {
 
 	private final Style style;
 
-	boolean backInteractive = true;
-
 	Garden(@NonNull HybridFragment fragment, Style style) {
 		this.fragment = fragment;
 		this.style = style;
@@ -72,10 +70,6 @@ public class Garden {
 		if (options.get("statusBarHidden") != null) {
 			style.setStatusBarHidden(options.getBoolean("statusBarHidden"));
 		}
-
-		if (options.get("backInteractive") != null) {
-			this.backInteractive = options.getBoolean("backInteractive");
-		}
 	}
 
 	void updateOptions(@NonNull ReadableMap readableMap) {
@@ -107,10 +101,6 @@ public class Garden {
 
 		if (shouldUpdateNavigationBar(readableMap)) {
 			fragment.setNeedsNavigationBarAppearanceUpdate();
-		}
-
-		if (readableMap.hasKey("backInteractive")) {
-			fragment.setNeedsBackPressedCallbackUpdate();
 		}
 
 		if (readableMap.hasKey("orientation")) {

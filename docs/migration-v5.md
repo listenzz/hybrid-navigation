@@ -158,3 +158,4 @@ declare module 'hybrid-navigation' {
 | 入口包导出收敛（`export *` 移除） | `hybrid-navigation` 主入口改为显式白名单导出，不再暴露内部 `*RouteHandler`、`NavigationContext`、`isTargetLocateIn` 等实现细节。 |
 | `navigator.switchTab` 拦截器 `params.from` | 不再为读取当前索引额外发起 `currentTab()` 原生往返，`params.from` 统一为发起页 `moduleName`（如需当前 Tab 索引请在拦截器内调用 `Navigator.of(params.sceneId).currentTab()`）。 |
 | `push` / `pop` 遮挡与栈底校验、`useSceneExitHandler` 返回键联动 | `push` / `pop` 对齐统一遮挡检查（被覆盖返回 `covered`），栈根调用 `pop()` 返回 `invalid_action`；挂载 `useSceneExitHandler` 的页面自动接管 Android 物理返回键播放退场动画。 |
+| `backInteractive`（及原生 `hbd_backInteractive` / `isBackInteractive()`） | 已移除；拦截或禁止系统返回统一改用 [`useBeforeRemove`](./navigation.md#usebeforeremove)（仅禁止用户返回、放行代码导航时传 `{ actions: ['back'] }`），Android 根页面退出拦截交由宿主 `handleBackPressed()` 或 `BackHandler` 处理。 |

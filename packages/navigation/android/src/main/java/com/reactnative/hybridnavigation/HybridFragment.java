@@ -256,14 +256,6 @@ public class HybridFragment extends AwesomeFragment {
         setOptions(Parameters.mergeOptions(getOptions(), patches));
     }
 
-    @Override
-    protected boolean isBackInteractive() {
-        if (garden != null) {
-            return garden.backInteractive;
-        }
-        return getOptions().getBoolean("backInteractive", true);
-    }
-
     public boolean shouldAnimatedTransition() {
         OrientationCoordinator coordinator = getOrientationCoordinator();
         if (coordinator != null && coordinator.requiresOrientationChange(this)) {

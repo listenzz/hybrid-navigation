@@ -437,7 +437,7 @@ useBeforeRemove(hasUnsavedChanges, async event => {
 
 `event.source` 区分系统返回（`back`）、当前页面主动离开（`self`）和外部命令（`external`）。可以用 `options.actions` 筛选 `back`、`pop`、`popTo`、`popToRoot`、`redirectTo`、`dismiss` 或 `close`；其中 `closeSelf()` 与系统返回触发的关闭动作会自动按当前场景的实际原生移除语义匹配 `pop`（栈内非根页，包含 `present` 栈内的二级及以上页面）或 `dismiss`（关闭当前展示层），仅配置 `{ actions: ['pop'] }` 或 `{ actions: ['dismiss'] }` 同样会在原生端开启对应类型的返回拦截。同一事件重复调用 `proceed()` 只续行一次，且同场景原生返回触发在确认期间会自动防重入。多页退栈（`popTo`、`popToRoot`、`redirectTo` 及带 `popToRoot: true` 的 `switchTab`）和整层关闭（`dismiss`）均由原生规划出将被移除的页面列表并自顶向下依次询问守卫（自定义原生容器可实现 `removalPlanWithViewController:action:extras:` / `planRemoval` 接入）；异步确认期间若栈顶发生变化，单页 `pop` 会返回 `covered` 而不会误关新页。
 
-页面外可通过 `Navigator.of(sceneId).addBeforeRemoveListener(listener, options?)` 注册监听，用返回值的 `remove()` 取消注册。业务已自行确认时，可调用 `navigator.closeSelf({ bypassBeforeRemove: true })`。Android 根页面退出应用仍由宿主处理。
+页面外可通过 `Navigator.of(sceneId).addBeforeRemoveListener(listener, options?)` 注册监听，用返回值的 `remove()` 取消注册。业务已自行确认时，可调用 `navigator.closeSelf({ bypassBeforeRemove: true })`。若仅需禁止系统返回（侧滑返回与 Android 返回键）而放行代码主动关闭，可写 `useBeforeRemove(true, () => {}, { actions: ['back'] })`。Android 根页面退出应用仍由宿主处理。
 
 ## Stack
 

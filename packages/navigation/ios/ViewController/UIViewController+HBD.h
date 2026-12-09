@@ -9,7 +9,6 @@ NS_ASSUME_NONNULL_BEGIN
 @interface UIViewController (HBD)
 
 @property(nonatomic, assign) UIBarStyle hbd_barStyle;
-@property(nonatomic, assign) BOOL hbd_backInteractive;
 @property(nonatomic, assign) BOOL hbd_interceptBackPop;
 @property(nonatomic, assign) BOOL hbd_statusBarHidden;
 

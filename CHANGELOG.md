@@ -1,5 +1,11 @@
 # Changelog
 
+## 未发布
+
+### 破坏性变更
+
+- 移除页面选项 `backInteractive`（及原生 `hbd_backInteractive` / `AwesomeFragment.isBackInteractive()`），返回拦截与禁用统一收敛到 `useBeforeRemove`（仅禁用系统返回时使用 `{ actions: ['back'] }`）；iOS 横屏页面仍默认屏蔽边缘侧滑手势，Android 根页退出由宿主 `handleBackPressed()` 或 `BackHandler` 控制。
+
 ## 5.5.0
 
 ### 破坏性变更

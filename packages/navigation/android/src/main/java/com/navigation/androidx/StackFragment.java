@@ -83,11 +83,6 @@ public class StackFragment extends AwesomeFragment {
 
     @Override
     protected boolean onBackPressed() {
-        AwesomeFragment topFragment = getTopFragment();
-        if (topFragment != null && !topFragment.isBackInteractive()) {
-            return true;
-        }
-
         FragmentManager fragmentManager = getChildFragmentManager();
         int count = fragmentManager.getBackStackEntryCount();
         if (count > 1) {
