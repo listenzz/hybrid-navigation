@@ -16,8 +16,10 @@
 @property(nonatomic, copy, nullable) NSString *poppingCallerSceneId;
 @property(nonatomic, assign, readwrite, getter=isAwaitingPopResult) BOOL awaitingPopResult;
 @property(nonatomic, copy) NSArray<UIViewController *> *trackedViewControllers;
+@property(nonatomic, strong) UIScreenEdgePanGestureRecognizer *interceptedPopGestureRecognizer;
 
 - (void)hideSystemNavigationBar;
+- (void)updatePopGestureEnabled;
 
 @end
 
@@ -57,7 +59,18 @@
     self.definesPresentationContext = NO;
 
     self.interactivePopGestureRecognizer.delegate = self;
-    self.interactivePopGestureRecognizer.enabled = self.viewControllers.count > 1;
+
+    UIScreenEdgePanGestureRecognizer *interceptedPopGestureRecognizer =
+        [[UIScreenEdgePanGestureRecognizer alloc] initWithTarget:self action:@selector(handleInterceptedPopGesture:)];
+    interceptedPopGestureRecognizer.edges =
+        self.view.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft
+            ? UIRectEdgeRight
+            : UIRectEdgeLeft;
+    interceptedPopGestureRecognizer.delegate = self;
+    [self.view addGestureRecognizer:interceptedPopGestureRecognizer];
+    self.interceptedPopGestureRecognizer = interceptedPopGestureRecognizer;
+
+    [self updatePopGestureEnabled];
 
     self.delegate = self;
     [self hideSystemNavigationBar];
@@ -83,43 +96,81 @@
     }
 }
 
-- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)gestureRecognizer {
-    if (gestureRecognizer != self.interactivePopGestureRecognizer) {
-        return YES;
+- (void)updatePopGestureEnabled {
+    if (!self.isViewLoaded) {
+        return;
     }
-    if (self.transitionCoordinator) {
-        return NO;
-    }
+    BOOL enabled = self.viewControllers.count > 1;
+    self.interactivePopGestureRecognizer.enabled = enabled;
+    self.interceptedPopGestureRecognizer.enabled = enabled;
+}
 
-    if (self.viewControllers.count > 1) {
-        UIViewController *topVC = self.topViewController;
-        UIViewController *activeVC = [[HBDReactBridgeManager get] primaryViewControllerInHierarchy:topVC] ?: topVC;
-        if ([activeVC isKindOfClass:[HBDViewController class]] &&
-            [[HBDOrientationCoordinator shared] resolvedOrientationForViewController:(HBDViewController *)activeVC] == HBDScreenOrientationLandscape) {
-            return NO;
-        }
-        if (!topVC.hbd_backInteractive || !activeVC.hbd_backInteractive) {
-            return NO;
-        }
-        if (activeVC.hbd_interceptBackPop) {
-            if ([HBDReactBridgeManager get].isReactModuleRegisterCompleted && activeVC.hbd_sceneId.length > 0) {
-                HBDNativeEvent *event = [HBDNativeEvent getInstance];
-                if (event) {
-                    [event emitOnBeforeRemoveRequest:@{
-                        @"sceneId": activeVC.hbd_sceneId,
-                        @"action": @"back",
-                    }];
-                }
-            }
-            return NO;
-        }
-        return YES;
+- (nullable UIViewController *)eligibleActiveViewControllerForBackPop {
+    if (self.transitionCoordinator || self.viewControllers.count <= 1) {
+        return nil;
     }
-    return NO;
+    UIViewController *topVC = self.topViewController;
+    UIViewController *activeVC = [[HBDReactBridgeManager get] primaryViewControllerInHierarchy:topVC] ?: topVC;
+    if ([activeVC isKindOfClass:[HBDViewController class]] &&
+        [[HBDOrientationCoordinator shared] resolvedOrientationForViewController:(HBDViewController *)activeVC] == HBDScreenOrientationLandscape) {
+        return nil;
+    }
+    if (!topVC.hbd_backInteractive || !activeVC.hbd_backInteractive) {
+        return nil;
+    }
+    return activeVC;
+}
+
+- (void)handleInterceptedPopGesture:(UIScreenEdgePanGestureRecognizer *)gestureRecognizer {
+    if (gestureRecognizer.state != UIGestureRecognizerStateBegan) {
+        return;
+    }
+    UIViewController *activeVC = [self eligibleActiveViewControllerForBackPop];
+    if (!activeVC || !activeVC.hbd_interceptBackPop) {
+        return;
+    }
+    if ([HBDReactBridgeManager get].isReactModuleRegisterCompleted && activeVC.hbd_sceneId.length > 0) {
+        HBDNativeEvent *event = [HBDNativeEvent getInstance];
+        if (event) {
+            [event emitOnBeforeRemoveRequest:@{
+                @"sceneId": activeVC.hbd_sceneId,
+                @"action": @"back",
+            }];
+        }
+    }
+}
+
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer shouldReceiveTouch:(UITouch *)touch {
+    if (gestureRecognizer == self.interactivePopGestureRecognizer) {
+        UIViewController *activeVC = [self eligibleActiveViewControllerForBackPop];
+        return activeVC != nil && !activeVC.hbd_interceptBackPop;
+    }
+    if (gestureRecognizer == self.interceptedPopGestureRecognizer) {
+        UIViewController *activeVC = [self eligibleActiveViewControllerForBackPop];
+        return activeVC != nil && activeVC.hbd_interceptBackPop;
+    }
+    return YES;
+}
+
+- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)gestureRecognizer {
+    if (gestureRecognizer == self.interactivePopGestureRecognizer) {
+        UIViewController *activeVC = [self eligibleActiveViewControllerForBackPop];
+        return activeVC != nil && !activeVC.hbd_interceptBackPop;
+    }
+    if (gestureRecognizer == self.interceptedPopGestureRecognizer) {
+        UIViewController *activeVC = [self eligibleActiveViewControllerForBackPop];
+        return activeVC != nil && activeVC.hbd_interceptBackPop;
+    }
+    return YES;
 }
 
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRecognizer {
-    if (gestureRecognizer == self.interactivePopGestureRecognizer) {
+    if (gestureRecognizer == self.interactivePopGestureRecognizer ||
+        gestureRecognizer == self.interceptedPopGestureRecognizer) {
+        if (otherGestureRecognizer == self.interactivePopGestureRecognizer ||
+            otherGestureRecognizer == self.interceptedPopGestureRecognizer) {
+            return NO;
+        }
         return YES;
     }
     return NO;
@@ -164,9 +215,7 @@
     NSArray<UIViewController *> *previous = self.trackedViewControllers;
     NSArray<UIViewController *> *current = [self.viewControllers copy];
     self.trackedViewControllers = current;
-    if (self.isViewLoaded) {
-        self.interactivePopGestureRecognizer.enabled = current.count > 1;
-    }
+    [self updatePopGestureEnabled];
 
     if (poppingVC && poppingVC != viewController && ![current containsObject:poppingVC]) {
         UIViewController *resultCarrier = [UIViewController hbd_resolveResultCarrier:poppingVC];
@@ -202,9 +251,7 @@
     BOOL wasAwaitingPopResult = self.awaitingPopResult;
     [self clearPendingPopTracking];
     [super pushViewController:viewController animated:animated];
-    if (self.isViewLoaded) {
-        self.interactivePopGestureRecognizer.enabled = self.viewControllers.count > 1;
-    }
+    [self updatePopGestureEnabled];
     if ([self shouldReconcileImmediatelyWithAnimated:animated]) {
         self.trackedViewControllers = [self.viewControllers copy];
     }
@@ -233,7 +280,7 @@
 
 - (void)navigationController:(UINavigationController *)navigationController didShowViewController:(UIViewController *)viewController animated:(BOOL)animated {
     [self hideSystemNavigationBar];
-    self.interactivePopGestureRecognizer.enabled = self.viewControllers.count > 1;
+    [self updatePopGestureEnabled];
     [self reconcileViewControllersForVisibleController:viewController];
 }
 
