@@ -87,9 +87,6 @@ Navigation.registerComponent('TopBarStyle', () => TopBarStyle, {
 Navigation.registerComponent('ReactModal', () => ReactModal, {
 	path: '/modal',
 	mode: 'modal',
-	options: {
-		navigationBarColorAndroid: demoTheme.colors.surface,
-	},
 });
 Navigation.registerComponent('ConfirmModal', () => ConfirmModal);
 

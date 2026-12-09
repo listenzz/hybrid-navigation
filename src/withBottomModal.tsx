@@ -1,33 +1,40 @@
-import React, { useEffect, useCallback, useRef, ComponentType } from 'react';
+import React, { useEffect, useCallback, useMemo, useRef, useState, ComponentType } from 'react';
 import {
 	StyleSheet,
 	Animated,
 	Easing,
 	Dimensions,
+	LayoutChangeEvent,
+	Pressable,
 	View,
-	TouchableWithoutFeedback,
 } from 'react-native';
-import { useLayout } from '@react-native-community/hooks';
 import { NavigationProps, useBeforeRemove, useSceneExitHandler } from 'hybrid-navigation';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import demoTheme from './Theme';
+
+export interface BottomModalOptions {
+	cancelable?: boolean;
+	backdropColor?: string;
+	safeAreaColor?: string;
+}
 
 export default function withBottomModal({
 	cancelable = true,
 	backdropColor = demoTheme.colors.backdrop,
 	safeAreaColor = demoTheme.colors.surface,
-} = {}) {
-	return function (WrappedComponent: ComponentType<any>) {
-		function BottomModal(props: NavigationProps, ref: React.Ref<ComponentType<any>>) {
-			const animationProgress = useRef(new Animated.Value(0));
+}: BottomModalOptions = {}) {
+	return function <P extends NavigationProps<any>>(WrappedComponent: ComponentType<P>) {
+		function BottomModal(props: P) {
+			const animationProgress = useRef(new Animated.Value(0)).current;
 			const hasEntered = useRef(false);
-			const { onLayout, height } = useLayout();
+			const [sheetHeight, setSheetHeight] = useState(0);
 
 			useSceneExitHandler({
 				onExit: () =>
 					new Promise<void>((resolve, reject) => {
-						animationProgress.current.stopAnimation();
-						Animated.timing(animationProgress.current, {
+						hasEntered.current = true;
+						animationProgress.stopAnimation();
+						Animated.timing(animationProgress, {
 							toValue: 0,
 							duration: 220,
 							easing: Easing.in(Easing.cubic),
@@ -41,8 +48,9 @@ export default function withBottomModal({
 						});
 					}),
 				onRestore: () => {
-					animationProgress.current.stopAnimation();
-					Animated.timing(animationProgress.current, {
+					hasEntered.current = true;
+					animationProgress.stopAnimation();
+					Animated.timing(animationProgress, {
 						toValue: 1,
 						duration: 180,
 						easing: Easing.out(Easing.cubic),
@@ -52,18 +60,25 @@ export default function withBottomModal({
 			});
 
 			useEffect(() => {
-				if (height !== 0 && !hasEntered.current) {
+				if (sheetHeight > 0 && !hasEntered.current) {
 					hasEntered.current = true;
-					Animated.timing(animationProgress.current, {
+					Animated.timing(animationProgress, {
 						toValue: 1,
 						duration: 260,
 						easing: Easing.out(Easing.cubic),
 						useNativeDriver: true,
 					}).start();
 				}
-			}, [height]);
+			}, [animationProgress, sheetHeight]);
 
 			useBeforeRemove(!cancelable, () => {}, { actions: ['back'] });
+
+			const handleLayout = useCallback((event: LayoutChangeEvent) => {
+				const nextHeight = event.nativeEvent.layout.height;
+				if (nextHeight > 0) {
+					setSheetHeight(prev => (prev === nextHeight ? prev : nextHeight));
+				}
+			}, []);
 
 			const handleCancel = useCallback(() => {
 				if (cancelable) {
@@ -71,30 +86,40 @@ export default function withBottomModal({
 				}
 			}, [props.navigator]);
 
-			const translateY = animationProgress.current.interpolate({
-				inputRange: [0, 1],
-				outputRange: [height || Dimensions.get('screen').height, 0],
-			});
+			const translateY = useMemo(
+				() =>
+					animationProgress.interpolate({
+						inputRange: [0, 1],
+						outputRange: [sheetHeight || Dimensions.get('screen').height, 0],
+					}),
+				[animationProgress, sheetHeight],
+			);
 
 			return (
 				<View style={styles.container}>
-					<TouchableWithoutFeedback onPress={handleCancel}>
-						<Animated.View
-							style={[
-								styles.backdrop,
-								{
-									backgroundColor: backdropColor,
-									opacity: animationProgress.current,
-								},
-							]}
+					<Animated.View
+						style={[
+							styles.backdrop,
+							{
+								backgroundColor: backdropColor,
+								opacity: animationProgress,
+							},
+						]}
+					>
+						<Pressable
+							style={StyleSheet.absoluteFill}
+							onPress={cancelable ? handleCancel : undefined}
+							accessible={cancelable}
+							accessibilityRole={cancelable ? 'button' : undefined}
+							accessibilityLabel={cancelable ? 'Close modal' : undefined}
 						/>
-					</TouchableWithoutFeedback>
+					</Animated.View>
 
 					<Animated.View
-						onLayout={onLayout}
+						onLayout={handleLayout}
 						style={[styles.sheet, { transform: [{ translateY }] }]}
 					>
-						<WrappedComponent {...props} ref={ref} />
+						<WrappedComponent {...props} />
 						<SafeAreaView
 							edges={['bottom']}
 							style={{ backgroundColor: safeAreaColor }}
@@ -104,11 +129,10 @@ export default function withBottomModal({
 			);
 		}
 
-		const FC = React.forwardRef<ComponentType<any>, NavigationProps>(BottomModal);
-		const name = WrappedComponent.displayName || WrappedComponent.name;
-		FC.displayName = `withBottomModal(${name})`;
+		const name = WrappedComponent.displayName || WrappedComponent.name || 'Component';
+		BottomModal.displayName = `withBottomModal(${name})`;
 
-		return FC;
+		return BottomModal;
 	};
 }
 

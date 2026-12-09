@@ -19,7 +19,6 @@
 		"packages/*"
 	],
 	"dependencies": {
-		"@react-native-community/hooks": "^3.1.0",
 		"@react-native-community/slider": "^5.1.0",
 		"@sdcx/overlay": "^2.0.0",
 		"hybrid-navigation": "*",

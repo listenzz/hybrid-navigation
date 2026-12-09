@@ -1973,11 +1973,6 @@
     prompts "^2.4.2"
     semver "^7.5.2"
 
-"@react-native-community/hooks@^3.1.0":
-  version "3.1.0"
-  resolved "https://registry.yarnpkg.com/@react-native-community/hooks/-/hooks-3.1.0.tgz#02663dfe5e34932f09fda90c3448137c34537e2e"
-  integrity sha512-4TqJGeUHUq65tSVQB2zAm0/kMueD9lpzUREZGSGCaIwAxdFTauRS0TN6RM5dtzwR7uWcQj3LOJpDpNB7ulSCfA==
-
 "@react-native-community/slider@^5.1.0":
   version "5.1.0"
   resolved "https://registry.yarnpkg.com/@react-native-community/slider/-/slider-5.1.0.tgz#e44d4c66a57732c33e625ea8471aa0a1e8c5ad1c"

@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableHighlight } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showNavigationSnapshotOverlay } from './SnapshotOverlay';
 import withBottomModal from './withBottomModal';
 import { DemoSceneStateBadge } from './DemoUI';
@@ -11,6 +12,8 @@ import {
 } from 'hybrid-navigation';
 
 function ReactModal({ navigator, sceneId }: NavigationProps<'ReactModal'>) {
+	const insets = useSafeAreaInsets();
+
 	useVisibleEffect(() => {
 		console.info(`Page ReactModal is visible [${sceneId}]`);
 		return () => console.info(`Page ReactModal is invisible [${sceneId}]`);
@@ -39,7 +42,15 @@ function ReactModal({ navigator, sceneId }: NavigationProps<'ReactModal'>) {
 
 	return (
 		<View style={styles.container}>
-			<View style={styles.header}>
+			<View
+				style={[
+					styles.header,
+					{
+						paddingLeft: Math.max(14, insets.left),
+						paddingRight: Math.max(14, insets.right),
+					},
+				]}
+			>
 				<View style={styles.handle} />
 				<View style={styles.headerRow}>
 					<Text style={styles.headerTitle}>Modal</Text>
