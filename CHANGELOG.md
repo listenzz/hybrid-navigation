@@ -1,10 +1,15 @@
 # Changelog
 
-## 未发布
+## 5.6.0
 
 ### 破坏性变更
 
 - 移除页面选项 `backInteractive`（及原生 `hbd_backInteractive` / `AwesomeFragment.isBackInteractive()`），返回拦截与禁用统一收敛到 `useBeforeRemove`（仅禁用系统返回时使用 `{ actions: ['back'] }`）；iOS 横屏页面仍默认屏蔽边缘侧滑手势，Android 根页退出由宿主 `handleBackPressed()` 或 `BackHandler` 控制。
+
+### 修复
+
+- **iOS**：对齐所有退场返回场景（`pop`、`popTo`、`popToRoot`、`dismiss`、`closeSelf` 及交互式侧滑返回）的生命周期时序，确保 `NavigationResult`（`onResult`）与退场页 `destroyed` 先于下层页面恢复 `visible`（含嵌套容器与展开抽屉菜单），与 Android 保持一致并避免结果回调与 `useVisibleEffect` 竞态。
+- **iOS**：在 `HBDNavigationController` 中改用独立的 `UIScreenEdgePanGestureRecognizer` 承接返回拦截手势（适配 RTL 布局方向，并与系统侧滑返回互斥生效），避免拦截态下系统侧滑手势失败导致底层滚动、拖拽或 React Native 触摸误触发。
 
 ## 5.5.0
 
