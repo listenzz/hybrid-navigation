@@ -200,7 +200,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -e\n\nWITH_ENVIRONMENT=\"$REACT_NATIVE_PATH/scripts/xcode/with-environment.sh\"\nREACT_NATIVE_XCODE=\"$REACT_NATIVE_PATH/scripts/react-native-xcode.sh\"\n\n/bin/sh -c \"$WITH_ENVIRONMENT $REACT_NATIVE_XCODE\"\n";
+			shellScript = "set -e\n\nWITH_ENVIRONMENT=\"$REACT_NATIVE_PATH/scripts/xcode/with-environment.sh\"\nREACT_NATIVE_XCODE=\"$REACT_NATIVE_PATH/scripts/react-native-xcode.sh\"\n\n/bin/sh -c \"$WITH_ENVIRONMENT $REACT_NATIVE_XCODE\"\n\ncase \"$CONFIGURATION\" in\n  *Debug*)\n    if [ -f \"$SRCROOT/.xcode.env.local\" ]; then\n      . \"$SRCROOT/.xcode.env.local\"\n    fi\n    METRO_PORT=\"${RCT_METRO_PORT:-8081}\"\n    DEST=\"$CONFIGURATION_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\"\n    if [ \"$METRO_PORT\" != \"8081\" ]; then\n      case \"$PLATFORM_NAME\" in\n        *simulator)\n          mkdir -p \"$DEST\"\n          echo \"localhost:${METRO_PORT}\" > \"$DEST/ip.txt\"\n          ;;\n        *)\n          if [ -f \"$DEST/ip.txt\" ]; then\n            IP=$(tr -d '\\r\\n' < \"$DEST/ip.txt\")\n            if [ -n \"$IP\" ]; then\n              echo \"${IP%%:*}:${METRO_PORT}\" > \"$DEST/ip.txt\"\n            fi\n          fi\n          ;;\n      esac\n    elif [ -f \"$DEST/ip.txt\" ]; then\n      case \"$PLATFORM_NAME\" in\n        *simulator)\n          rm -f \"$DEST/ip.txt\"\n          ;;\n      esac\n    fi\n    ;;\nesac\n";
 		};
 		00EEFC60759A1932668264C0 /* [CP] Embed Pods Frameworks */ = {
 			isa = PBXShellScriptBuildPhase;

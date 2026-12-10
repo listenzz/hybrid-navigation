@@ -1,5 +1,10 @@
 apply plugin: "com.android.application"
 apply plugin: "org.jetbrains.kotlin.android"
+
+if (!project.hasProperty("reactNativeDevServerPort") && System.getenv("RCT_METRO_PORT")) {
+    ext.reactNativeDevServerPort = System.getenv("RCT_METRO_PORT")
+}
+
 apply plugin: "com.facebook.react"
 
 react {

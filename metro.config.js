@@ -7,9 +7,11 @@ const {createSnapshotViewerMiddleware} = require('./scripts/snapshot-viewer-serv
  *
  * @type {import('@react-native/metro-config').MetroConfig}
  */
+const envPort = Number.parseInt(process.env.RCT_METRO_PORT || '', 10);
+
 const config = {
 	server: {
-		port: 8085,
+		...(Number.isInteger(envPort) && envPort > 0 ? {port: envPort} : {}),
 		enhanceMiddleware: createSnapshotViewerMiddleware(),
 	},
 };

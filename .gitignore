@@ -83,3 +83,5 @@ dist/
 # local AI agent runtime artifacts
 .codex/
 .agents/
+.claude/
+CLAUDE.local.md
