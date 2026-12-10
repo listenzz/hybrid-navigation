@@ -1,14 +1,9 @@
 # Hybrid Navigation Agent Guide
 
-## 移动端构建与重载策略
+## 移动端构建与重载
 
-在执行 iOS / Android 调试或自动化任务时：
-
-- 如果目标设备已就绪且示例应用可直接打开，不要默认执行 `yarn ios` / `yarn android`。
-- 修改 JS / TS 代码后，优先依赖 Fast Refresh。
-- 如果 Fast Refresh 失效，先关闭并重新打开应用，不要直接重编。
-- 仅在应用无法打开/尚未安装、没有可用目标设备，或修改了需要重新编译安装的原生代码时，再执行 `yarn ios` / `yarn android`。
-- 安装或更新 iOS Pods 时使用项目 Bundler 锁定的 CocoaPods（先 `bundle check`，缺失再 `bundle install`），执行 `bundle exec pod install --project-directory=ios`，不要直接调用全局 `pod`。
+- 调试示例应用时，修改 JS / TS 代码优先依赖 Fast Refresh，失效时先重开应用；仅在应用未安装、无法打开或修改原生代码时重新执行 `yarn ios` / `yarn android`。
+- 安装或更新 iOS Pods 时使用项目 Bundler 锁定的 CocoaPods，执行 `bundle exec pod install --project-directory=ios`（缺少 gem 时先执行 `bundle install`），不要直接调用全局 `pod`。
 
 ## 库代码校验
 
@@ -17,10 +12,10 @@
 
 ## 单元测试
 
-- 不要添加单元测试
+- 不要添加单元测试。
 
 ## 文档维护
 
-- 根 README 和 npm 包 README 提供接入入口。版本兼容范围维护在 `docs/README.md`，发布包的依赖下限以 `packages/navigation/package.json` 为准。仓库示例的版本和运行命令维护在 `docs/example.md`。
-- 两条接入指南分别说明 JS 和原生如何设置根布局，公共原生接线维护在 `docs/host-setup.md`。公开 API 变更时，同步更新对应主题页。跨版本替换写入迁移指南，发布记录写入 `CHANGELOG.md`。
-- 新增或移动主题页时，同步更新文档首页和 `docs/.vuepress/config.js` 的侧栏，检查原有页面与章节链接。站内使用相对 Markdown 链接，npm README 使用可在包页面打开的完整链接。文档站可用 `yarn docs:dev` 预览，用 `yarn docs:build` 检查构建。
+- 版本兼容范围维护在 `docs/README.md`（发布包依赖下限以 `packages/navigation/package.json` 为准），示例版本与运行命令维护在 `docs/example.md`，双端公共宿主配置维护在 `docs/host-setup.md`。
+- 公开 API 变更时同步更新对应主题页；跨版本替换写入迁移指南，发布记录写入 `CHANGELOG.md`。
+- 新增或移动主题页时，同步更新 `docs/README.md` 与 `docs/.vuepress/config.js` 侧栏并检查链接；站内使用相对 Markdown 链接，`packages/navigation/README.md` 使用完整 GitHub 链接。修改文档后运行 `yarn docs:build` 检查构建。
