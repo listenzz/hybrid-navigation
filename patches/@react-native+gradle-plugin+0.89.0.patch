@@ -1,10 +1,10 @@
 diff --git a/node_modules/@react-native/gradle-plugin/build.gradle.kts b/node_modules/@react-native/gradle-plugin/build.gradle.kts
-index 80021f0..7492090 100644
+index 4a0905d..05ae6e2 100644
 --- a/node_modules/@react-native/gradle-plugin/build.gradle.kts
 +++ b/node_modules/@react-native/gradle-plugin/build.gradle.kts
-@@ -10,6 +10,16 @@ plugins {
-   alias(libs.plugins.ktfmt).apply(true)
- }
+@@ -7,6 +7,16 @@
+ 
+ plugins { alias(libs.plugins.kotlin.jvm).apply(false) }
  
 +allprojects {
 +  repositories {

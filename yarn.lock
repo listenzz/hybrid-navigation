@@ -69,6 +69,13 @@
   dependencies:
     "@babel/types" "^7.27.1"
 
+"@babel/helper-annotate-as-pure@^7.29.17":
+  version "7.29.17"
+  resolved "https://registry.npmmirror.com/@babel/helper-annotate-as-pure/-/helper-annotate-as-pure-7.29.17.tgz#722b654f1058370769774dc655d735c1bade6115"
+  integrity sha512-fvR+p3NNtZADSaekH7R5hVcv8uv0kDCXWlro7XVlH867QOLHs+u1e6NVcmCX7TUJNL9nqIVwNcz0Um3Glo0niQ==
+  dependencies:
+    "@babel/types" "^7.29.17"
+
 "@babel/helper-compilation-targets@^7.22.6", "@babel/helper-compilation-targets@^7.27.1", "@babel/helper-compilation-targets@^7.27.2", "@babel/helper-compilation-targets@^7.28.6":
   version "7.29.17"
   resolved "https://registry.yarnpkg.com/@babel/helper-compilation-targets/-/helper-compilation-targets-7.29.17.tgz#013d145fe392b20c4d91aafca6966acc2c825489"
@@ -100,6 +107,15 @@
   dependencies:
     "@babel/helper-annotate-as-pure" "^7.27.1"
     regexpu-core "^6.2.0"
+    semver "^6.3.1"
+
+"@babel/helper-create-regexp-features-plugin@^7.29.17":
+  version "7.29.17"
+  resolved "https://registry.npmmirror.com/@babel/helper-create-regexp-features-plugin/-/helper-create-regexp-features-plugin-7.29.17.tgz#abc613552453cc0c74a8db5d113696bd4e7ebfa2"
+  integrity sha512-SjOQHRXd37vQXhvtfmWO84qZvqZtr193/5Lq2s+4rMuoXylhwt1WYylTaeI4x9Oy5NTVKWCMvN+KrtOf+ok8TQ==
+  dependencies:
+    "@babel/helper-annotate-as-pure" "^7.29.17"
+    regexpu-core "^6.5.4"
     semver "^6.3.1"
 
 "@babel/helper-define-polyfill-provider@^0.6.3", "@babel/helper-define-polyfill-provider@^0.6.4":
@@ -231,7 +247,7 @@
     "@babel/template" "^7.29.17"
     "@babel/types" "^7.29.17"
 
-"@babel/parser@^7.1.0", "@babel/parser@^7.14.7", "@babel/parser@^7.20.7", "@babel/parser@^7.23.9", "@babel/parser@^7.24.4", "@babel/parser@^7.27.2", "@babel/parser@^7.29.0", "@babel/parser@^7.29.17", "@babel/parser@^7.29.18", "@babel/parser@^7.29.3", "@babel/parser@^7.29.9":
+"@babel/parser@^7.1.0", "@babel/parser@^7.14.7", "@babel/parser@^7.20.7", "@babel/parser@^7.23.9", "@babel/parser@^7.24.4", "@babel/parser@^7.27.2", "@babel/parser@^7.29.17", "@babel/parser@^7.29.18", "@babel/parser@^7.29.3", "@babel/parser@^7.29.9":
   version "7.29.18"
   resolved "https://registry.yarnpkg.com/@babel/parser/-/parser-7.29.18.tgz#206f34b823f2fe4f4d4b14bd4e65690bf76e44fb"
   integrity sha512-4FReFlhYgNWMP0TtJaRKdaaARKakI6Gy6j47eOX5fEqVDO3UyftaxM9vHWvGLgWcX88sYJ8w+3ofHuBTrrpXDA==
@@ -578,7 +594,7 @@
     "@babel/helper-plugin-utils" "^7.27.1"
     "@babel/plugin-syntax-flow" "^7.27.1"
 
-"@babel/plugin-transform-for-of@^7.24.7", "@babel/plugin-transform-for-of@^7.27.1":
+"@babel/plugin-transform-for-of@^7.27.1":
   version "7.27.1"
   resolved "https://registry.yarnpkg.com/@babel/plugin-transform-for-of/-/plugin-transform-for-of-7.27.1.tgz#bc24f7080e9ff721b63a70ac7b2564ca15b6c40a"
   integrity sha512-BfbWFFEJFQzLCQ5N8VocnCtA8J1CLkNTe2Ms2wocj75dd6VpiqS5Z5quTYcUoo4Yq+DN0rtikODccuv7RU81sw==
@@ -672,7 +688,7 @@
   dependencies:
     "@babel/helper-plugin-utils" "^7.27.1"
 
-"@babel/plugin-transform-nullish-coalescing-operator@^7.24.7", "@babel/plugin-transform-nullish-coalescing-operator@^7.27.1":
+"@babel/plugin-transform-nullish-coalescing-operator@^7.27.1":
   version "7.27.1"
   resolved "https://registry.yarnpkg.com/@babel/plugin-transform-nullish-coalescing-operator/-/plugin-transform-nullish-coalescing-operator-7.27.1.tgz#4f9d3153bf6782d73dd42785a9d22d03197bc91d"
   integrity sha512-aGZh6xMo6q9vq1JGcw58lZ1Z0+i0xB2x0XaauNIUXd6O1xXc3RwoWEBlsTQrY4KQ9Jf0s5rgD6SiNkaUdJegTA==
@@ -704,14 +720,14 @@
     "@babel/helper-plugin-utils" "^7.27.1"
     "@babel/helper-replace-supers" "^7.27.1"
 
-"@babel/plugin-transform-optional-catch-binding@^7.24.7", "@babel/plugin-transform-optional-catch-binding@^7.27.1":
+"@babel/plugin-transform-optional-catch-binding@^7.27.1":
   version "7.27.1"
   resolved "https://registry.yarnpkg.com/@babel/plugin-transform-optional-catch-binding/-/plugin-transform-optional-catch-binding-7.27.1.tgz#84c7341ebde35ccd36b137e9e45866825072a30c"
   integrity sha512-txEAEKzYrHEX4xSZN4kJ+OfKXFVSWKB2ZxM9dpcE3wT7smwkNmXo5ORRlVzMVdJbD+Q8ILTgSD7959uj+3Dm3Q==
   dependencies:
     "@babel/helper-plugin-utils" "^7.27.1"
 
-"@babel/plugin-transform-optional-chaining@^7.24.8", "@babel/plugin-transform-optional-chaining@^7.27.1":
+"@babel/plugin-transform-optional-chaining@^7.27.1":
   version "7.27.1"
   resolved "https://registry.yarnpkg.com/@babel/plugin-transform-optional-chaining/-/plugin-transform-optional-chaining-7.27.1.tgz#874ce3c4f06b7780592e946026eb76a32830454f"
   integrity sha512-BQmKPPIuc8EkZgNKsv0X4bPmOoayeu4F1YCwx2/CfmDSXDbp7GnzlUH+/ul5VGfRg1AoFPsrIThlEBj2xb4CAg==
@@ -782,7 +798,7 @@
     "@babel/plugin-syntax-jsx" "^7.27.1"
     "@babel/types" "^7.27.1"
 
-"@babel/plugin-transform-regenerator@^7.24.7", "@babel/plugin-transform-regenerator@^7.27.1":
+"@babel/plugin-transform-regenerator@^7.27.1":
   version "7.27.1"
   resolved "https://registry.yarnpkg.com/@babel/plugin-transform-regenerator/-/plugin-transform-regenerator-7.27.1.tgz#0a471df9213416e44cd66bf67176b66f65768401"
   integrity sha512-B19lbbL7PMrKr52BNPjCqg1IyNUIjTcxKj8uX9zHO+PmWN93s19NDr/f69mIkEp2x9nmDJ08a7lgHaTTzvW7mw==
@@ -869,6 +885,14 @@
   integrity sha512-Ysg4v6AmF26k9vpfFuTZg8HRfVWzsh1kVfowA23y9j/Gu6dOuahdUVhkLqpObp3JIv27MLSii6noRnuKN8H0Mg==
   dependencies:
     "@babel/helper-plugin-utils" "^7.27.1"
+
+"@babel/plugin-transform-unicode-property-regex@^7.25.9":
+  version "7.29.17"
+  resolved "https://registry.npmmirror.com/@babel/plugin-transform-unicode-property-regex/-/plugin-transform-unicode-property-regex-7.29.17.tgz#db13e6cd1f59fa3ea2d294cb8df41e39d9a47b84"
+  integrity sha512-EOLDjq6FzuPVbfoJO2ad9PmegP5lfJ/O6Fi3l2ZK4qaUZeIaz6Qas51w3CMTYcZrZMnOuhNFGdr3J90qUBlxgQ==
+  dependencies:
+    "@babel/helper-create-regexp-features-plugin" "^7.29.17"
+    "@babel/helper-plugin-utils" "^7.29.17"
 
 "@babel/plugin-transform-unicode-property-regex@^7.27.1":
   version "7.27.1"
@@ -1625,58 +1649,58 @@
     "@parcel/watcher-win32-ia32" "2.5.1"
     "@parcel/watcher-win32-x64" "2.5.1"
 
-"@react-native-community/cli-clean@20.2.0":
-  version "20.2.0"
-  resolved "https://registry.npmmirror.com/@react-native-community/cli-clean/-/cli-clean-20.2.0.tgz#6869513f657df5879069c26bcdc0e8d0161f6627"
-  integrity sha512-krqbhFiwHN8l5wZ2XTcrNq9N+DqDWHxW8RK0bIcrK0O+fMvjYi9e/1Pnx2W0CTotOVcZpHzUbgZ4TQVF231Skw==
+"@react-native-community/cli-clean@21.1.2":
+  version "21.1.2"
+  resolved "https://registry.npmmirror.com/@react-native-community/cli-clean/-/cli-clean-21.1.2.tgz#ebd0a60f5e5d3ee9a86e42c9212744a3525b4eea"
+  integrity sha512-8lHG7h8Q5t1BJwQ32IvkE9buQyfqd/Tm0CtGECVuSN8Wwq56hpGm5wFB5FfV7Ws9hXQy8f/VvvqfraNaSMtvGA==
   dependencies:
-    "@react-native-community/cli-tools" "20.2.0"
+    "@react-native-community/cli-tools" "21.1.2"
     execa "^5.0.0"
     fast-glob "^3.3.2"
     picocolors "^1.1.1"
 
-"@react-native-community/cli-config-android@20.2.0":
-  version "20.2.0"
-  resolved "https://registry.npmmirror.com/@react-native-community/cli-config-android/-/cli-config-android-20.2.0.tgz#9931493967f8ae27a67c1ae2e3cf8954f0154da0"
-  integrity sha512-lASofUNBVK0Pq3VEJ1JrCfAW94Rnk38DikauycRcoHl0hWjHIN3XhsN20dEq+CaIJoq37aCg5NSSSpmkET+ShA==
+"@react-native-community/cli-config-android@21.1.2":
+  version "21.1.2"
+  resolved "https://registry.npmmirror.com/@react-native-community/cli-config-android/-/cli-config-android-21.1.2.tgz#f5ca7745195430a17e5e06d08c64467216512eea"
+  integrity sha512-hlnm4TT7leTWi3uM1AvMEADYEev/ndSYCZbYv5qhKIBSg4JbM/xgYLOX71d8TNU6ljtMxforAub6Gh6qdZa8Jg==
   dependencies:
-    "@react-native-community/cli-tools" "20.2.0"
+    "@react-native-community/cli-tools" "21.1.2"
     fast-glob "^3.3.2"
     fast-xml-parser "^5.3.6"
     picocolors "^1.1.1"
 
-"@react-native-community/cli-config-apple@20.2.0":
-  version "20.2.0"
-  resolved "https://registry.npmmirror.com/@react-native-community/cli-config-apple/-/cli-config-apple-20.2.0.tgz#20424b14962e4cfead1636cdfce86efd4f6a01d0"
-  integrity sha512-oohr6BV2riWJ5PYjayi1u52bG3H95MwKPkJCZo9pnOlYTjifZQVkMxZ8VTuk392efh0bijVTYfxH8iJPi97SIQ==
+"@react-native-community/cli-config-apple@21.1.2":
+  version "21.1.2"
+  resolved "https://registry.npmmirror.com/@react-native-community/cli-config-apple/-/cli-config-apple-21.1.2.tgz#12ca70084530e634c2ba806caa77b35c7c0fda4e"
+  integrity sha512-YeW8FFMr+SKa6XemTmf6MEPZw24/x7F5xsXUc83awo7BwoFbIHbo34LwbcH5ovmBRPUEMDj2oU9hggI6jdQe6g==
   dependencies:
-    "@react-native-community/cli-tools" "20.2.0"
+    "@react-native-community/cli-tools" "21.1.2"
     execa "^5.0.0"
     fast-glob "^3.3.2"
     picocolors "^1.1.1"
 
-"@react-native-community/cli-config@20.2.0":
-  version "20.2.0"
-  resolved "https://registry.npmmirror.com/@react-native-community/cli-config/-/cli-config-20.2.0.tgz#9b7d90278672423b5b59ff063a7476b173ca35bb"
-  integrity sha512-GF5FxgDfOSLPi/bSiE/xvOGELwzV2GLQnDED+7ArbPi01W1Vu+hD/m+J+bwX34Pocpo767eXAVxc2h9WFUTUfQ==
+"@react-native-community/cli-config@21.1.2":
+  version "21.1.2"
+  resolved "https://registry.npmmirror.com/@react-native-community/cli-config/-/cli-config-21.1.2.tgz#902393e5a8ec27050e4230ef6cb71b059327d484"
+  integrity sha512-aD6Ihv4mbgDMUKQbbptzG3uvNHFHVBocxu3CrIQjQB62dmmu5KzCDX0frfEmSDSA6DEjlJTd94rkK6lO80KrTw==
   dependencies:
-    "@react-native-community/cli-tools" "20.2.0"
+    "@react-native-community/cli-tools" "21.1.2"
     cosmiconfig "^9.0.0"
     deepmerge "^4.3.0"
     fast-glob "^3.3.2"
     joi "^17.2.1"
     picocolors "^1.1.1"
 
-"@react-native-community/cli-doctor@20.2.0":
-  version "20.2.0"
-  resolved "https://registry.npmmirror.com/@react-native-community/cli-doctor/-/cli-doctor-20.2.0.tgz#9274e892f9d6ca1ad97e276fe5a8276cfe0c70af"
-  integrity sha512-eZjlwmjPoBXgyD6nV5oDDocL1VH5UW4LxZcMAqyN3rQw5vq3CeJikFpNedKTtSl3P6JizIkInyIHpfrW+9qfJA==
+"@react-native-community/cli-doctor@21.1.2":
+  version "21.1.2"
+  resolved "https://registry.npmmirror.com/@react-native-community/cli-doctor/-/cli-doctor-21.1.2.tgz#7497655f4dbede6496428c72b6e5e193ececeff6"
+  integrity sha512-ry0/XnPYp3ew0eGu2Jik6gfGQgek/zS465h2yGbNW/AFpupHZhcodUGftdpYyKdW6+3a29ctZkpFTj1G27qK/Q==
   dependencies:
-    "@react-native-community/cli-config" "20.2.0"
-    "@react-native-community/cli-platform-android" "20.2.0"
-    "@react-native-community/cli-platform-apple" "20.2.0"
-    "@react-native-community/cli-platform-ios" "20.2.0"
-    "@react-native-community/cli-tools" "20.2.0"
+    "@react-native-community/cli-config" "21.1.2"
+    "@react-native-community/cli-platform-android" "21.1.2"
+    "@react-native-community/cli-platform-apple" "21.1.2"
+    "@react-native-community/cli-platform-ios" "21.1.2"
+    "@react-native-community/cli-tools" "21.1.2"
     command-exists "^1.2.8"
     deepmerge "^4.3.0"
     envinfo "^7.13.0"
@@ -1688,41 +1712,41 @@
     wcwidth "^1.0.1"
     yaml "^2.2.1"
 
-"@react-native-community/cli-platform-android@20.2.0":
-  version "20.2.0"
-  resolved "https://registry.npmmirror.com/@react-native-community/cli-platform-android/-/cli-platform-android-20.2.0.tgz#476feb3db64a2dc765cd9e4029e1155c62857092"
-  integrity sha512-fRglzcf/Yq5lnIkqdA8uf1GvlG18x3Dm48Yvo+l7KiWgh/SVtfVhfvalrtX5rmx+KeJkDA534bGoPvi5+ruWjw==
+"@react-native-community/cli-platform-android@21.1.2":
+  version "21.1.2"
+  resolved "https://registry.npmmirror.com/@react-native-community/cli-platform-android/-/cli-platform-android-21.1.2.tgz#00541019c9d905bf54d9bb57e1960c9fdcba855f"
+  integrity sha512-kSPFDU/HyfOUmlrzePCctB/cXZx9+N0rfgno59A64kQCmN2APMLp3YX6WVlRfCgYVSIyUpKlHoKRhdxbjWwSag==
   dependencies:
-    "@react-native-community/cli-config-android" "20.2.0"
-    "@react-native-community/cli-tools" "20.2.0"
+    "@react-native-community/cli-config-android" "21.1.2"
+    "@react-native-community/cli-tools" "21.1.2"
     execa "^5.0.0"
     logkitty "^0.7.1"
     picocolors "^1.1.1"
 
-"@react-native-community/cli-platform-apple@20.2.0":
-  version "20.2.0"
-  resolved "https://registry.npmmirror.com/@react-native-community/cli-platform-apple/-/cli-platform-apple-20.2.0.tgz#95554f3bde9e8277af6ed7bb72158cbea7fc4863"
-  integrity sha512-jkEPLAd8C/ZRu39a3nhxwSXe0iisUiJC808GExnrnTcViLtg3sad2ciQ/HjjvbdsPCS9sT+Jr7xh3MzBsPojsQ==
+"@react-native-community/cli-platform-apple@21.1.2":
+  version "21.1.2"
+  resolved "https://registry.npmmirror.com/@react-native-community/cli-platform-apple/-/cli-platform-apple-21.1.2.tgz#020e590d46a60e9a2185bfdc790f4235ef934778"
+  integrity sha512-htjXw4F1w7AkfqTNG73UVqLMkuT9pAGTeO4lGoGTyDHUZvPYb2qp+KDIrG4RO/ocbH8tndqBBwa4sMjPxV4aUA==
   dependencies:
-    "@react-native-community/cli-config-apple" "20.2.0"
-    "@react-native-community/cli-tools" "20.2.0"
+    "@react-native-community/cli-config-apple" "21.1.2"
+    "@react-native-community/cli-tools" "21.1.2"
     execa "^5.0.0"
     fast-xml-parser "^5.3.6"
     picocolors "^1.1.1"
 
-"@react-native-community/cli-platform-ios@20.2.0":
-  version "20.2.0"
-  resolved "https://registry.npmmirror.com/@react-native-community/cli-platform-ios/-/cli-platform-ios-20.2.0.tgz#b2f3d4a001adc74e0b722859fce544c68fdfd5e2"
-  integrity sha512-bCKlBt2HoD7WTl/HX60+4HFhR1lKY64Y9MPWu7yWQwOCEqYRMi6MkRxLimiONj9M2/lNf0z9BPHDzdDe5HM2ag==
+"@react-native-community/cli-platform-ios@21.1.2":
+  version "21.1.2"
+  resolved "https://registry.npmmirror.com/@react-native-community/cli-platform-ios/-/cli-platform-ios-21.1.2.tgz#871866862f2bde39b79348b05e37f1e7ee71f1d7"
+  integrity sha512-oOOzJyzD67/Mfa4d8DBZ/rdDn5f92SCX8AMa4Lo9VuEAZ5VKKg9ds5gSIxtvB7uuFJ9KyyTW5YefCHU4Rgf/Gw==
   dependencies:
-    "@react-native-community/cli-platform-apple" "20.2.0"
+    "@react-native-community/cli-platform-apple" "21.1.2"
 
-"@react-native-community/cli-server-api@20.2.0":
-  version "20.2.0"
-  resolved "https://registry.npmmirror.com/@react-native-community/cli-server-api/-/cli-server-api-20.2.0.tgz#98f2922269b108cdf448aba095364e9f74a5c144"
-  integrity sha512-AI1fsl+6LNuOoDcdWsnF3s9ozqminGCUlbFcrgdZIJWyOuFBeQclNydI22VO3vWaO4dHQkfVa3Zo10AncWQvwA==
+"@react-native-community/cli-server-api@21.1.2":
+  version "21.1.2"
+  resolved "https://registry.npmmirror.com/@react-native-community/cli-server-api/-/cli-server-api-21.1.2.tgz#2221ca6c7e7570c6b84a212ec558063583f9b23b"
+  integrity sha512-Os0KYKDnCTqbGBwlzSn2BiUXg5NBO2XPYJ+2uUK+UYUnm+uWY+3cgveb/9zwXT4kSwYY3kR26up4vli4RN19Sw==
   dependencies:
-    "@react-native-community/cli-tools" "20.2.0"
+    "@react-native-community/cli-tools" "21.1.2"
     body-parser "^2.2.2"
     compression "^1.7.1"
     connect "^3.6.5"
@@ -1733,10 +1757,10 @@
     serve-static "^1.13.1"
     ws "^6.2.3"
 
-"@react-native-community/cli-tools@20.2.0":
-  version "20.2.0"
-  resolved "https://registry.npmmirror.com/@react-native-community/cli-tools/-/cli-tools-20.2.0.tgz#f3dad79acc147bb58d0b88196b9b118c944c93c0"
-  integrity sha512-A5W2nqlTidPzGyXzS57jvHsMpQd8iOGSjePj4H318uMbhIdeIHQ5e59fNbdHahS62ISs+2p9s78sVHMbGVa1bg==
+"@react-native-community/cli-tools@21.1.2":
+  version "21.1.2"
+  resolved "https://registry.npmmirror.com/@react-native-community/cli-tools/-/cli-tools-21.1.2.tgz#c950761b57152eabfb44ea46df632be94435df0a"
+  integrity sha512-xeGHe5MAWtqG11Nm+Y16qVrg3BKtDDZgLqRi5JomYuMmlq22+SWHgZK3AzX9J8GOciQVKNou3wNBr49HF9jzkg==
   dependencies:
     "@vscode/sudo-prompt" "^9.0.0"
     appdirsjs "^1.2.4"
@@ -1749,24 +1773,26 @@
     prompts "^2.4.2"
     semver "^7.5.2"
 
-"@react-native-community/cli-types@20.2.0":
-  version "20.2.0"
-  resolved "https://registry.npmmirror.com/@react-native-community/cli-types/-/cli-types-20.2.0.tgz#46030c4571a551c872da08e2affedf170c66b881"
-  integrity sha512-K60zY/ly8G9rGJQzZ+bFRyLEckAUzyF8Fu9a2Kw6JipCrOl7SiVRBVqjvOr/XnCRKuOpH8i9y7RVg07wkSGRBQ==
+"@react-native-community/cli-types@21.1.2":
+  version "21.1.2"
+  resolved "https://registry.npmmirror.com/@react-native-community/cli-types/-/cli-types-21.1.2.tgz#16cd3ae5d03bcbc3d4303b85f5e41258209c79ed"
+  integrity sha512-TnBni+Pst+O+IAdOGsJstioEw95nkV13am1ybrDyDJDDtGlPGXJDfP9YJuTNQvZJZ5cnm5OBLZetNgW9XRPkig==
   dependencies:
     joi "^17.2.1"
 
-"@react-native-community/cli@20.2.0":
-  version "20.2.0"
-  resolved "https://registry.npmmirror.com/@react-native-community/cli/-/cli-20.2.0.tgz#9f95db1e7d27a19f14c07f7ae978ade0a6d23b3e"
-  integrity sha512-5RZKkBeUFC4hhrzySzxWmRJwXBTc2PE3L6QUgvnJk3QDxNYMY7aGuI8Gr9eZRS1DbiY10IPWqpJfqSIplzVG6A==
+"@react-native-community/cli@21.1.2":
+  version "21.1.2"
+  resolved "https://registry.npmmirror.com/@react-native-community/cli/-/cli-21.1.2.tgz#625f364c62e598edf58dfba9dc2ec017d319f63d"
+  integrity sha512-uW5rItiB4eEsvVjv/zACquKFZoadMdGwjZJIgOGYjFX8LqInMoWlDlcTkLNQLc7BZdg57yBrhPGTboV0hMiK4w==
   dependencies:
-    "@react-native-community/cli-clean" "20.2.0"
-    "@react-native-community/cli-config" "20.2.0"
-    "@react-native-community/cli-doctor" "20.2.0"
-    "@react-native-community/cli-server-api" "20.2.0"
-    "@react-native-community/cli-tools" "20.2.0"
-    "@react-native-community/cli-types" "20.2.0"
+    "@react-native-community/cli-clean" "21.1.2"
+    "@react-native-community/cli-config" "21.1.2"
+    "@react-native-community/cli-doctor" "21.1.2"
+    "@react-native-community/cli-platform-android" "21.1.2"
+    "@react-native-community/cli-platform-ios" "21.1.2"
+    "@react-native-community/cli-server-api" "21.1.2"
+    "@react-native-community/cli-tools" "21.1.2"
+    "@react-native-community/cli-types" "21.1.2"
     commander "^9.4.1"
     deepmerge "^4.3.0"
     execa "^5.0.0"
@@ -1782,23 +1808,23 @@
   resolved "https://registry.yarnpkg.com/@react-native-community/slider/-/slider-5.1.0.tgz#e44d4c66a57732c33e625ea8471aa0a1e8c5ad1c"
   integrity sha512-79nzA7eXPgM6UMo5ZZ/rrJu8Gai0aRctN6stBHneQYh5Qst98hYD3piY+RQHJhDuCCrpQL85YwGVU4FdDOE3cA==
 
-"@react-native/asset-utils@0.88.1":
-  version "0.88.1"
-  resolved "https://registry.npmmirror.com/@react-native/asset-utils/-/asset-utils-0.88.1.tgz#b830a8914dda0c445dae929a23ed053cbe137115"
-  integrity sha512-BLb5FF7NgggGYiCsA7KKkK2qFhn0K+6iGXOI+4Ucd+G7Robzw9Gt4WsWwxLt+Od+G+/hyqfz8ASokyWFZ6VcLw==
+"@react-native/asset-utils@0.89.0":
+  version "0.89.0"
+  resolved "https://registry.npmmirror.com/@react-native/asset-utils/-/asset-utils-0.89.0.tgz#47e85f75d96944e99d9935793ee8b8c024c82d73"
+  integrity sha512-vegxXVocblwpQQnHJQ3oBpwem6hhcNCdBMIzN+RxS306b5Ur/6SMA6KxOld8+ke0qJPLbSIio/VBx9iWJrZ+Tg==
 
-"@react-native/babel-plugin-codegen@0.88.1":
-  version "0.88.1"
-  resolved "https://registry.npmmirror.com/@react-native/babel-plugin-codegen/-/babel-plugin-codegen-0.88.1.tgz#5af481086f4cc31f6f8dca7547f8aacd1a47d49d"
-  integrity sha512-2r7aeE3dXu3hawHNYHgazWQl9MJNjcnA/gxLApFK2gPMxBCLiQOHVUSaemDQz4mKPs5svulbhtDehxo6LzTzpQ==
+"@react-native/babel-plugin-codegen@0.89.0":
+  version "0.89.0"
+  resolved "https://registry.npmmirror.com/@react-native/babel-plugin-codegen/-/babel-plugin-codegen-0.89.0.tgz#a7beca55a2820caa2f394e679397e97afad37360"
+  integrity sha512-QO689+qOiaFNjmOiqPR2FIZlFxZm1Ie0FKECCvDyof8b05d8M0ZFylyLx0W0re+iZFGXjfyonNVPAgWuEhi6GQ==
   dependencies:
-    "@babel/traverse" "^7.29.0"
-    "@react-native/codegen" "0.88.1"
+    "@babel/traverse" "^7.29.10"
+    "@react-native/codegen" "0.89.0"
 
-"@react-native/babel-preset@0.88.1":
-  version "0.88.1"
-  resolved "https://registry.npmmirror.com/@react-native/babel-preset/-/babel-preset-0.88.1.tgz#66b86e968cbc066b52d1c9e82b2513db13be2ef9"
-  integrity sha512-tnacL6tECmtFyBf59tI1GuadSvpm/XCcRQ1vMkL3qoQECpgMVdCfhw79A6l7iZdKM78TcZ0xKV98kZlERydwCg==
+"@react-native/babel-preset@0.89.0":
+  version "0.89.0"
+  resolved "https://registry.npmmirror.com/@react-native/babel-preset/-/babel-preset-0.89.0.tgz#bb55a2cd12d351e78306cfd08978a1dcb2b62695"
+  integrity sha512-Fgk/gI1aDJu9EBqllWL8iDgLmEUZ2pXKxf34X1mxRnzly15hTDpufmH6rPdJ7UrCGuiaWdnH0i5EnLlVY6udiw==
   dependencies:
     "@babel/core" "^7.25.2"
     "@babel/plugin-proposal-export-default-from" "^7.24.7"
@@ -1813,75 +1839,71 @@
     "@babel/plugin-transform-classes" "^7.25.4"
     "@babel/plugin-transform-destructuring" "^7.24.8"
     "@babel/plugin-transform-flow-strip-types" "^7.25.2"
-    "@babel/plugin-transform-for-of" "^7.24.7"
     "@babel/plugin-transform-modules-commonjs" "^7.24.8"
     "@babel/plugin-transform-named-capturing-groups-regex" "^7.24.7"
-    "@babel/plugin-transform-nullish-coalescing-operator" "^7.24.7"
-    "@babel/plugin-transform-optional-catch-binding" "^7.24.7"
-    "@babel/plugin-transform-optional-chaining" "^7.24.8"
     "@babel/plugin-transform-private-methods" "^7.24.7"
     "@babel/plugin-transform-private-property-in-object" "^7.24.7"
     "@babel/plugin-transform-react-display-name" "^7.24.7"
     "@babel/plugin-transform-react-jsx" "^7.25.2"
     "@babel/plugin-transform-react-jsx-self" "^7.24.7"
     "@babel/plugin-transform-react-jsx-source" "^7.24.7"
-    "@babel/plugin-transform-regenerator" "^7.24.7"
     "@babel/plugin-transform-runtime" "^7.24.7"
     "@babel/plugin-transform-typescript" "^7.25.2"
+    "@babel/plugin-transform-unicode-property-regex" "^7.25.9"
     "@babel/plugin-transform-unicode-regex" "^7.24.7"
-    "@react-native/babel-plugin-codegen" "0.88.1"
+    "@react-native/babel-plugin-codegen" "0.89.0"
     babel-plugin-transform-flow-enums "^0.0.2"
-    flow-parser "0.327.0"
+    flow-parser "0.336.0"
     react-refresh "^0.14.0"
 
-"@react-native/codegen@0.88.1":
-  version "0.88.1"
-  resolved "https://registry.npmmirror.com/@react-native/codegen/-/codegen-0.88.1.tgz#b7c0b5285a1f74cfbe9aea62c4f56124a52a42a3"
-  integrity sha512-URPgPhnsxqeQSLyTRVzhZZ8iNXtZdR1Jop6lqaQacymvl3byghXisNIRR1YyG6PbXUfzPan5Jmz/kPhUUsZ2Yw==
+"@react-native/codegen@0.89.0":
+  version "0.89.0"
+  resolved "https://registry.npmmirror.com/@react-native/codegen/-/codegen-0.89.0.tgz#4c8018a41d3be4d2dcfbf053779441adfb7f6003"
+  integrity sha512-lPtetWm+kLmwEsag+W+7SK2tuGcAGVAA6eFRi4m/iKJU1aoMoOqiqYtOtaie9M2XtFcCoUag7br8okAFmx6jLw==
   dependencies:
     "@babel/core" "^7.25.2"
-    "@babel/parser" "^7.29.0"
-    flow-parser "0.327.0"
+    "@babel/parser" "^7.29.9"
+    flow-parser "0.336.0"
     invariant "^2.2.4"
     nullthrows "^1.1.1"
     tinyglobby "^0.2.15"
     yargs "^17.6.2"
 
-"@react-native/community-cli-plugin@0.88.1":
-  version "0.88.1"
-  resolved "https://registry.npmmirror.com/@react-native/community-cli-plugin/-/community-cli-plugin-0.88.1.tgz#60bd671bbee0d87f446a99a5d1622e7b0ac56496"
-  integrity sha512-L2CQvzsOMz4oof6AVLSzesFL1Q92nrtXpK0uQH2VwdOmzzgkiHql8WFQSo9VLvMFGJDg8+G6enrHH573ruqqWA==
+"@react-native/community-cli-plugin@0.89.0":
+  version "0.89.0"
+  resolved "https://registry.npmmirror.com/@react-native/community-cli-plugin/-/community-cli-plugin-0.89.0.tgz#ea152273bc6959d241428b40799a4589abc179d1"
+  integrity sha512-9ZnUz679vUXKJ7pDvtgg1hHTBmCrOilisc8JVTJXCzo+COzlQ4WIY+uHa7QMGBuH4ATOKHLe22HHMcadiMUTbg==
   dependencies:
-    "@react-native/asset-utils" "0.88.1"
-    "@react-native/dev-middleware" "0.88.1"
+    "@react-native/asset-utils" "0.89.0"
+    "@react-native/dev-middleware" "0.89.0"
     commander "^12.0.0"
     debug "^4.4.0"
     invariant "^2.2.4"
-    metro "^0.87.1"
+    metro "^0.88.0"
     semver "^7.1.3"
 
-"@react-native/debugger-frontend@0.88.1":
-  version "0.88.1"
-  resolved "https://registry.npmmirror.com/@react-native/debugger-frontend/-/debugger-frontend-0.88.1.tgz#84f5ff7557d60b4a228d4be1824783dc4452b7a1"
-  integrity sha512-4ZjH2093hZWWgsYs5ExqjzJX5uCS4R5yZa17eRHsQClUc6RjlV61kLdIk722sQReLL+NYtBn2RJtdcQtLCwiug==
+"@react-native/debugger-frontend@0.89.0":
+  version "0.89.0"
+  resolved "https://registry.npmmirror.com/@react-native/debugger-frontend/-/debugger-frontend-0.89.0.tgz#29d5c0c96308f3393134e352e302be8c364feb6d"
+  integrity sha512-aLhQYmcrM61n6bHsk6toMYFmJpDAeYs9WuJzTN10ulOE0nBCCmFVjkjv04wW8p7Ed8iRI2rJGoRLjbWS1UeGNQ==
 
-"@react-native/debugger-shell@0.88.1":
-  version "0.88.1"
-  resolved "https://registry.npmmirror.com/@react-native/debugger-shell/-/debugger-shell-0.88.1.tgz#3838cc6c0056d1dbdf3a246c3e15433178d2439c"
-  integrity sha512-vrOLlxkp/417qcSUiS3x3gmdoQHYA/26oEKIWPB4EekJG0uJxKXsMR0tHIDiJWO0JH/2BO3M+507DjR1U74jQg==
+"@react-native/debugger-shell@0.89.0":
+  version "0.89.0"
+  resolved "https://registry.npmmirror.com/@react-native/debugger-shell/-/debugger-shell-0.89.0.tgz#26d90a8119449e530c3c22eb315ed134608bb9f8"
+  integrity sha512-vhjGxTStne2a+WwmY/gKVQP85JLWt7H7XRpvwlKxjCzNQypn1u5tDNPAOlf12Bw0YMVoa1gM0mjXfUK5FMjs7A==
   dependencies:
     cross-spawn "^7.0.6"
     debug "^4.4.0"
     fb-dotslash "0.5.8"
 
-"@react-native/dev-middleware@0.88.1":
-  version "0.88.1"
-  resolved "https://registry.npmmirror.com/@react-native/dev-middleware/-/dev-middleware-0.88.1.tgz#12e3175d9efe80c72c7c13841fe24a4027de83e3"
-  integrity sha512-0smOWE3NCdEYUwPiEdiwVXjTdvXcwSejviCM0YZB0Dj6HaQ+uu4hpSrvgERDevr5dvtSaqr8N4TdYZCLXiVgFw==
+"@react-native/dev-middleware@0.89.0":
+  version "0.89.0"
+  resolved "https://registry.npmmirror.com/@react-native/dev-middleware/-/dev-middleware-0.89.0.tgz#8329ff2d4aff36603e67b9a84f31e7359e045235"
+  integrity sha512-nmFM2K2Q5Wr2/RH3g5Ag1jv5ndu1lk0t5aKhYEh+sriKmoQ5lb2w68JCt7sKSCfb5pnzT5JKwCI946LIAphXVw==
   dependencies:
     "@isaacs/ttlcache" "^1.4.1"
-    "@react-native/debugger-frontend" "0.88.1"
-    "@react-native/debugger-shell" "0.88.1"
+    "@react-native/debugger-frontend" "0.89.0"
+    "@react-native/debugger-shell" "0.89.0"
     connect "^3.6.5"
     debug "^4.4.0"
     invariant "^2.2.4"
@@ -1890,84 +1912,84 @@
     serve-static "^1.16.2"
     ws "^7.5.10"
 
-"@react-native/eslint-config@0.88.1":
-  version "0.88.1"
-  resolved "https://registry.npmmirror.com/@react-native/eslint-config/-/eslint-config-0.88.1.tgz#a158f7432bfcad4158ca09499c0fef3b6fc9a27a"
-  integrity sha512-zZ/3URu9tNIipCDBEO5h72j8pKE/macMeDUPLeLyG0f0bjNFSxIqIpc8/bc3HL6dxcM/Bc/bBUpuYpOAcK8tGQ==
+"@react-native/eslint-config@0.89.0":
+  version "0.89.0"
+  resolved "https://registry.npmmirror.com/@react-native/eslint-config/-/eslint-config-0.89.0.tgz#9367e02d58a04a16c10812432bc2dc76ed3f63b7"
+  integrity sha512-G1TDIeYkMdRwn5/TUq2jgg7mf0v1/QUDx15hN2B//OYxbzp5JCa/62kzDl0c5Nz8LJUSeg/UpKLglni4VvzLlQ==
   dependencies:
     "@babel/core" "^7.25.2"
     "@babel/eslint-parser" "^7.25.1"
-    "@react-native/eslint-plugin" "0.88.1"
+    "@react-native/eslint-plugin" "0.89.0"
     "@typescript-eslint/eslint-plugin" "^8.59.2"
     "@typescript-eslint/parser" "^8.59.2"
     eslint-config-prettier "^8.5.0"
     eslint-plugin-eslint-comments "^3.2.0"
-    eslint-plugin-ft-flow "^2.0.1"
+    eslint-plugin-ft-flow "^3.0.11"
     eslint-plugin-jest "^29.0.1"
     eslint-plugin-react "^7.37.5"
     eslint-plugin-react-hooks "^7.0.1"
     eslint-plugin-react-native "^5.0.0"
 
-"@react-native/eslint-plugin@0.88.1":
-  version "0.88.1"
-  resolved "https://registry.npmmirror.com/@react-native/eslint-plugin/-/eslint-plugin-0.88.1.tgz#e32fb6a42e910c099cb4588817bd05ec0e85e373"
-  integrity sha512-v06B1CI2MJuflhxBG1DpUbYaDOwafpXoxFmMaMQOiYiDkDljFb9C1+d6khDECaJMVlyzkMMzvGSbNxfY7b5m4g==
+"@react-native/eslint-plugin@0.89.0":
+  version "0.89.0"
+  resolved "https://registry.npmmirror.com/@react-native/eslint-plugin/-/eslint-plugin-0.89.0.tgz#40adb8b20ba372a545a004db328eb86fe39dc80e"
+  integrity sha512-Bf4iN200f6ERjHEDbAYNQ3A2qJlTQPMzGVYIaCeHEzrO+NBf9Gz4hJo7tz5M/l7l2TrDZlmSdRQJuBXiQnMR5g==
 
-"@react-native/gradle-plugin@0.88.1":
-  version "0.88.1"
-  resolved "https://registry.npmmirror.com/@react-native/gradle-plugin/-/gradle-plugin-0.88.1.tgz#8db89279995f57e5cc00b80aee4a5c7256d8c80b"
-  integrity sha512-zalxoJJ/m5kxLnBy9I1zYrx4jaPxPXdys8DeROvrSOa3pSQkTwVVXRZ4FkXCdGodVA9KR2WitplDo/URNjyvFA==
+"@react-native/gradle-plugin@0.89.0":
+  version "0.89.0"
+  resolved "https://registry.npmmirror.com/@react-native/gradle-plugin/-/gradle-plugin-0.89.0.tgz#b12cdc45d999a961e10dc6de4598fa70c45f17e5"
+  integrity sha512-tml4a/BpcNhNfUkkRDbUi8C3WKN6yuykNFMDDWiTUrR+yuJQiLxrWVCnK/Lt7guLJkP90ZnnFSmPH9qZzhLNkg==
 
-"@react-native/jest-preset@0.88.1":
-  version "0.88.1"
-  resolved "https://registry.npmmirror.com/@react-native/jest-preset/-/jest-preset-0.88.1.tgz#f8d730f3f727e3a47410784b115c9d08cd4eaed4"
-  integrity sha512-ue9L2ejEA+i176kz1uadJah75orz9YvP4L515yuAqqvjNNSwTRSkErUsdg0hS2QbDVTx+2C/D5gMUWCirLKT+w==
+"@react-native/jest-preset@0.89.0":
+  version "0.89.0"
+  resolved "https://registry.npmmirror.com/@react-native/jest-preset/-/jest-preset-0.89.0.tgz#0e538196e95a6079eb3ba5e56b185cafe8fd9bb6"
+  integrity sha512-1OtpdLM7gUoVnk1pPX6PG4p+pYxdk59JdJuUBcASsjVRuxNn7d6W3xqrFDwGKSqYP/bVjmnCIYuR8v+KDtbAww==
   dependencies:
+    "@babel/runtime" "^7.25.0"
     "@jest/create-cache-key-function" "^29.7.0"
-    "@react-native/js-polyfills" "0.88.1"
+    "@react-native/js-polyfills" "0.89.0"
     babel-jest "^29.7.0"
     jest-environment-node "^29.7.0"
     regenerator-runtime "^0.13.2"
 
-"@react-native/js-polyfills@0.88.1":
-  version "0.88.1"
-  resolved "https://registry.npmmirror.com/@react-native/js-polyfills/-/js-polyfills-0.88.1.tgz#09ea8abf48f281c522571cc4069b051ca8db8d78"
-  integrity sha512-B62O6zVMYW7kK8dxIuCwpdJ5RYcIvET6ItScm0sfsTibJs+llS0krUVSAOHnEUn3lbFMfw+o+sNdWREOAc6FfQ==
+"@react-native/js-polyfills@0.89.0":
+  version "0.89.0"
+  resolved "https://registry.npmmirror.com/@react-native/js-polyfills/-/js-polyfills-0.89.0.tgz#584d94ded0bb0bd2b0f346c72aaf4df1bf8588d9"
+  integrity sha512-fKTw+MQ6UXzLmmEmBTLA2ULZFdqq8DyQVamyJYVLEvahwqsWLG6rSyeeUn1Tf8vcmTA4fQMZqi+KRcTL6DKggA==
 
-"@react-native/metro-babel-transformer@0.88.1":
-  version "0.88.1"
-  resolved "https://registry.npmmirror.com/@react-native/metro-babel-transformer/-/metro-babel-transformer-0.88.1.tgz#c7e6bbf723b58211757793dd766621c73670f9eb"
-  integrity sha512-74bvSM4lVZcv+M777/uYW2Nzs6Ga5/F0Ncn9dmeXyUPFMkJO3Ys5v9YlhI//AQ2+0nxojYYFVS/rlAjOkVjtHA==
+"@react-native/metro-babel-transformer@0.89.0":
+  version "0.89.0"
+  resolved "https://registry.npmmirror.com/@react-native/metro-babel-transformer/-/metro-babel-transformer-0.89.0.tgz#fe0af50063ed43710596cf9ed25077cff6eb14e5"
+  integrity sha512-fwOSX+COOr1YJiKY6UjsM3iOLhez1WEKEMDpm/hI/CoHWI7b1nodVdd9DtykEzrXRFyjFw6o89NfrZCE0L9AiQ==
   dependencies:
     "@babel/core" "^7.25.2"
-    "@react-native/babel-preset" "0.88.1"
-    flow-parser "0.327.0"
+    "@react-native/babel-preset" "0.89.0"
+    flow-parser "0.336.0"
     nullthrows "^1.1.1"
 
-"@react-native/metro-config@0.88.1":
-  version "0.88.1"
-  resolved "https://registry.npmmirror.com/@react-native/metro-config/-/metro-config-0.88.1.tgz#d8079cd19566a42b1958576bd4ec7c646bffc2f8"
-  integrity sha512-Q0rKoC55HSOIc4j55lCOHpjIt/JkGQ66u2KsorfTC99LaRIez9UYJ/mhMwhjkZqGHq5Z4iBT6PCd4eQf35zdgQ==
+"@react-native/metro-config@0.89.0":
+  version "0.89.0"
+  resolved "https://registry.npmmirror.com/@react-native/metro-config/-/metro-config-0.89.0.tgz#44f779dd1d790b776edf07379819f89bc57f31ee"
+  integrity sha512-uzxCMVYKb0FWpatwxAWB7XDvIl82qW2gwoH+xRQUmCOHqpJHsR321j1NjlmXMqiAUAaDOQ2Zko1Y4AR0bliT+A==
   dependencies:
-    "@react-native/js-polyfills" "0.88.1"
-    "@react-native/metro-babel-transformer" "0.88.1"
-    metro-config "^0.87.1"
-    metro-runtime "^0.87.1"
+    "@react-native/js-polyfills" "0.89.0"
+    "@react-native/metro-babel-transformer" "0.89.0"
+    metro-config "^0.88.0"
 
-"@react-native/normalize-colors@0.88.1":
-  version "0.88.1"
-  resolved "https://registry.npmmirror.com/@react-native/normalize-colors/-/normalize-colors-0.88.1.tgz#9c91cefe19a675b59c90216c8f77bc991c135a7a"
-  integrity sha512-2SAKiLyZRf+peBLkhhJWGY5vC26w1Uj9QBgUZvjAnOxjgeEKUGBE5riPS0R7+YoqSrRL0w8ucwZB4M+vvy9HMg==
+"@react-native/normalize-colors@0.89.0":
+  version "0.89.0"
+  resolved "https://registry.npmmirror.com/@react-native/normalize-colors/-/normalize-colors-0.89.0.tgz#a330dbb3c372d856b94383950f20427a04939af7"
+  integrity sha512-BWBABqwzrsIcWK3VUW+AkGSFF7QTbQe3YdjJb9TxuWKmhP9GATFm/M0IorPCl8SzvCp1anT9i6fJfV/d0BjGYw==
 
-"@react-native/typescript-config@0.88.1":
-  version "0.88.1"
-  resolved "https://registry.npmmirror.com/@react-native/typescript-config/-/typescript-config-0.88.1.tgz#af656611f28d058f53692ae0087f2e0dbe726294"
-  integrity sha512-kbTN2YsGw/sb1tkv5VE42az7qZct425+FM7nvE+wki10ek37PS5lDXXz60lB+UOX+gK9ffPl+s8sG9Nh2+q5+Q==
+"@react-native/typescript-config@0.89.0":
+  version "0.89.0"
+  resolved "https://registry.npmmirror.com/@react-native/typescript-config/-/typescript-config-0.89.0.tgz#d55752eec9c27539d09637e87b0cb72531b0bb7d"
+  integrity sha512-WnlLWHS/41sTroVPtTbm7lcekpPysUwANfDsdCcQKhjyYsZOnKZfilSfDMGmClRCYPXrxt8Jm5GXbz5NJgBxRQ==
 
-"@react-native/virtualized-lists@0.88.1":
-  version "0.88.1"
-  resolved "https://registry.npmmirror.com/@react-native/virtualized-lists/-/virtualized-lists-0.88.1.tgz#5ebb25a5c98a56a9ccda8b418d3667c22470b990"
-  integrity sha512-Zt+OGvJE6VgmzgemZL8TSA0VomNWpHMNcG0OvLkkBQEGrzY8OdDHRfjJh7S+f+UFJF77kicRC6o6mt3A7ER9lQ==
+"@react-native/virtualized-lists@0.89.0":
+  version "0.89.0"
+  resolved "https://registry.npmmirror.com/@react-native/virtualized-lists/-/virtualized-lists-0.89.0.tgz#0e777fe0a78453804c7db3334558261146e701f0"
+  integrity sha512-yFUzXXc4p256N7Is1ot2NnY8WlK2UHTKXMWfdotyq/Bba5DDX9RsVU5HQFDIAPKDTAQNmZDcyP6lsyfgSzLcjg==
   dependencies:
     invariant "^2.2.4"
     nullthrows "^1.1.1"
@@ -2045,6 +2067,13 @@
   integrity sha512-dkO5fhS7+/oos4ciWxyEyjWe48zmG6wbCheo/G2ZnHx4fs3EU6YC6UM8rk56gAjNJ9P3MTH2jo5jb92/K6wbng==
   dependencies:
     "@babel/types" "^7.20.7"
+
+"@types/connect@^3.4.35":
+  version "3.4.38"
+  resolved "https://registry.npmmirror.com/@types/connect/-/connect-3.4.38.tgz#5ba7f3bc4fbbdeaff8dded952e5ff2cc53f8d858"
+  integrity sha512-K6uROf1LD88uDQqJCktA4yzL1YYAK6NgfsI0v/mTgyPKWsX1CnJ0XPSDhViejru1GcRkLWb8RlzFYJRqGUbaug==
+  dependencies:
+    "@types/node" "*"
 
 "@types/debug@^4.1.7":
   version "4.1.12"
@@ -2165,6 +2194,11 @@
   dependencies:
     csstype "^3.2.2"
 
+"@types/source-map@0.5.2":
+  version "0.5.2"
+  resolved "https://registry.npmmirror.com/@types/source-map/-/source-map-0.5.2.tgz#973459e744cc7445c85b97f770275b479b138e08"
+  integrity sha512-++w4WmMbk3dS3UeHGzAG+xJOSz5Xqtjys/TBkqG3qp3SeWE7Wwezqe5eB7B51cxUyh4PW7bwVotpsLdBK0D8cw==
+
 "@types/stack-utils@^2.0.0":
   version "2.0.3"
   resolved "https://registry.yarnpkg.com/@types/stack-utils/-/stack-utils-2.0.3.tgz#6209321eb2c1712a7e7466422b8cb1fc0d9dd5d8"
@@ -2175,10 +2209,24 @@
   resolved "https://registry.yarnpkg.com/@types/web-bluetooth/-/web-bluetooth-0.0.16.tgz#1d12873a8e49567371f2a75fe3e7f7edca6662d8"
   integrity sha512-oh8q2Zc32S6gd/j50GowEjKLoOVOwHP/bWVjKJInBwQqdOYMdPrf1oVlelTlyfFK3CKxL1uahMDAr+vy8T7yMQ==
 
+"@types/ws@^7.4.7":
+  version "7.4.7"
+  resolved "https://registry.npmmirror.com/@types/ws/-/ws-7.4.7.tgz#f7c390a36f7a0679aa69de2d501319f4f8d9b702"
+  integrity sha512-JQbbmxZTZehdc2iszGKs5oC3NFnjeay7mtAWrdt7qNtAVK0g19muApzAy4bm9byz79xa2ZnO/BOBC2R8RC5Lww==
+  dependencies:
+    "@types/node" "*"
+
 "@types/yargs-parser@*":
   version "21.0.3"
   resolved "https://registry.yarnpkg.com/@types/yargs-parser/-/yargs-parser-21.0.3.tgz#815e30b786d2e8f0dcd85fd5bcf5e1a04d008f15"
   integrity sha512-I4q9QU9MQv4oEOz4tAHJtNz1cwuLxn2F3xcc2iV5WdqLPpUnj30aUuxt1mAxYTG+oe8CZMV/+6rU4S4gRDzqtQ==
+
+"@types/yargs@^17.0.35":
+  version "17.0.35"
+  resolved "https://registry.npmmirror.com/@types/yargs/-/yargs-17.0.35.tgz#07013e46aa4d7d7d50a49e15604c1c5340d4eb24"
+  integrity sha512-qUHkeCyQFxMXg79wQfTtfndEC+N9ZZg76HJftDJp+qH2tV7Gj4OJi7l+PiWwJ+pWtW8GwSmqsDj/oymhrTWXjg==
+  dependencies:
+    "@types/yargs-parser" "*"
 
 "@types/yargs@^17.0.8":
   version "17.0.33"
@@ -4203,10 +4251,10 @@ eslint-plugin-eslint-comments@^3.2.0:
     escape-string-regexp "^1.0.5"
     ignore "^5.0.5"
 
-eslint-plugin-ft-flow@^2.0.1:
-  version "2.0.3"
-  resolved "https://registry.yarnpkg.com/eslint-plugin-ft-flow/-/eslint-plugin-ft-flow-2.0.3.tgz#3b3c113c41902bcbacf0e22b536debcfc3c819e8"
-  integrity sha512-Vbsd/b+LYA99jUbsL6viEUWShFaYQt2YQs3QN3f+aeszOhh2sgdcU0mjzDyD4yyBvMc8qy2uwvBBWfMzEX06tg==
+eslint-plugin-ft-flow@^3.0.11:
+  version "3.0.11"
+  resolved "https://registry.npmmirror.com/eslint-plugin-ft-flow/-/eslint-plugin-ft-flow-3.0.11.tgz#64654dad277104fc45aef8d009c4a51057ea1250"
+  integrity sha512-6ZJ4KYGYjIosCcU883zBBT1nFsKP58xrTOwguiw3/HRq0EpYAyhrF1nCGbK7V23cmKtPXMpDfl8qPupt5s5W8w==
   dependencies:
     lodash "^4.17.21"
     string-natural-compare "^3.0.1"
@@ -4679,22 +4727,15 @@ flow-enums-runtime@^0.0.6:
   resolved "https://registry.yarnpkg.com/flow-enums-runtime/-/flow-enums-runtime-0.0.6.tgz#5bb0cd1b0a3e471330f4d109039b7eba5cb3e787"
   integrity sha512-3PYnM29RFXwvAN6Pc/scUfkI7RwhQ/xqyLUyPNlXUp9S40zI8nup9tUSrTLSVnWGBN38FNiGWbwZOB6uR4OGdw==
 
-flow-estree@0.327.0:
-  version "0.327.0"
-  resolved "https://registry.npmmirror.com/flow-estree/-/flow-estree-0.327.0.tgz#59c1b87cc6c5dd7ad195ac059e9f8efa6c28c2df"
-  integrity sha512-f9vK751YUzD0qaHSpKc5/qQM6gqOlgGS+4ZRqTNcZOpVqn3mC55yEQ6dUG2K1eaVm5FbKkz9CFWe6XNvrkQFQg==
-
 flow-estree@0.336.0:
   version "0.336.0"
   resolved "https://registry.npmmirror.com/flow-estree/-/flow-estree-0.336.0.tgz#e9e90c68ac69b078b2d167588e47a11e5d240d86"
   integrity sha512-0VaGWHJourzh88otU5bVJ4Z/oIsD+R6yaeR0Q8t8dezsKQI/RLi5m3fNzkiLYLhJ+YwM3JRSKlOqGplOI5Yo3w==
 
-flow-parser@0.327.0:
-  version "0.327.0"
-  resolved "https://registry.npmmirror.com/flow-parser/-/flow-parser-0.327.0.tgz#05ab7e7ab6304a992a151cc89faf9111d89d8596"
-  integrity sha512-/MYZ5hXWf5ozpbdfUDmazMgQXviLxWEiRLH3MppEGDdW0itRVqmB5UaU7QX+SBCDNiq+gEesSVn8nlxmPDyDkw==
-  dependencies:
-    flow-estree "0.327.0"
+flow-estree@0.340.0:
+  version "0.340.0"
+  resolved "https://registry.npmmirror.com/flow-estree/-/flow-estree-0.340.0.tgz#e86e368f5f33f4f5cc8871a18d3f79122569ebc2"
+  integrity sha512-LpYdzPWHsfDAc5nNmVrUPLo8UedFkJqogIxNyVO19tG7qBhvNwjs+Oo4TfWB+2Qa4arFevu3vdbxR5tfWps53g==
 
 flow-parser@0.336.0:
   version "0.336.0"
@@ -4702,6 +4743,13 @@ flow-parser@0.336.0:
   integrity sha512-O8QvQf/B3rBF+eagcc9/WMAjfJoaKckdgSd8PT/qvMIIe4ZjVKrSqV5SDnRFAKY0VrE8r5C4ADYgvYhmwkWADA==
   dependencies:
     flow-estree "0.336.0"
+
+flow-parser@0.340.0:
+  version "0.340.0"
+  resolved "https://registry.npmmirror.com/flow-parser/-/flow-parser-0.340.0.tgz#7e1790634772a462612cc3d3347e2979ca4261af"
+  integrity sha512-zB1DgZcBVes/hHj/upWKLhukHAIkj+6g2o0yVnxCxS1Wyi/YLX513w8XpFLJ7/LUrbSE7CIHJAEZ94smHujt9Q==
+  dependencies:
+    flow-estree "0.340.0"
 
 for-each@^0.3.3, for-each@^0.3.5:
   version "0.3.5"
@@ -4983,10 +5031,10 @@ hasown@^2.0.2:
   dependencies:
     function-bind "^1.1.2"
 
-hermes-compiler@260318099.0.5:
-  version "260318099.0.5"
-  resolved "https://registry.npmmirror.com/hermes-compiler/-/hermes-compiler-260318099.0.5.tgz#8439c5d5bb3faee97ba19de30f3f5acfa5fb4954"
-  integrity sha512-4Gze+pGTGTUBRmnv6LtdOMo6ZzMMh3hEkvDiWzvuNL5LM0EO5YGhr8xh3fRjFaEqReUwEGjJGcGgEPFe9+E6Gw==
+hermes-compiler@260318099.0.9:
+  version "260318099.0.9"
+  resolved "https://registry.npmmirror.com/hermes-compiler/-/hermes-compiler-260318099.0.9.tgz#a6629db7761faaccca15bcbbab0cee14e337845a"
+  integrity sha512-nr70mKlNGwd88hfoo8tto9tGI6eqkFwX2Jx14q4+zfWCgbEX9wjHcGh1LnCtcg+KxDdctBfkJ8aSjuZ8Micmug==
 
 hermes-estree@0.25.1:
   version "0.25.1"
@@ -5889,7 +5937,7 @@ jsc-safe-url@^0.2.2:
   resolved "https://registry.yarnpkg.com/jsc-safe-url/-/jsc-safe-url-0.2.4.tgz#141c14fbb43791e88d5dc64e85a374575a83477a"
   integrity sha512-0wM3YBWtYePOjfyXQH5MWQ8H7sdk5EXSwZvmSLKk2RboVQ2Bu239jycHDz5J/8Blf3K0Qnoy2b6xD+z10MFB+Q==
 
-jsesc@^3.0.2:
+jsesc@^3.0.2, jsesc@~3.1.0:
   version "3.1.0"
   resolved "https://registry.yarnpkg.com/jsesc/-/jsesc-3.1.0.tgz#74d335a234f67ed19907fdadfac7ccf9d409825d"
   integrity sha512-/sM3dO2FOzXjKQhJuo0Q173wf2KOo8t4I8vHy6lF9poUp7bKT0/NHE8fPX23PwfhnykfqnC2xRxOnVw5XuGIaA==
@@ -6065,11 +6113,6 @@ lodash.merge@^4.6.2:
   resolved "https://registry.yarnpkg.com/lodash.merge/-/lodash.merge-4.6.2.tgz#558aa53b43b661e1925a0afdfa36a9a1085fe57a"
   integrity sha512-0KpjqXRVvrYyCsX1swR/XTK0va6VQkQM6MNo7PqW77ByjAhoARA8EfrP1N4+KlKj8YS0ZUCtRT/YUuhyYDujIQ==
 
-lodash.throttle@^4.1.1:
-  version "4.1.1"
-  resolved "https://registry.yarnpkg.com/lodash.throttle/-/lodash.throttle-4.1.1.tgz#c23e91b710242ac70c37f1e1cda9274cc39bf2f4"
-  integrity sha512-wIkUCfVKpVsWo3JSZlc+8MB5it+2AN5W8J7YVMST30UrvcQNZ1Okbj+rbVniijTWE6FGYy4XJq/rHkas8qJMLQ==
-
 lodash@^4.17.21:
   version "4.18.1"
   resolved "https://registry.yarnpkg.com/lodash/-/lodash-4.18.1.tgz#ff2b66c1f6326d59513de2407bf881439812771c"
@@ -6186,10 +6229,10 @@ medium-zoom@^1.0.6:
   resolved "https://registry.yarnpkg.com/medium-zoom/-/medium-zoom-1.1.0.tgz#6efb6bbda861a02064ee71a2617a8dc4381ecc71"
   integrity sha512-ewyDsp7k4InCUp3jRmwHBRFGyjBimKps/AJLjRSox+2q/2H4p/PNpQf+pwONWlJiOudkBXtbdmVbFjqyybfTmQ==
 
-memoize-one@^5.0.0:
-  version "5.2.1"
-  resolved "https://registry.yarnpkg.com/memoize-one/-/memoize-one-5.2.1.tgz#8337aa3c4335581839ec01c3d594090cebe8f00e"
-  integrity sha512-zYiwtZUcYyXKo/np96AGZAckk+FWWsUdJ3cHGGmld7+AhvcWmQyGCYUh1hc4Q/pkOhb65dQR/pqCyK0cOaHz4Q==
+memoize-one@^6.0.0:
+  version "6.0.0"
+  resolved "https://registry.npmmirror.com/memoize-one/-/memoize-one-6.0.0.tgz#b2591b871ed82948aee4727dc6abceeeac8c1045"
+  integrity sha512-rkpe71W0N0c0Xz6QD0eJETuWAJGnJ9afsl1srmwPrI+yBCkge5EycXXbYRyvL29zZVUWQCY7InPRCv3GDXuZNw==
 
 merge-descriptors@^2.0.0:
   version "2.0.0"
@@ -6206,60 +6249,61 @@ merge2@^1.3.0, merge2@^1.4.1:
   resolved "https://registry.yarnpkg.com/merge2/-/merge2-1.4.1.tgz#4368892f885e907455a6fd7dc55c0c9d404990ae"
   integrity sha512-8q7VEgMJW4J8tcfVPy8g09NcQwZdbwFEqhe/WZkoIzjn/3TGDwtOCYtXGxA3O8tPzpczCCDgv+P2P5y00ZJOOg==
 
-metro-babel-transformer@0.87.3:
-  version "0.87.3"
-  resolved "https://registry.npmmirror.com/metro-babel-transformer/-/metro-babel-transformer-0.87.3.tgz#aebac3e9dfdeee9fd66a336fd213d67e03099236"
-  integrity sha512-HtbEBlMLywNWEFNNq92smarzDLUKZcqoykq9YWfkgNN7Xm8pNGMCFoaV6NAOs7OSL8biJdbaKBr1BWPD41KHeg==
+metro-babel-transformer@0.88.2:
+  version "0.88.2"
+  resolved "https://registry.npmmirror.com/metro-babel-transformer/-/metro-babel-transformer-0.88.2.tgz#17ac24051519f58a06c0ad3837e364002c17e5e3"
+  integrity sha512-Q5S8vRsdwpR35oAkcjxE2NZxXrYIBJPSKq7uptPn/YdG7iKD+QmN5rglFHr7dtGuRBEEimWya3uSuyULd+3nDg==
   dependencies:
     "@babel/core" "^7.25.2"
+    "@babel/types" "^7.29.8"
+    "@types/babel__core" "^7.1.14"
     flow-enums-runtime "^0.0.6"
-    flow-parser "0.336.0"
-    metro-cache-key "0.87.3"
+    flow-parser "0.340.0"
+    metro-cache-key "0.88.2"
     nullthrows "^1.1.1"
 
-metro-cache-key@0.87.3:
-  version "0.87.3"
-  resolved "https://registry.npmmirror.com/metro-cache-key/-/metro-cache-key-0.87.3.tgz#311b17d9b5afbeb338a87693ed8d4e7ffc3e783a"
-  integrity sha512-GZmydYeCV/A2RNJXTEmdeoYmxG6Grq9Wj2Zqi53W+W2psc6lTTbuabNOogsTHqnUoqdF80UbO+PQSFBgwHwj+Q==
+metro-cache-key@0.88.2:
+  version "0.88.2"
+  resolved "https://registry.npmmirror.com/metro-cache-key/-/metro-cache-key-0.88.2.tgz#553bce7497c9bf4a4b1773318249468c888608b4"
+  integrity sha512-rqFt47fvKPVFUDqxB+8vZV7nuqzLSTJWl56iJ9QMCENszWl2f5ff7jmnxH4hOXb88Zff1N+jnCaD71MiX1gM8Q==
   dependencies:
     flow-enums-runtime "^0.0.6"
 
-metro-cache@0.87.3:
-  version "0.87.3"
-  resolved "https://registry.npmmirror.com/metro-cache/-/metro-cache-0.87.3.tgz#4458927e69f575a3b1f36cd86e2e5b13fdbfce33"
-  integrity sha512-osREd4eXHIsCCIE2PQlDThtM6qSaZfY59jVdaIRUjixU6emI/RrUetoSEjdAdBoCh95C+f4O51oRgFdwRU3Q0w==
+metro-cache@0.88.2:
+  version "0.88.2"
+  resolved "https://registry.npmmirror.com/metro-cache/-/metro-cache-0.88.2.tgz#84c319f9369316b0c2f2baff3b7691b60c00bd68"
+  integrity sha512-GVkkbIi3nDB0BRC6hGsoWOPRyGIsT3iY44qGIOwNJZGnXG6i+wzlviMu5awZ6j/u9P1EsTukpmIYsUO/ZSUwqw==
   dependencies:
     exponential-backoff "^3.1.1"
     flow-enums-runtime "^0.0.6"
     https-proxy-agent "^7.0.5"
-    metro-core "0.87.3"
+    metro-core "0.88.2"
 
-metro-config@0.87.3, metro-config@^0.87.1:
-  version "0.87.3"
-  resolved "https://registry.npmmirror.com/metro-config/-/metro-config-0.87.3.tgz#4614d972d7ed032102ba351db0ce3c53efd08a1e"
-  integrity sha512-Y68gCZgzg3KrIRpNQAnPTyucfC0e4v7xBiaaEMZEytthqZ8G1kWyRNbwVMN0Bq4ME1kfYAqDH2aSEwEA7a/PrA==
+metro-config@0.88.2, metro-config@^0.88.0:
+  version "0.88.2"
+  resolved "https://registry.npmmirror.com/metro-config/-/metro-config-0.88.2.tgz#b2036e7435fa7813b5600f564582c650878db8ff"
+  integrity sha512-fb814JpkQ968WnOKuK/KE2atPvqobadCIwRu8Elg+Gb/EoiWLTFlcu4reLc5Flq2tcsMSJcKqTDhBBqBOr6Gig==
   dependencies:
+    "@types/connect" "^3.4.35"
     connect "^3.6.5"
     flow-enums-runtime "^0.0.6"
     jest-validate "^29.7.0"
-    metro "0.87.3"
-    metro-cache "0.87.3"
-    metro-core "0.87.3"
-    metro-runtime "0.87.3"
+    metro "0.88.2"
+    metro-cache "0.88.2"
+    metro-core "0.88.2"
 
-metro-core@0.87.3:
-  version "0.87.3"
-  resolved "https://registry.npmmirror.com/metro-core/-/metro-core-0.87.3.tgz#d039be97779e5791ac00c520301c1e2b643d528f"
-  integrity sha512-9aleh7DWSQpyntLnDALf86LGIg3NgDST/HEmEeR51CuiHfrzIN08aCbe9y+OAqPzFUOzgUfYMVGfgQOIbitigA==
+metro-core@0.88.2:
+  version "0.88.2"
+  resolved "https://registry.npmmirror.com/metro-core/-/metro-core-0.88.2.tgz#47eb37f4d63f5bf22e84af902e2180baef3e3d88"
+  integrity sha512-r/0fKGrDLMPJtuLE+qR9/a+gp3snl19wgUo0fKE67g7CDMby9P76N+LZXsBpv2nYpoD0LEOwdb4sHfpf4RByog==
   dependencies:
     flow-enums-runtime "^0.0.6"
-    lodash.throttle "^4.1.1"
-    metro-resolver "0.87.3"
+    metro-resolver "0.88.2"
 
-metro-file-map@0.87.3:
-  version "0.87.3"
-  resolved "https://registry.npmmirror.com/metro-file-map/-/metro-file-map-0.87.3.tgz#e914a6d8317fa17e77c1336c7fba61b903a05e3e"
-  integrity sha512-onUyGnS8pkLDf6pSvu6GyETu6CPUd5IAk8Mqhn5P3WqBHexBS6bvbMMVuuc350dleA6HH6Emx//0KP5cEBUOCg==
+metro-file-map@0.88.2:
+  version "0.88.2"
+  resolved "https://registry.npmmirror.com/metro-file-map/-/metro-file-map-0.88.2.tgz#139e3f0f910cc3617639f74d26c395cec4d2d0c4"
+  integrity sha512-0xE0q8zfhq7XBAOCLLLD1TQe+OSkpelbehUf/8n4oqKkPwaCuWNJ4NAgbAqgndOLFZEHZwxZlHSY0ngqJ+ztrw==
   dependencies:
     debug "^4.4.0"
     fb-watchman "^2.0.0"
@@ -6268,72 +6312,77 @@ metro-file-map@0.87.3:
     jest-worker "^29.7.0"
     nullthrows "^1.1.1"
 
-metro-minify-terser@0.87.3:
-  version "0.87.3"
-  resolved "https://registry.npmmirror.com/metro-minify-terser/-/metro-minify-terser-0.87.3.tgz#f95324fe4b106cbb3a4b67a323e90bda5ca53ca4"
-  integrity sha512-9IS44WPQljNEutnDCynZa1Dol+Moj51U7lEfFEqYl0G7W8RkNURKwMq1ctibU3U7ZDS+IkLw1cfVsG8ytAGOfA==
+metro-minify-terser@0.88.2:
+  version "0.88.2"
+  resolved "https://registry.npmmirror.com/metro-minify-terser/-/metro-minify-terser-0.88.2.tgz#1714c9b0a3980aa77d7ae9e1ea85c2c3dfa81858"
+  integrity sha512-kEg8oDKeIUBbnctNpzcnr4PhkIdQE/McTDGZpnjQ622GkacSKjcYmYkfhymNCklciv38ov/f2nqndZrqvf61cg==
   dependencies:
     flow-enums-runtime "^0.0.6"
     terser "^5.15.0"
 
-metro-resolver@0.87.3:
-  version "0.87.3"
-  resolved "https://registry.npmmirror.com/metro-resolver/-/metro-resolver-0.87.3.tgz#43dc84ca0d50243cc624bba5ad66f907a9a9e098"
-  integrity sha512-O82NUc8KRKem9oxMzADl6a9u7H2hpKt4I9vfApZsBYmc3wlwP4UgffZJZxd8P0KrbY5CYkgW30ou17/W+ujM4w==
+metro-resolver@0.88.2:
+  version "0.88.2"
+  resolved "https://registry.npmmirror.com/metro-resolver/-/metro-resolver-0.88.2.tgz#e7bcd20067eceb75d70c3cd18158ba986c0595e5"
+  integrity sha512-P6n85F1D38WQqNW+/3DL8vNwH0bXzd+65n+E/SX35H6gfFigAn3kB51mHZ8eEvp9vCu6XUbByn/vWUdMAdRbMg==
   dependencies:
     flow-enums-runtime "^0.0.6"
 
-metro-runtime@0.87.3, metro-runtime@^0.87.1:
-  version "0.87.3"
-  resolved "https://registry.npmmirror.com/metro-runtime/-/metro-runtime-0.87.3.tgz#d7e4c8ff9a0acc3da37a2f30cd43ddc7c97095da"
-  integrity sha512-2kGsO2ouF5V8m9teQcrmCbH9HonkxgNpyFq1t36x78Xc2fZ3CsE/sKnntEmHS7Uj8bgeObjaXa92caTRk0D6ww==
+metro-runtime@0.88.2, metro-runtime@^0.88.0:
+  version "0.88.2"
+  resolved "https://registry.npmmirror.com/metro-runtime/-/metro-runtime-0.88.2.tgz#a96ecdef21da7c353c1de69355723f7d3a529bdc"
+  integrity sha512-BFZZLrdLDWbu92dtRCus3azs/uKUWyl8RwlulVXc99pKFQuuryXrqHtAEFJw3hr//ymDEnIFbg3L6rqXIPbQsg==
   dependencies:
     "@babel/runtime" "^7.25.0"
     flow-enums-runtime "^0.0.6"
 
-metro-source-map@0.87.3, metro-source-map@^0.87.1:
-  version "0.87.3"
-  resolved "https://registry.npmmirror.com/metro-source-map/-/metro-source-map-0.87.3.tgz#7425e196d7fccb64b4fa19c12f141cd7d89a4c80"
-  integrity sha512-kvgC0nIP1emXDiMLhmcy1AOxZrfPMWxrvYqOMNVXvKbObtakGXqu60WpeSVlzo3VBfXCMmZDBz1SvsP80Ug+kQ==
+metro-source-map@0.88.2, metro-source-map@^0.88.0:
+  version "0.88.2"
+  resolved "https://registry.npmmirror.com/metro-source-map/-/metro-source-map-0.88.2.tgz#f5a51767ccc4041a1b80dc14998c03b2436dc3a6"
+  integrity sha512-V4uPd/rWFWwyPo39r8IioSHOPWphN9nk+3DYIGxREyXqBeOaIqH32PSoJBnyuMtEvIjldTrZwg2o4PJrYDx1rA==
   dependencies:
     "@babel/core" "^7.25.2"
     "@babel/traverse" "^7.29.10"
     "@babel/types" "^7.29.8"
+    "@types/babel__core" "^7.1.14"
     flow-enums-runtime "^0.0.6"
     invariant "^2.2.4"
-    metro-symbolicate "0.87.3"
+    metro-symbolicate "0.88.2"
     nullthrows "^1.1.1"
-    ob1 "0.87.3"
+    ob1 "0.88.2"
     source-map "^0.5.6"
 
-metro-symbolicate@0.87.3:
-  version "0.87.3"
-  resolved "https://registry.npmmirror.com/metro-symbolicate/-/metro-symbolicate-0.87.3.tgz#3b4e3510409d7f76cdaf257de0311e4fa78a7b2a"
-  integrity sha512-koHM4gA6iE7OSYACKvJCg/N/9QK6i7vrA3l4gMKtK1Z7XfQVixtWiUTqf+XTkGdVTjioHmlTF/MmG+BmfL301w==
+metro-symbolicate@0.88.2:
+  version "0.88.2"
+  resolved "https://registry.npmmirror.com/metro-symbolicate/-/metro-symbolicate-0.88.2.tgz#32ff0e7fe4a67614f53b11e30b02ad87d251cea2"
+  integrity sha512-/FrFjI8UR1QR/FOD+UJgEn5CMnT/jGA8Xusn19Lt1ZgJrTt9F9Ht437cLnHudsQRy72jXzDGuaZdAG6Q/QPASw==
   dependencies:
+    "@types/source-map" "0.5.2"
     flow-enums-runtime "^0.0.6"
     invariant "^2.2.4"
-    metro-source-map "0.87.3"
+    metro-source-map "0.88.2"
     nullthrows "^1.1.1"
     source-map "^0.5.6"
     vlq "^1.0.0"
 
-metro-transform-plugins@0.87.3:
-  version "0.87.3"
-  resolved "https://registry.npmmirror.com/metro-transform-plugins/-/metro-transform-plugins-0.87.3.tgz#132c670439f6407c71f97346618257b50ffd7360"
-  integrity sha512-43+RwCr2EV6KaulqxDDxt0c2hVApVQ364YY5aSNZTbsIb16kwZmUsEeKXko1fc89J5eV2xUIcR+6SKQqzQqtkg==
+metro-transform-plugins@0.88.2:
+  version "0.88.2"
+  resolved "https://registry.npmmirror.com/metro-transform-plugins/-/metro-transform-plugins-0.88.2.tgz#3ecc30da0f4de9f92790e56c1a1d035412f8ce0c"
+  integrity sha512-kSqMCcHZUMnZezb9vmM0Foyaok25/ORgjgcDbxqLRbGNG2GHMB5oislVKk7KPXqVL9qp4TZv0/hr8aaw0t+5Pg==
   dependencies:
     "@babel/core" "^7.25.2"
     "@babel/generator" "^7.29.1"
     "@babel/template" "^7.28.6"
     "@babel/traverse" "^7.29.10"
+    "@babel/types" "^7.29.8"
+    "@types/babel__core" "^7.1.14"
+    "@types/babel__traverse" "^7.0.6"
     flow-enums-runtime "^0.0.6"
     nullthrows "^1.1.1"
 
-metro-transform-worker@0.87.3:
-  version "0.87.3"
-  resolved "https://registry.npmmirror.com/metro-transform-worker/-/metro-transform-worker-0.87.3.tgz#959bf16e5bd6abb29f2e35455527eeae1af89b90"
-  integrity sha512-XchqDAB4g1tImWOuEqHOvSMqIA4ZS1vNy38r8+vU+RvPDz9kva0oYa1S06/RDlYT0xqogQekBNA1n7/rWWzWFw==
+metro-transform-worker@0.88.2:
+  version "0.88.2"
+  resolved "https://registry.npmmirror.com/metro-transform-worker/-/metro-transform-worker-0.88.2.tgz#a1456f8a44eb189c92de38f36c5b634742fc1a58"
+  integrity sha512-JCa1rvoNMxIImuphXCEDX4gMD9H++AqrMg6lE+S5zRWZ4c1yyzmi5rEyahi1OBwHfNqerpP958+uAgqphnrLFg==
   dependencies:
     "@babel/core" "^7.25.2"
     "@babel/generator" "^7.29.1"
@@ -6341,19 +6390,19 @@ metro-transform-worker@0.87.3:
     "@babel/types" "^7.29.8"
     "@jridgewell/sourcemap-codec" "^1.5.0"
     flow-enums-runtime "^0.0.6"
-    metro "0.87.3"
-    metro-babel-transformer "0.87.3"
-    metro-cache "0.87.3"
-    metro-cache-key "0.87.3"
-    metro-minify-terser "0.87.3"
-    metro-source-map "0.87.3"
-    metro-transform-plugins "0.87.3"
+    metro "0.88.2"
+    metro-babel-transformer "0.88.2"
+    metro-cache "0.88.2"
+    metro-cache-key "0.88.2"
+    metro-minify-terser "0.88.2"
+    metro-source-map "0.88.2"
+    metro-transform-plugins "0.88.2"
     nullthrows "^1.1.1"
 
-metro@0.87.3, metro@^0.87.1:
-  version "0.87.3"
-  resolved "https://registry.npmmirror.com/metro/-/metro-0.87.3.tgz#4c6d6f803d10b3d98b029cd2375d962e608d714d"
-  integrity sha512-Wt0Nkme7dVf2+Iaw9Od/MchWfElFyAKCMGX2xauhctc81aIOtYkZqzSN8xtOEMTDZD2EK/h/suJbBm1Bduo3Ow==
+metro@0.88.2, metro@^0.88.0:
+  version "0.88.2"
+  resolved "https://registry.npmmirror.com/metro/-/metro-0.88.2.tgz#e9c7c96e149a1b2426254b63af247ef124c48e77"
+  integrity sha512-50zgYtEdV4R9XSn5zbfM/BWrbtQLcpj6Bhp73duORlgJzHX3LDkNwQylFPV2XopZXzBOsT046vkcoPP9dJcEAA==
   dependencies:
     "@babel/code-frame" "^7.29.0"
     "@babel/core" "^7.25.2"
@@ -6362,28 +6411,32 @@ metro@0.87.3, metro@^0.87.1:
     "@babel/template" "^7.28.6"
     "@babel/traverse" "^7.29.10"
     "@babel/types" "^7.29.8"
+    "@types/babel__core" "^7.1.14"
+    "@types/babel__traverse" "^7.0.6"
+    "@types/connect" "^3.4.35"
+    "@types/ws" "^7.4.7"
+    "@types/yargs" "^17.0.35"
     accepts "^2.0.0"
     connect "^3.6.5"
     debug "^4.4.0"
     error-stack-parser "^2.0.6"
     flow-enums-runtime "^0.0.6"
-    flow-parser "0.336.0"
+    flow-parser "0.340.0"
     invariant "^2.2.4"
     jest-worker "^29.7.0"
     jsc-safe-url "^0.2.2"
-    lodash.throttle "^4.1.1"
-    metro-babel-transformer "0.87.3"
-    metro-cache "0.87.3"
-    metro-cache-key "0.87.3"
-    metro-config "0.87.3"
-    metro-core "0.87.3"
-    metro-file-map "0.87.3"
-    metro-resolver "0.87.3"
-    metro-runtime "0.87.3"
-    metro-source-map "0.87.3"
-    metro-symbolicate "0.87.3"
-    metro-transform-plugins "0.87.3"
-    metro-transform-worker "0.87.3"
+    metro-babel-transformer "0.88.2"
+    metro-cache "0.88.2"
+    metro-cache-key "0.88.2"
+    metro-config "0.88.2"
+    metro-core "0.88.2"
+    metro-file-map "0.88.2"
+    metro-resolver "0.88.2"
+    metro-runtime "0.88.2"
+    metro-source-map "0.88.2"
+    metro-symbolicate "0.88.2"
+    metro-transform-plugins "0.88.2"
+    metro-transform-worker "0.88.2"
     mime-types "^3.0.1"
     nullthrows "^1.1.1"
     serialize-error "^2.1.0"
@@ -6577,10 +6630,10 @@ nullthrows@^1.1.1:
   resolved "https://registry.yarnpkg.com/nullthrows/-/nullthrows-1.1.1.tgz#7818258843856ae971eae4208ad7d7eb19a431b1"
   integrity sha512-2vPPEi+Z7WqML2jZYddDIfy5Dqb0r2fze2zTxNNknZaFpVHU3mFB3R+DWeJWGVx0ecvttSGlJTI+WG+8Z4cDWw==
 
-ob1@0.87.3:
-  version "0.87.3"
-  resolved "https://registry.npmmirror.com/ob1/-/ob1-0.87.3.tgz#4e5a000342afd3398a362621e1c0dff5a5edbe1d"
-  integrity sha512-g3UMN6od3PKhcpNFKZ1tj4pVFMHcipEGLiUdyGbm5yAQAwSvZA5VQBpvoyC2y8s1oFZ5oTknFxxEFaYPRi2M+Q==
+ob1@0.88.2:
+  version "0.88.2"
+  resolved "https://registry.npmmirror.com/ob1/-/ob1-0.88.2.tgz#5a2cf7f7133574da4bda1e8f8ced393ec4445e84"
+  integrity sha512-fJTrdLyxHICn3qSI6ozl1fiMueJt7/JEju1tgTMLKi6ulPYZfKICa7xclUge+jDtMJosJ5wiGYBW7D52WjDCsg==
   dependencies:
     flow-enums-runtime "^0.0.6"
 
@@ -7092,27 +7145,27 @@ react-native-safe-area-context@^5.11.1:
   resolved "https://registry.npmmirror.com/react-native-safe-area-context/-/react-native-safe-area-context-5.11.1.tgz#f1b653eb454fd282dcd73339d6ced909e74de330"
   integrity sha512-yCltXXwhwp42vMqfhAsH5BWgAysbLNgwfn3PDwNpOn/CgwfM+eMWgScZIbHbMzJYNLi5bKJEOIUEG4RwKNiECA==
 
-react-native@0.88.1:
-  version "0.88.1"
-  resolved "https://registry.npmmirror.com/react-native/-/react-native-0.88.1.tgz#8f75f4e7881be53aa309883227558f3269a23534"
-  integrity sha512-wajWcLZ93GCN7k4Uwh4CS4L2Ah8ohcvkOXnvIYmh4Yvuqho5j3APZ9qozK+nQrHWSgauq4h8D3HN5DKK84SrHA==
+react-native@0.89.0:
+  version "0.89.0"
+  resolved "https://registry.npmmirror.com/react-native/-/react-native-0.89.0.tgz#645153e84d6c3b7d8e38b62b351f8f8f38b14312"
+  integrity sha512-UoE1leIocT4lQwM7gej2oQm0N9gAjr83vgPuVtMXo7b2fmFiIPO5fiGPn9qIED5LgydhhD7uqAYsrq3oEIcPAw==
   dependencies:
-    "@react-native/asset-utils" "0.88.1"
-    "@react-native/codegen" "0.88.1"
-    "@react-native/community-cli-plugin" "0.88.1"
-    "@react-native/gradle-plugin" "0.88.1"
-    "@react-native/normalize-colors" "0.88.1"
-    "@react-native/virtualized-lists" "0.88.1"
+    "@react-native/asset-utils" "0.89.0"
+    "@react-native/codegen" "0.89.0"
+    "@react-native/community-cli-plugin" "0.89.0"
+    "@react-native/gradle-plugin" "0.89.0"
+    "@react-native/normalize-colors" "0.89.0"
+    "@react-native/virtualized-lists" "0.89.0"
     anser "^1.4.9"
     ansi-regex "^5.0.0"
     base64-js "^1.5.1"
     flow-enums-runtime "^0.0.6"
-    flow-parser "0.327.0"
-    hermes-compiler "260318099.0.5"
+    flow-parser "0.336.0"
+    hermes-compiler "260318099.0.9"
     invariant "^2.2.4"
-    memoize-one "^5.0.0"
-    metro-runtime "^0.87.1"
-    metro-source-map "^0.87.1"
+    memoize-one "^6.0.0"
+    metro-runtime "^0.88.0"
+    metro-source-map "^0.88.0"
     nullthrows "^1.1.1"
     pretty-format "^29.7.0"
     promise "^8.3.0"
@@ -7187,10 +7240,17 @@ regenerate-unicode-properties@^10.2.0:
   dependencies:
     regenerate "^1.4.2"
 
-regenerate@^1.4.2:
-  version "1.4.2"
-  resolved "https://registry.yarnpkg.com/regenerate/-/regenerate-1.4.2.tgz#b9346d8827e8f5a32f7ba29637d398b69014848a"
-  integrity sha512-zrceR/XhGYU/d/opr2EKO7aRHUeiBI8qjtfHqADTwZd6Szfy16la6kqD0MIUs5z5hx6AaKa+PixpPrR289+I0A==
+regenerate-unicode-properties@^10.3.0:
+  version "10.3.0"
+  resolved "https://registry.npmmirror.com/regenerate-unicode-properties/-/regenerate-unicode-properties-10.3.0.tgz#73981205a914f7ce12e9518f6c073119e46f3b7c"
+  integrity sha512-9ns8odR8e9q3otKeHj3DE80jZYKg6zVeZKE+zQmRKXFoVUcuiTGeO6iusDhPRoIQQPVPRvH+SfBhrTud4eczuw==
+  dependencies:
+    regenerate "^1.4.2"
+
+regenerate@^1.4.2, regenerate@^1.5.0:
+  version "1.5.0"
+  resolved "https://registry.npmmirror.com/regenerate/-/regenerate-1.5.0.tgz#d84f6e20e9990aa2d381fd28a7674f5d707049a3"
+  integrity sha512-1s+CxXjJ71i7LNVy8nYwg47XV4y6lAnOEhsMtSKq3WpmPfhl9LuKlTqKIn/3yUpE8lBz+W+TT88Bxyhnr0U4yw==
 
 regenerator-runtime@^0.13.2:
   version "0.13.11"
@@ -7221,6 +7281,18 @@ regexpu-core@^6.2.0:
     unicode-match-property-ecmascript "^2.0.0"
     unicode-match-property-value-ecmascript "^2.1.0"
 
+regexpu-core@^6.5.4:
+  version "6.5.5"
+  resolved "https://registry.npmmirror.com/regexpu-core/-/regexpu-core-6.5.5.tgz#f92c826892d4b10e58e7e2df9b2f65e524a9f31e"
+  integrity sha512-NfnTxZioujrDAhcN0V+sBehScLHgt43JdRJzgoWbo+cJ4SxTvbFd4juBAUNfbVJqi+e1HCJhDiUOsSvXpbqy4Q==
+  dependencies:
+    regenerate "^1.5.0"
+    regenerate-unicode-properties "^10.3.0"
+    regjsgen "^0.8.0"
+    regjsparser "^1.0.1"
+    unicode-match-property-ecmascript "^2.0.0"
+    unicode-match-property-value-ecmascript "^2.2.1"
+
 regjsgen@^0.8.0:
   version "0.8.0"
   resolved "https://registry.yarnpkg.com/regjsgen/-/regjsgen-0.8.0.tgz#df23ff26e0c5b300a6470cad160a9d090c3a37ab"
@@ -7232,6 +7304,13 @@ regjsparser@^0.12.0:
   integrity sha512-cnE+y8bz4NhMjISKbgeVJtqNbtf5QpjZP+Bslo+UqkIt9QPnX9q095eiRRASJG1/tz6dlNr6Z5NsBiWYokp6EQ==
   dependencies:
     jsesc "~3.0.2"
+
+regjsparser@^1.0.1:
+  version "1.0.1"
+  resolved "https://registry.npmmirror.com/regjsparser/-/regjsparser-1.0.1.tgz#71e384421861f08be46a5232059c833239fa541b"
+  integrity sha512-ZBYo+KTM71P9fdt2tN1WQKGxx0r0VJ/UrVzBAN/x+gLxU8h+jA5D4Alhc66PkrNk/Ii3wP4rcZ1F3M98qxWnDQ==
+  dependencies:
+    jsesc "~3.1.0"
 
 require-directory@^2.1.1:
   version "2.1.1"
@@ -8089,6 +8168,11 @@ unicode-match-property-value-ecmascript@^2.1.0:
   version "2.2.0"
   resolved "https://registry.yarnpkg.com/unicode-match-property-value-ecmascript/-/unicode-match-property-value-ecmascript-2.2.0.tgz#a0401aee72714598f739b68b104e4fe3a0cb3c71"
   integrity sha512-4IehN3V/+kkr5YeSSDDQG8QLqO26XpL2XP3GQtqwlT/QYSECAwFztxVHjlbh0+gjJ3XmNLS0zDsbgs9jWKExLg==
+
+unicode-match-property-value-ecmascript@^2.2.1:
+  version "2.2.1"
+  resolved "https://registry.npmmirror.com/unicode-match-property-value-ecmascript/-/unicode-match-property-value-ecmascript-2.2.1.tgz#65a7adfad8574c219890e219285ce4c64ed67eaa"
+  integrity sha512-JQ84qTuMg4nVkx8ga4A16a1epI9H6uTXAknqxkGF/aFfRLw1xC/Bp24HNLaZhHSkWd3+84t8iXnp1J0kYcZHhg==
 
 unicode-property-aliases-ecmascript@^2.0.0:
   version "2.1.0"

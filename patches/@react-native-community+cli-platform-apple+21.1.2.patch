@@ -1,5 +1,5 @@
 diff --git a/node_modules/@react-native-community/cli-platform-apple/build/commands/runCommand/getBuildSettings.js b/node_modules/@react-native-community/cli-platform-apple/build/commands/runCommand/getBuildSettings.js
-index 5bf2cdc..c52ac74 100644
+index 5bf2cdc..de81428 100644
 --- a/node_modules/@react-native-community/cli-platform-apple/build/commands/runCommand/getBuildSettings.js
 +++ b/node_modules/@react-native-community/cli-platform-apple/build/commands/runCommand/getBuildSettings.js
 @@ -27,10 +27,22 @@ function _child_process() {

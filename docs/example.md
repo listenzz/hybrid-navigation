@@ -4,7 +4,7 @@
 
 ## 开发环境
 
-示例使用 React Native 0.88.1、React 19.3.0 和 Yarn Classic。Node.js 可使用 22.x（≥ 22.13）或 24.x（≥ 24.3），也可使用 26 及以上版本。这些版本同时满足仓库和当前 React Native 依赖的要求。
+示例使用 React Native 0.89.0、React 19.3.0 和 Yarn Classic。Node.js 可使用 22.x（≥ 22.13）或 24.x（≥ 24.3），也可使用 26 及以上版本。这些版本同时满足仓库和当前 React Native 依赖的要求。
 
 ```sh
 git clone https://github.com/listenzz/hybrid-navigation.git
